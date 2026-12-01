@@ -1,0 +1,45 @@
+[project]
+name = "german-practice"
+version = "0.1.0"
+description = "German practice tutor (M1 prototype)"
+authors = [
+    { name = "arunjoyt", email = "16219238+arunjoyt@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "langchain>=1.5,<2",
+    "langchain-core>=1,<2",
+    "psycopg[binary,pool]>=3.2",
+    "pydantic>=2",
+    "pyyaml>=6.0.4",
+]
+
+[project.optional-dependencies]
+anthropic = [
+    "langchain-anthropic>=1.7.13",
+]
+openai = [
+    "langchain-openai>=1.8.5",
+]
+google = [
+    "langchain-google-genai>=4.5.3",
+]
+
+[project.scripts]
+german-practice = "german_practice.cli:run"
+
+[build-system]
+requires = ["uv_build>=0.11.11,<0.12.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"

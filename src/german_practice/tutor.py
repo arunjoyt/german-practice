@@ -1,0 +1,61 @@
+"""The three AI calls with their inputs (design §4). Raises AICallFailed when a call fails."""
+
+from uuid import UUID
+
+from german_practice.checks import normalize_topic, question_errors
+from german_practice.db import Database
+from german_practice.llm import LLM, QuestionOutput
+from german_practice.mistakes import mistake_topics
+from german_practice.schemas import CheckResult, WhyResult
+from german_practice.tools import TutorContext
+from german_practice.turns import Turn
+
+RECENT_TURNS = 10
+MAX_TOPIC_LABELS = 100
+CHECK_FIELDS = ("type", "difficulty", "prompt", "meaning_en", "accepted_answers", "learner_answer")
+WHY_FIELDS = ("type", "difficulty", "prompt", "learner_answer", "correct_answer", "reason")
+
+
+class Tutor:
+    def __init__(self, db: Database, llm: LLM):
+        self.db = db
+        self.llm = llm
+
+    async def check(self, turn: Turn, answer: str) -> CheckResult:
+        data = turn.model_copy(update={"answer": answer}).model_line(CHECK_FIELDS)
+        return await self.llm.check(turn.learner_id, turn.id, data)
+
+    async def why(self, turn: Turn) -> WhyResult:
+        return await self.llm.why(turn.learner_id, turn.id, turn.model_line(WHY_FIELDS))
+
+    async def question(self, learner_id: UUID) -> QuestionOutput:
+        """Write the next question. Its topic label is normalized (§8.1)."""
+        recent = await self.db.recent_answered(learner_id, RECENT_TURNS)
+        answered = await self.db.answered_count(learner_id)
+        data = _question_input(
+            answered, recent,
+            await mistake_topics(self.db, learner_id),
+            await self.db.topic_labels(learner_id, MAX_TOPIC_LABELS),
+        )
+        context = TutorContext(learner_id=learner_id, db=self.db)
+        out = await self.llm.question(learner_id, context, data, lambda q: question_errors(q, answered))
+        out.question.topic = normalize_topic(out.question.topic)
+        return out
+
+
+def _question_input(answered: int, recent: list[Turn], mistakes: list[str], labels: list[str]) -> str:
+    """Learner data for the question call. The fixed system prompt comes first, for caching."""
+    oldest_first = list(reversed(recent))
+    return "\n\n".join([
+        f"answered_turns: {answered}",
+        f"last_result: {_last_result(recent[0]) if recent else 'none'}",
+        "recent_turns:\n" + ("\n".join(t.model_line() for t in oldest_first) or "(none)"),
+        "mistake_topics: " + (", ".join(mistakes) or "(none)"),
+        "topic_labels: " + (", ".join(labels) or "(none)"),
+    ])
+
+
+def _last_result(turn: Turn) -> str:
+    if turn.checked_by == "gave_up":
+        return "wrong (gave up)"
+    return turn.result or "unchecked"

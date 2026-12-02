@@ -607,6 +607,7 @@ class Feedback(BaseModel):
 
 ```
 pyproject.toml
+.env.example         # environment variables, with tracing (section 3.3)
 config/models.toml
 migrations/001_init.sql
 prompts/check.md, question.md, why.md
@@ -656,6 +657,10 @@ The CLI takes `--learner <uuid>`. Without it, the CLI makes a new learner and sh
 3. The model of each call comes from the configuration (section 3.1). The smoke test (section 15, item 6) passes with Anthropic. M2 tests a second provider (section 18.1).
 4. All tests in section 15 pass.
 5. A first measurement on a fast network: the median latency of the check call and of the question call, and the median time from the answer to the next question card (SPEC §11). The CLI shows this time after each turn.
+6. Tracing works. Run the play of item 1 with tracing on (`.env.example`). In LangSmith:
+   - Each AI call has one trace, with the metadata of section 3.3.
+   - All traces of the learner are in one thread.
+   - For one call of each kind (check, question, why), the `call_id` of the trace is the same as the `call_id` of its `ai_calls` row.
 
 ## 17. Open design questions
 

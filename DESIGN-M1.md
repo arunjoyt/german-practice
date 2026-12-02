@@ -1,6 +1,6 @@
 # German Practice: M1 Technical Design (Tutor prototype)
 
-Status: Draft v0.16 (2026-12-01)
+Status: Draft v0.19 (2026-12-02)
 
 This document describes how M1 works. `SPEC.md` (v1.18) describes what the product does. If the two documents do not agree, `SPEC.md` is correct.
 
@@ -47,7 +47,7 @@ The app uses LangChain to change the model provider and to run the tool loop. It
 | `ToolStrategy` | The structured output of the agents |
 | `ToolCallLimitMiddleware`, `ModelCallLimitMiddleware` | Limits per run |
 | `@tool` and `ToolRuntime` | The tools, and the learner ID in the tools (section 6) |
-| `BaseCallbackHandler` | The usage recorder: token counts of each model call, also when a call fails (section 3.4) |
+| `BaseCallbackHandler` | The usage recorder in `usage.py`: token counts of each model call, also when a call fails (section 3.4) |
 | Fake chat models from `langchain_core` | Tests with no AI calls |
 
 The app does not use a checkpointer, a store, or other middleware.
@@ -67,10 +67,12 @@ WHY_MODEL=anthropic:claude-haiku-5-5
 Rules that keep the code independent of the provider:
 
 1. Use only the features in the table in section 3.
-2. Put provider settings (temperature, reasoning effort, timeout, retries) in `config/models.toml`, not in code.
+2. Put provider settings (reasoning effort, timeout, retries) in `config/models.toml`, not in code. Do not set `temperature`: Claude Haiku 5.5 rejects it with a 400 error.
 3. Record the model string and the prompt version for each AI call (section 5.3), so that M2 can compare providers.
 4. Set the structured output method explicitly on each call. The check and why calls use `with_structured_output(Schema, method="function_calling", include_raw=True)`. The default method is different for each provider, so the calls do not behave the same way without it (section 3.2, rule 6).
 5. Use `include_raw=True` on the check and why calls. The call then returns a dict with `raw`, `parsed`, and `parsing_error`. Output that does not match the schema does not raise an error. If `parsing_error` is set, `llm.py` raises an error, so that the check call fails as in section 4.4. The error keeps the `raw` output, so that M2 can see the output that failed. The token counts come from the usage recorder (section 3.4), not from `raw`.
+6. Set `max_retries = 0`. Each provider timeout is longer than the time limit of its call (section 4.4), so the time limit of the app stops the call first.
+7. `llm.py` logs a warning with the cause of each failed AI call. The CLI shows this warning. `ai_calls` keeps only the outcome.
 
 Start with a fast model on all three calls, so that the turns meet the speed targets (SPEC §11). Change the model of one call only if an M2 evaluation needs it. The answer check is the most likely call to need a larger model (evaluation 1).
 
@@ -99,7 +101,7 @@ Each call starts a new run with new messages and no LangGraph thread ID. The `co
 ```python
 result = await asyncio.wait_for(
     question_agent.ainvoke(
-        {"messages": messages}, context=TutorContext(learner_id), config=config,
+        {"messages": messages}, context=TutorContext(learner_id, db), config=config,
     ),
     timeout=10,
 )
@@ -108,7 +110,7 @@ question = result["structured_response"]
 
 Rules:
 
-1. **Tool limit:** `ToolCallLimitMiddleware` with `run_limit` only. `run_limit` needs no checkpointer. The limit is 1. When the model asks for more tools, the middleware blocks the call and tells the model. The model then returns its output (`exit_behavior="continue"`, the default). `ToolStrategy` returns the output as a tool call too. Before other work, write a test that shows if the middleware counts this tool call. If it counts it, set `run_limit=2`, or set one limit for each of the two named tools.
+1. **Tool limit:** `ToolCallLimitMiddleware` with `run_limit` only. `run_limit` needs no checkpointer. The limit is 1. When the model asks for more tools, the middleware blocks the call and tells the model. The model then returns its output (`exit_behavior="continue"`, the default). `ToolStrategy` returns the output as a tool call too. The middleware does not count this output call, so `run_limit=1` is correct. `tests/test_llm.py` tests this.
 2. **Model call limit:** `ModelCallLimitMiddleware` stops a run that does not end. The limit is 3. At the limit, the agent raises an error.
 3. **Parallel tool calls:** the agent can run more than one tool from one reply. The tool limit counts each call.
 4. **Output that does not match the schema:** `handle_errors=False` raises an error and does not ask the model again, because a second try adds time. The question call then uses a safe question (section 9).
@@ -122,6 +124,7 @@ Each AI call passes metadata in its run config. All three calls do this, with an
 
 ```python
 config = {
+    "run_name": kind,                # check, question, why
     "metadata": {
         "thread_id": str(learner_id),
         "call_id": str(call_id),     # new UUID for each AI call
@@ -136,15 +139,16 @@ Rules:
 
 1. `thread_id` is in `metadata`, not in `configurable`. LangSmith uses it to group the traces of one learner into a thread. LangGraph does not see it, so the run still has no checkpointer and keeps no state (section 2).
 2. The `ai_calls` row of the call has the same `call_id` (section 5.3). Match a trace and its row by `call_id`.
-3. The question call has `turn_id` null in the metadata, because its turn does not exist yet. The code sets `turn_id` in the `ai_calls` row later (section 4.5).
-4. When tracing is off, the metadata does nothing.
-5. The traces contain the learner's answers, so they are a copy of learner data outside the database. M1 has no real learners. Trace deletion on account deletion and the trace retention are later work (section 18). `thread_id` in the metadata makes the deletion possible.
+3. `run_name` is the call kind (`check`, `question`, or `why`). LangSmith shows it as the trace name.
+4. The question call has `turn_id` null in the metadata, because its turn does not exist yet. The code sets `turn_id` in the `ai_calls` row later (section 4.5).
+5. When tracing is off, the metadata does nothing.
+6. The traces contain the learner's answers, so they are a copy of learner data outside the database. M1 has no real learners. Trace deletion on account deletion and the trace retention are later work (section 18). `thread_id` in the metadata makes the deletion possible.
 
 ### 3.4 Token counts
 
 A call that fails or reaches the time limit returns no result. If `llm.py` reads the token counts from the result, the tokens of these calls are lost, and the daily cost limit (M6) counts too little. Thus each AI call passes a usage recorder in `config["callbacks"]`, next to the trace metadata (section 3.3).
 
-The usage recorder is a small `BaseCallbackHandler` in `llm.py`. LangChain calls it for each model call in the run, also for the model calls inside the agent.
+The usage recorder is a small `BaseCallbackHandler` in `usage.py`. LangChain calls it for each model call in the run, also for the model calls inside the agent.
 
 1. In `on_chat_model_start`, the recorder counts the model calls that start.
 2. In `on_llm_end`, the recorder adds the `usage_metadata` token counts of the AI message and the number of its tool calls.
@@ -286,7 +290,7 @@ The code saves a new open turn in one transaction:
 
 1. Set `seq` to the highest `seq` of the learner plus 1.
 2. Insert the turn.
-3. If a question call ran, set `turn_id` of its `ai_calls` row to the new turn. Find the row by `call_id`. Do this also when the new turn is a safe question.
+3. If question calls ran, set `turn_id` of their `ai_calls` rows to the new turn. Find the rows by `call_id`. There are two rows when the code asked again after a question that was not valid (section 8.2). Do this also when the new turn is a safe question.
 
 The unique indexes (section 5.2) stop a second open turn or a repeated `seq` with an error. M3 adds a lock so that requests at the same time do not cause this error (section 18.2).
 
@@ -326,7 +330,7 @@ One row is one turn: the question, the answer, and the response.
 | `answered_at` | `timestamptz` null | Null while the turn is open. A turn is open when `answered_at` is null. |
 | `result` | `text` null | `correct` or `wrong`. Null while the turn is open, and when nobody checked the answer (`checked_by` is `code` or `none`, section 5.2.1). |
 | `checked_by` | `text` null | `exact`, `exact_spelling`, `tutor`, `code`, `none`, or `gave_up` (section 5.2.1). Null while the turn is open. |
-| `correct_answer` | `text` null | |
+| `correct_answer` | `text` null | After an exact match, the matched accepted answer. `Feedback` shows it only as section 13 says. |
 | `reason` | `text` null | One or two sentences |
 | `why_text` | `text` null | The reason of the why call. Set when the learner taps "why?". |
 | `why_example` | `text` null | The German example of the why call. Set with `why_text`. |
@@ -338,6 +342,10 @@ Indexes:
 - `(learner_id, topic)`.
 - `(learner_id, result, answered_at)`.
 - A partial unique index on `(learner_id)` where `answered_at is null`. Each learner has a maximum of one open turn.
+
+Constraints:
+
+- `checked_by` is set when, and only when, `answered_at` is set.
 
 #### 5.2.1 Values of `checked_by`
 
@@ -368,7 +376,7 @@ One row per AI call. M1 uses it to measure speed. M6 uses it for the cost per le
 | `model` | `text` |
 | `prompt_version` | `text` |
 | `input_tokens`, `output_tokens` | `int` |
-| `tool_calls` | `int` |
+| `tool_calls` | `int`. The calls to `search_turn_log` and `list_topics` that the model asked for, also the calls that the tool limit blocked. The `ToolStrategy` output call does not count. |
 | `latency_ms` | `int` |
 | `usage_complete` | `boolean`. False when a model call started and returned no token counts (section 3.4). |
 | `outcome` | `text` (`ok`, `invalid_question`, `timeout`, `error`) |
@@ -378,12 +386,13 @@ When a learner deletes the account, the rows stay with no learner and no turn. T
 
 ## 6. Tools
 
-Each tool uses the `@tool` decorator. It gets the learner ID from `runtime.context`, not from the model. LangChain does not show the `runtime` parameter to the model, so the model cannot select a different learner (SPEC §9).
+Each tool uses the `@tool` decorator. It gets the learner ID from `runtime.context`, not from the model. LangChain does not show the `runtime` parameter to the model, so the model cannot select a different learner (SPEC §9). The tools get the database from the same context. The model does not see the context.
 
 ```python
 @dataclass
 class TutorContext:
     learner_id: UUID
+    db: Database
 
 @tool
 async def search_turn_log(
@@ -450,13 +459,14 @@ The code checks each `Question` from the question call. If one rule fails, the q
 3. A `fill_gap` prompt contains `___` one time.
 4. A `fill_gap` or `translate` question has 1 to 5 accepted answers. Each answer has 1 to 120 characters.
 5. A `free_write` question has no accepted answers.
-6. A `fill_gap` prompt does not contain an accepted answer as whole words, after normalization. The question must not show the answer (SPEC §9). Compare whole words only, so that a short answer such as "in" does not match a part of a different word.
+6. A `fill_gap` prompt does not contain an accepted answer as whole words, after normalization and without case. Thus "Bin" at the start of a prompt shows the answer "bin". The question must not show the answer (SPEC §9). Compare whole words only, so that a short answer such as "in" does not match a part of a different word. The rule also checks the hint in parentheses. Thus the question prompt tells the model not to write a hint that is the same as an accepted answer, for example the infinitive `müssen` when the answer is the `wir` form.
 7. If the learner has fewer than 3 answered turns, `difficulty` is `A1` (SPEC §7.2).
 8. The prompt has a maximum of 200 characters. The topic has a maximum of 40 characters.
+9. The question is not the same as the question of one of the last 20 turns of the learner, open or answered. Two questions are the same when they have the same `type` and the same `prompt` after `normalize` (section 7), as in section 9. The question call gets only the last 10 turns (section 4.2), so the model cannot see an older question and can ask it again. The code reads the last 20 turns for this rule only. It does not add them to the input of the question call.
 
-If the question is not valid, the code records `outcome=invalid_question` in `ai_calls` and uses a safe question. M1 does not ask the model again, because a second call adds time. M2 measures the number of questions that are not valid.
+If the question is not valid, the code records `outcome=invalid_question` in `ai_calls` and asks the model one more time (section 8.2). If the second question is also not valid, the code uses a safe question. M2 measures the number of questions that are not valid.
 
-Rules 1 to 8 protect correctness. M2 adds a style check for repeated topics (section 18.1).
+Rules 1 to 8 protect correctness. Rule 9 stops a question that the learner saw a short time ago. M2 adds a style check for repeated topics (section 18.1).
 
 ### 8.1 Topic labels
 
@@ -467,15 +477,25 @@ The code normalizes each topic label before it saves it and before it compares i
 
 Thus "Dativ" and "dativ " are the same topic in `list_topics` and in the mistake topics. The normalization does not find topics that mean the same thing with different words. Evaluation 9 measures those.
 
+### 8.2 One more try after a question that is not valid
+
+In the play tests with question prompt v1 to v3, the checks rejected 20% to 40% of the questions. The model then often wrote the same question again in the next turn, because each question call has no record of the rejected question. A second call takes about 1.4 seconds, so one more try is in the SPEC §11 time target of 6 seconds.
+
+1. Only an `invalid_question` outcome gets one more try. A time limit, a provider error, or output that does not match the schema does not (section 3.2, item 4).
+2. The second call gets the same input as the first call, and two more parts at the end: `rejected_question`, the rejected question as JSON, and `rejected_because`, the failed rules from section 8. The question prompt tells the model to write a different question that passes the rules. For rule 9, `rejected_because` says that the learner saw the same question a short time ago.
+3. The second call is a new AI call with its own `call_id`, `ai_calls` row, and time limit. Thus the `ai_calls` table has a row for each try, and M2 can count the questions that fail one time and two times.
+4. There is a maximum of one more try. If the second question is not valid, the code uses a safe question.
+5. Both rows get the `turn_id` of the new turn (section 4.5).
+
 ## 9. Safe questions
 
-The code selects a safe question in tiers. It uses the first tier that has a question. Free write turns are never used. A question that is in the last 10 turns is never used.
+The code selects a safe question in tiers. It uses the first tier that has a question. Free write turns are never used. A question that is in the last 20 turns is never used, as in section 8 rule 9.
 
-Tiers 1 and 2 copy old questions into new turns, so the same question can be in many turns with different IDs. Thus the code compares questions by their text, not by turn ID. Two turns have the same question when they have the same `type` and the same `prompt` after `normalize` (section 7). The code removes each candidate turn whose question is the same as the question of one of the last 10 turns. If two or more candidates have the same question, the code keeps only the newest one, so that a question with many copies is not more likely to be selected.
+Tiers 1 and 2 copy old questions into new turns, so the same question can be in many turns with different IDs. Thus the code compares questions by their text, not by turn ID. Two turns have the same question when they have the same `type` and the same `prompt` after `normalize` (section 7). The code removes each candidate turn whose question is the same as the question of one of the last 20 turns. If two or more candidates have the same question, the code keeps only the newest one, so that a question with many copies is not more likely to be selected.
 
 1. **Mistake topics:** the newest wrong turn of each mistake topic (section 4.3). Select one at random.
 2. **Old questions:** turns with `result=wrong`, or with `checked_by` equal to `exact` or `exact_spelling`. Select one at random.
-3. **Starter questions:** a random starter question that is not in the last 10 turns. If all starter questions are in the last 10 turns, select the starter question that the learner got the longest time ago.
+3. **Starter questions:** a random starter question that is not in the last 20 turns. If all starter questions are in the last 20 turns, select the starter question that the learner got the longest time ago.
 
 For tiers 1 and 2, the code copies the question into a new turn with `source=safe`. The copy keeps `starter_id` when the old turn has one, so that the fixed reason of a starter question is still available. Tier 3 makes a new turn with `source=starter` and `starter_id` set.
 
@@ -570,17 +590,18 @@ Turns keep `starter_id`, and safe copies keep it (section 9). The code reads the
 
 ## 13. Module interface
 
-M3 (server) and M2 (evaluations) use only these functions:
+M3 (server) and M2 (evaluations) use only the `Practice` class in `practice.py`. It has these five methods:
 
 ```python
-async def open_app(learner_id: UUID) -> QuestionCard
-async def submit_answer(learner_id: UUID, turn_id: int, answer: str) -> Feedback
-async def next_question(learner_id: UUID) -> QuestionCard
-async def give_up(learner_id: UUID, turn_id: int) -> Feedback
-async def ask_why(learner_id: UUID, turn_id: int) -> WhyResult
+class Practice:
+    async def open_app(self, learner_id: UUID) -> QuestionCard
+    async def submit_answer(self, learner_id: UUID, turn_id: int, answer: str) -> Feedback
+    async def next_question(self, learner_id: UUID) -> QuestionCard
+    async def give_up(self, learner_id: UUID, turn_id: int) -> Feedback
+    async def ask_why(self, learner_id: UUID, turn_id: int) -> WhyResult
 ```
 
-`submit_answer` and `next_question` are separate (section 4.1). Each function makes sure that the turn belongs to the learner.
+`submit_answer` and `next_question` are separate (section 4.1). Each method makes sure that the turn belongs to the learner.
 
 ```python
 class QuestionCard(BaseModel):  # an open question card (SPEC §5)
@@ -607,6 +628,7 @@ class Feedback(BaseModel):
 
 ```
 pyproject.toml
+.env.example         # environment variables, with tracing (section 3.3)
 config/models.toml
 migrations/001_init.sql
 prompts/check.md, question.md, why.md
@@ -614,6 +636,8 @@ data/starter_questions.yaml
 src/german_practice/
     config.py        # settings and model strings
     llm.py           # models, agents, ai_calls records
+    usage.py         # usage recorder (section 3.4)
+    prompts.py       # prompt loader (section 11)
     schemas.py       # Pydantic schemas (section 10)
     db.py            # connection pool and SQL
     match.py         # exact match (section 7)
@@ -623,6 +647,7 @@ src/german_practice/
     starter.py       # starter question loader
     tools.py         # search_turn_log, list_topics
     tutor.py         # the three AI calls
+    turns.py         # turn records and the turn format (section 6.3)
     practice.py      # module interface (section 13)
     cli.py           # play turns in the terminal
 tests/
@@ -630,11 +655,13 @@ tests/
 
 The CLI takes `--learner <uuid>`. Without it, the CLI makes a new learner and shows its ID, so that a person can continue with the same learner later.
 
+The CLI stops at start when a configured provider has no API key. It shows the names of the variables that are not set (`Settings.missing_keys()` in `config.py`).
+
 ## 15. Tests
 
 1. Unit tests for `match.py`: umlauts, `ß`, spaces, final punctuation, NFC, case. Include the first letter step: `translate` accepts "ich arbeite in einem Krankenhaus", `translate` rejects "ich arbeite in einem krankenhaus", and `fill_gap` rejects "krankenhaus" for "Krankenhaus".
 2. Unit tests for `checks.py`: one test for each rule in section 8, a whole-word test for rule 6, and the topic normalization (section 8.1). Tests for the starter question loader: a free write starter question, no `preview: false` question, or a repeated `id` stops the start. A retired question is never selected, but its fixed reason is still found by ID (section 12).
-3. Database tests for the tools, mistake topics, topic labels (section 4.2.1), and safe questions, on a test Postgres database. Include a test that a tool cannot read the turns of a different learner. For safe questions, include a test that a question in the last 10 turns is not used again when it has a different turn ID (a copy), and a test that a copy keeps `starter_id`.
+3. Database tests for the tools, mistake topics, topic labels (section 4.2.1), and safe questions, on a test Postgres database. Include a test that a tool cannot read the turns of a different learner. For safe questions, include a test that a question in the last 20 turns is not used again when it has a different turn ID (a copy), and a test that a copy keeps `starter_id`. For rule 9, include a test that a question with the same `type` and `prompt` as a question in the last 20 turns is not valid, and that a question from turn 21 or older is valid.
 4. Tests for the agents with a fake chat model that returns fixed tool calls: the tool limit, the model call limit, parallel tool calls, output that does not match the schema, and the time limit. Include a test that shows if the tool limit counts the output tool call of `ToolStrategy` (section 3.2, rule 1). Make sure first that the fake model in `langchain_core` supports `bind_tools`. If it does not, write a small fake model in `tests/`. Tests for the usage recorder (section 3.4): a run that reaches the time limit after one model call records the tokens of that call and `usage_complete=false`. A check call whose output does not match the schema records its tokens.
 5. Flow tests for `practice.py` with a fake chat model that returns fixed outputs. These tests make no AI calls. Include these cases:
    - The same answer sent two times, one after the other, returns the saved feedback.
@@ -656,6 +683,10 @@ The CLI takes `--learner <uuid>`. Without it, the CLI makes a new learner and sh
 3. The model of each call comes from the configuration (section 3.1). The smoke test (section 15, item 6) passes with Anthropic. M2 tests a second provider (section 18.1).
 4. All tests in section 15 pass.
 5. A first measurement on a fast network: the median latency of the check call and of the question call, and the median time from the answer to the next question card (SPEC §11). The CLI shows this time after each turn.
+6. Tracing works. Run the play of item 1 with tracing on (`.env.example`). In LangSmith:
+   - Each AI call has one trace, with the metadata of section 3.3.
+   - All traces of the learner are in one thread.
+   - For one call of each kind (check, question, why), the `call_id` of the trace is the same as the `call_id` of its `ai_calls` row.
 
 ## 17. Open design questions
 

@@ -1,0 +1,20 @@
+# Provider settings for each AI call (design §3.1, rule 2).
+# The model strings come from CHECK_MODEL, QUESTION_MODEL, WHY_MODEL.
+# Keys here are passed to init_chat_model as they are.
+# Set timeout above the call time limit (design §4.4), so that the app limit acts first.
+# No temperature: Claude Haiku 5.5 rejects it with a 400 error.
+
+[check]
+max_tokens = 400
+max_retries = 0
+timeout = 8
+
+[question]
+max_tokens = 600
+max_retries = 0
+timeout = 12
+
+[why]
+max_tokens = 400
+max_retries = 0
+timeout = 12

@@ -1,0 +1,276 @@
+"""Connection pool, migrations, and the SQL of the turn log (design §5)."""
+
+from collections.abc import Sequence
+from dataclasses import asdict, dataclass
+from datetime import datetime
+from pathlib import Path
+from uuid import UUID, uuid4
+
+from psycopg import AsyncConnection
+from psycopg.rows import class_row, dict_row
+from psycopg_pool import AsyncConnectionPool
+
+from german_practice.turns import Draft, Turn
+
+
+@dataclass
+class AICallRecord:
+    call_id: UUID
+    learner_id: UUID
+    kind: str
+    model: str
+    prompt_version: str
+    input_tokens: int
+    output_tokens: int
+    tool_calls: int
+    latency_ms: int
+    usage_complete: bool
+    outcome: str
+    turn_id: int | None = None
+
+
+@dataclass
+class TopicStat:
+    topic: str
+    wrong: int
+    answers: int
+    last_result: str | None
+    last_practiced: datetime | None
+
+
+@dataclass
+class Answer:
+    """What submit_answer and give_up save, in one statement."""
+
+    answer: str | None
+    result: str | None
+    checked_by: str
+    correct_answer: str | None
+    reason: str | None
+
+
+class Database:
+    def __init__(self, url: str):
+        self.pool = AsyncConnectionPool(url, open=False, min_size=1, max_size=4)
+
+    async def open(self) -> None:
+        await self.pool.open()
+
+    async def close(self) -> None:
+        await self.pool.close()
+
+    async def migrate(self, migrations_dir: Path) -> None:
+        async with self.pool.connection() as conn:
+            await conn.execute(
+                "create table if not exists schema_migrations"
+                " (name text primary key, applied_at timestamptz not null default now())"
+            )
+            done = {r[0] for r in await (await conn.execute("select name from schema_migrations")).fetchall()}
+            for path in sorted(migrations_dir.glob("*.sql")):
+                if path.name not in done:
+                    await _apply(conn, path)
+
+    async def create_learner(self, learner_id: UUID | None = None) -> UUID:
+        learner_id = learner_id or uuid4()
+        async with self.pool.connection() as conn:
+            await conn.execute("insert into learners (id) values (%s) on conflict do nothing", (learner_id,))
+        return learner_id
+
+    async def learner_exists(self, learner_id: UUID) -> bool:
+        row = await self._one("select 1 from learners where id = %s", (learner_id,))
+        return row is not None
+
+    # Turns -------------------------------------------------------------
+
+    async def get_turn(self, learner_id: UUID, turn_id: int) -> Turn | None:
+        """Read a turn only when it belongs to the learner."""
+        return await self._turn("where learner_id = %s and id = %s", (learner_id, turn_id))
+
+    async def open_turn(self, learner_id: UUID) -> Turn | None:
+        return await self._turn("where learner_id = %s and answered_at is null", (learner_id,))
+
+    async def recent_answered(self, learner_id: UUID, limit: int = 10) -> list[Turn]:
+        """Newest first."""
+        return await self._turns(
+            "where learner_id = %s and answered_at is not null order by seq desc limit %s",
+            (learner_id, limit),
+        )
+
+    async def search_turns(
+        self, learner_id: UUID, topic: str | None, result: str | None, since_days: int | None, limit: int
+    ) -> list[Turn]:
+        where = ["learner_id = %s", "answered_at is not null"]
+        params: list = [learner_id]
+        if topic:
+            where.append("topic ilike %s")
+            params.append(f"%{_escape_like(topic)}%")
+        if result:
+            where.append("result = %s")
+            params.append(result)
+        if since_days is not None:
+            where.append("answered_at >= now() - make_interval(days => %s)")
+            params.append(since_days)
+        return await self._turns(f"where {' and '.join(where)} order by seq desc limit %s", (*params, limit))
+
+    async def last_turns(self, learner_id: UUID, limit: int = 10) -> list[Turn]:
+        """Newest first, open or answered."""
+        return await self._turns("where learner_id = %s order by seq desc limit %s", (learner_id, limit))
+
+    async def wrong_turns_on(self, learner_id: UUID, topics: list[str]) -> list[Turn]:
+        """Wrong turns on the given topics, newest first. Never free write (safe tier 1)."""
+        return await self._turns(
+            "where learner_id = %s and result = 'wrong' and type <> 'free_write' and topic = any(%s)"
+            " order by seq desc",
+            (learner_id, topics),
+        )
+
+    async def proven_turns(self, learner_id: UUID, limit: int = 500) -> list[Turn]:
+        """Wrong turns, or turns that matched exactly, newest first. Never free write (safe tier 2)."""
+        return await self._turns(
+            "where learner_id = %s and type <> 'free_write'"
+            " and (result = 'wrong' or checked_by in ('exact', 'exact_spelling'))"
+            " order by seq desc limit %s",
+            (learner_id, limit),
+        )
+
+    async def starter_last_seq(self, learner_id: UUID) -> dict[str, int]:
+        """For each starter question that the learner got: the seq of the newest turn."""
+        async with self.pool.connection() as conn:
+            rows = await (await conn.execute(
+                "select starter_id, max(seq) from turns where learner_id = %s and starter_id is not null"
+                " group by starter_id",
+                (learner_id,),
+            )).fetchall()
+        return dict(rows)
+
+    async def answered_count(self, learner_id: UUID) -> int:
+        row = await self._one(
+            "select count(*) from turns where learner_id = %s and answered_at is not null", (learner_id,)
+        )
+        return row[0]
+
+    async def has_turns(self, learner_id: UUID) -> bool:
+        return await self._one("select 1 from turns where learner_id = %s limit 1", (learner_id,)) is not None
+
+    async def insert_turn(self, learner_id: UUID, draft: Draft, call_ids: Sequence[UUID] = ()) -> Turn:
+        """Save a new open turn and link its question calls to it, in one transaction (§4.5, §8.2)."""
+        q = draft.question
+        async with self.pool.connection() as conn, conn.transaction():
+            cur = conn.cursor(row_factory=class_row(Turn))
+            await cur.execute(_INSERT_TURN, (
+                learner_id, learner_id, draft.source, draft.starter_id, q.type, q.difficulty, q.topic,
+                q.theme, q.prompt, q.meaning_en, q.accepted_answers,
+            ))
+            turn = await cur.fetchone()
+            if call_ids:
+                await conn.execute(
+                    "update ai_calls set turn_id = %s where call_id = any(%s)", (turn.id, list(call_ids))
+                )
+        return turn
+
+    async def save_answer(self, turn_id: int, a: Answer) -> Turn | None:
+        """Save the answer and the result together. None when the turn was not open."""
+        return await self._turn_returning(
+            "update turns set answer = %s, result = %s, checked_by = %s, correct_answer = %s,"
+            " reason = %s, answered_at = now() where id = %s and answered_at is null returning *",
+            (a.answer, a.result, a.checked_by, a.correct_answer, a.reason, turn_id),
+        )
+
+    async def save_why(self, turn_id: int, text: str, example: str) -> None:
+        async with self.pool.connection() as conn:
+            await conn.execute(
+                "update turns set why_text = %s, why_example = %s, why_at = now() where id = %s",
+                (text, example, turn_id),
+            )
+
+    # Topics ------------------------------------------------------------
+
+    async def topic_stats(self, learner_id: UUID, limit: int | None = None) -> list[TopicStat]:
+        """One row per topic, most recently practiced first (§6.2)."""
+        async with self.pool.connection() as conn:
+            cur = conn.cursor(row_factory=class_row(TopicStat))
+            await cur.execute(_TOPIC_STATS, (learner_id, limit))
+            return await cur.fetchall()
+
+    async def topic_labels(self, learner_id: UUID, limit: int = 100) -> list[str]:
+        """Distinct labels, most recently practiced first (§4.2.1)."""
+        async with self.pool.connection() as conn:
+            rows = await (await conn.execute(_TOPIC_LABELS, (learner_id, limit))).fetchall()
+        return [r[0] for r in rows]
+
+    # AI calls ----------------------------------------------------------
+
+    async def insert_ai_call(self, record: AICallRecord) -> None:
+        values = asdict(record)
+        columns = ", ".join(values)
+        placeholders = ", ".join(f"%({k})s" for k in values)
+        async with self.pool.connection() as conn:
+            await conn.execute(f"insert into ai_calls ({columns}) values ({placeholders})", values)
+
+    async def ai_calls_for(self, learner_id: UUID) -> list[dict]:
+        async with self.pool.connection() as conn:
+            cur = conn.cursor(row_factory=dict_row)
+            await cur.execute("select * from ai_calls where learner_id = %s order by id", (learner_id,))
+            return await cur.fetchall()
+
+    # Helpers -----------------------------------------------------------
+
+    async def _turn(self, where: str, params: tuple) -> Turn | None:
+        turns = await self._turns(where, params)
+        return turns[0] if turns else None
+
+    async def _turns(self, where: str, params: tuple) -> list[Turn]:
+        async with self.pool.connection() as conn:
+            cur = conn.cursor(row_factory=class_row(Turn))
+            await cur.execute(f"select * from turns {where}", params)
+            return await cur.fetchall()
+
+    async def _turn_returning(self, sql: str, params: tuple) -> Turn | None:
+        async with self.pool.connection() as conn:
+            cur = conn.cursor(row_factory=class_row(Turn))
+            await cur.execute(sql, params)
+            return await cur.fetchone()
+
+    async def _one(self, sql: str, params: tuple):
+        async with self.pool.connection() as conn:
+            return await (await conn.execute(sql, params)).fetchone()
+
+
+async def _apply(conn: AsyncConnection, path: Path) -> None:
+    async with conn.transaction():
+        await conn.execute(path.read_text())
+        await conn.execute("insert into schema_migrations (name) values (%s)", (path.name,))
+
+
+def _escape_like(text: str) -> str:
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+_INSERT_TURN = """
+insert into turns (learner_id, seq, source, starter_id, type, difficulty, topic, theme,
+                   prompt, meaning_en, accepted_answers)
+values (%s, (select coalesce(max(seq), 0) + 1 from turns where learner_id = %s),
+        %s, %s, %s, %s, %s, %s, %s, %s, %s)
+returning *
+"""
+
+_TOPIC_STATS = """
+select topic,
+       count(*) filter (where result = 'wrong') as wrong,
+       count(*) as answers,
+       (array_agg(result order by seq desc) filter (where result is not null))[1] as last_result,
+       max(answered_at) as last_practiced
+from turns
+where learner_id = %s and answered_at is not null
+group by topic
+order by max(seq) desc
+limit %s  -- null means no limit
+"""
+
+_TOPIC_LABELS = """
+select topic from turns
+where learner_id = %s and answered_at is not null
+group by topic
+order by max(seq) desc
+limit %s
+"""

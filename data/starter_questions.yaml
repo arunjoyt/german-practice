@@ -1,0 +1,113 @@
+# Starter questions (design §12). DRAFT: a teacher must review these before M6.
+# Never change or reuse an id. To remove a question, set `retired: true`.
+# To change type, prompt, or accepted_answers, retire it and add a new id.
+
+- id: s01
+  type: fill_gap
+  difficulty: A1
+  topic: sein present
+  theme: daily life
+  prompt: "Ich ___ müde."
+  meaning_en: "I am tired."
+  accepted_answers: ["bin"]
+  reason: "With 'ich', the verb 'sein' is 'bin'."
+  preview: true
+
+- id: s02
+  type: translate
+  difficulty: A1
+  topic: present tense
+  theme: work
+  prompt: "I work in a hospital."
+  meaning_en: null
+  accepted_answers: ["Ich arbeite in einem Krankenhaus."]
+  reason: "'arbeiten' with 'ich' is 'arbeite'. 'Krankenhaus' is neuter, so 'in einem'."
+  preview: false
+
+- id: s03
+  type: fill_gap
+  difficulty: A1
+  topic: haben present
+  theme: family
+  prompt: "Wir ___ zwei Kinder."
+  meaning_en: "We have two children."
+  accepted_answers: ["haben"]
+  reason: "With 'wir', the verb 'haben' is 'haben'."
+  preview: true
+
+- id: s04
+  type: fill_gap
+  difficulty: A1
+  topic: articles nominative
+  theme: shopping
+  prompt: "___ Apfel kostet einen Euro."
+  meaning_en: "The apple costs one euro."
+  accepted_answers: ["Der"]
+  reason: "'Apfel' is masculine, so the article is 'der'."
+  preview: true
+
+- id: s05
+  type: translate
+  difficulty: A1
+  topic: present tense
+  theme: daily life
+  prompt: "I live in Berlin."
+  meaning_en: null
+  accepted_answers: ["Ich wohne in Berlin."]
+  reason: "'wohnen' with 'ich' is 'wohne'."
+  preview: true
+
+- id: s06
+  type: fill_gap
+  difficulty: A1
+  topic: present tense
+  theme: travel
+  prompt: "Du ___ aus Indien."
+  meaning_en: "You come from India."
+  accepted_answers: ["kommst"]
+  reason: "With 'du', the verb ends in '-st': 'kommst'."
+  preview: true
+
+- id: s07
+  type: fill_gap
+  difficulty: A1
+  topic: sein present
+  theme: work
+  prompt: "Sie ___ Krankenschwester."
+  meaning_en: "She is a nurse."
+  accepted_answers: ["ist"]
+  reason: "With 'sie' (she), the verb 'sein' is 'ist'."
+  preview: false
+
+- id: s08
+  type: translate
+  difficulty: A1
+  topic: negation
+  theme: daily life
+  prompt: "I am not hungry."
+  meaning_en: null
+  accepted_answers: ["Ich habe keinen Hunger.", "Ich bin nicht hungrig."]
+  reason: "German says 'Hunger haben', so 'Ich habe keinen Hunger'. 'Ich bin nicht hungrig' is also correct."
+  preview: false
+
+- id: s09
+  type: fill_gap
+  difficulty: A1
+  topic: articles accusative
+  theme: shopping
+  prompt: "Ich kaufe ___ Tisch."
+  meaning_en: "I am buying a table."
+  accepted_answers: ["einen"]
+  reason: "'Tisch' is masculine, and after 'kaufen' it is accusative, so 'einen'."
+  preview: false
+
+- id: s10
+  type: fill_gap
+  difficulty: A1
+  topic: w-questions
+  theme: daily life
+  prompt: "___ heißt du?"
+  meaning_en: "What is your name?"
+  accepted_answers: ["Wie"]
+  reason: "German asks for a name with 'Wie heißt du?'."
+  preview: false

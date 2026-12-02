@@ -3,7 +3,7 @@
 import json
 from uuid import UUID
 
-from german_practice.checks import normalize_topic, question_errors
+from german_practice.checks import RECENT_QUESTIONS, normalize_topic, question_errors, question_key
 from german_practice.db import Database
 from german_practice.llm import LLM, AICallFailed, QuestionOutput
 from german_practice.mistakes import mistake_topics
@@ -39,9 +39,10 @@ class Tutor:
             await self.db.topic_labels(learner_id, MAX_TOPIC_LABELS),
         )
         context = TutorContext(learner_id=learner_id, db=self.db)
+        seen = {question_key(t.type, t.prompt) for t in await self.db.last_turns(learner_id, RECENT_QUESTIONS)}
 
         def validate(q: Question) -> list[str]:
-            return question_errors(q, answered)
+            return question_errors(q, answered, seen)
 
         try:
             out = await self.llm.question(learner_id, context, data, validate)

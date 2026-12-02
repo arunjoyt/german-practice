@@ -1,6 +1,7 @@
 """Question checks (design §8) and topic label normalization (§8.1)."""
 
 import re
+from collections.abc import Collection
 
 from german_practice.match import normalize
 from german_practice.schemas import Question
@@ -11,13 +12,19 @@ MAX_ANSWER_LEN = 120
 MAX_PROMPT_LEN = 200
 MAX_TOPIC_LEN = 40
 A1_ONLY_UNTIL = 3  # answered turns (SPEC §7.2)
+RECENT_QUESTIONS = 20  # turns that rule 9 and the safe questions compare (§8, §9)
+
+QuestionKey = tuple[str, str]
 
 _WORD = re.compile(r"\w+")
 
 
-def question_errors(question: Question, answered_count: int) -> list[str]:
+def question_errors(
+    question: Question, answered_count: int, recent: Collection[QuestionKey] = ()
+) -> list[str]:
     """Return the failed rules. An empty list means the question is valid.
 
+    `recent` holds the question keys of the last RECENT_QUESTIONS turns (rule 9).
     Rules 1 and 2 (schema and allowed values) are enforced by the Pydantic schema.
     """
     errors = _shape_errors(question)
@@ -25,7 +32,14 @@ def question_errors(question: Question, answered_count: int) -> list[str]:
         errors.append("fill_gap prompt contains an accepted answer")
     if answered_count < A1_ONLY_UNTIL and question.difficulty != "A1":
         errors.append(f"difficulty must be A1 before {A1_ONLY_UNTIL} answered turns")
+    if question_key(question.type, question.prompt) in recent:
+        errors.append(f"the learner saw the same question in the last {RECENT_QUESTIONS} turns")
     return errors
+
+
+def question_key(qtype: str, prompt: str) -> QuestionKey:
+    """Two questions are the same when their keys are the same (§8 rule 9, §9)."""
+    return (qtype, normalize(prompt))
 
 
 def normalize_topic(topic: str) -> str:

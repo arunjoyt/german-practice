@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from german_practice.checks import normalize_topic, question_errors
+from german_practice.checks import normalize_topic, question_errors, question_key
 from german_practice.schemas import Question
 
 
@@ -86,3 +86,11 @@ def test_rule8_lengths():
 def test_topic_normalization():
     assert normalize_topic("  Dativ   Case ") == "dativ case"
     assert normalize_topic("Dativ") == normalize_topic("dativ ")
+
+
+def test_rule9_same_question_as_a_recent_turn():
+    q = make()
+    recent = {question_key("fill_gap", "Ich  ___ gestern ins Krankenhaus gefahren")}  # spaces and end punctuation
+    assert question_errors(q, 10, recent) == ["the learner saw the same question in the last 20 turns"]
+    assert question_errors(q, 10, {question_key("translate", q.prompt)}) == []  # a different type
+    assert question_errors(q, 10, {question_key("fill_gap", "Ich ___ gestern ins Kino gegangen.")}) == []

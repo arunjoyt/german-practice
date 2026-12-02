@@ -1,10 +1,11 @@
 """Safe questions (design §9, §15 item 3)."""
 
+from german_practice.checks import RECENT_QUESTIONS
 from german_practice.safe import SafePicker
 from tests.conftest import add_turn
 
 
-async def _fill_recent(db, learner, n=10):
+async def _fill_recent(db, learner, n=RECENT_QUESTIONS):
     for i in range(n):
         await add_turn(db, learner, topic=f"recent {i}", prompt=f"Recent {i} ___.", accepted_answers=["x"])
 
@@ -36,11 +37,20 @@ async def test_never_free_write(db, learner, starters):
     assert draft.question.type != "free_write" and draft.source == "starter"
 
 
+async def test_question_from_16_turns_ago_is_not_used(db, learner, starters):
+    """The play of learner cedc2d68: a safe question repeated turn 4 at turn 20 (§8 rule 9, §9)."""
+    await add_turn(db, learner, topic="dativ", prompt="Mit ___ Freund.", accepted_answers=["dem"],
+                   result="wrong", checked_by="tutor")
+    await _fill_recent(db, learner, 15)
+    draft = await SafePicker(db, starters).pick(learner)
+    assert draft.question.prompt != "Mit ___ Freund."
+
+
 async def test_recent_copy_is_not_used_again(db, learner, starters):
     old = await add_turn(db, learner, topic="dativ", prompt="Mit ___ Freund.", accepted_answers=["dem"],
                          result="wrong", checked_by="tutor")
-    await _fill_recent(db, learner, 9)
-    # A safe copy of the same question, with a new turn ID, is in the last 10 turns.
+    await _fill_recent(db, learner, RECENT_QUESTIONS - 1)
+    # A safe copy of the same question, with a new turn ID, is in the last 20 turns.
     await add_turn(db, learner, topic="dativ", prompt="Mit  ___ Freund!", accepted_answers=["dem"],
                    source="safe")
     draft = await SafePicker(db, starters).pick(learner)

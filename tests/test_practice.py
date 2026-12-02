@@ -216,6 +216,22 @@ async def test_no_retry_after_failed_question_call(build, db, learner):
     assert fakes["question"].calls == 1  # only a rejected question gets a retry
 
 
+async def test_rule9_rejects_a_question_from_the_last_20_turns(build, db, learner):
+    """§8 rule 9: turn 2 is in the last 20 turns, so its question is rejected. Turn 1 is not."""
+    old, newer = Q | {"prompt": "Ich helfe ___ Frau."}, Q | {"prompt": "Ich danke ___ Mann."}
+    await add_turn(db, learner, **old)
+    await add_turn(db, learner, **newer)
+    for _ in range(19):
+        await add_turn(db, learner)
+    practice, fakes = build(question=[reply(call("Question", **newer)), reply(call("Question", **old))])
+    card = await practice.next_question(learner)
+    turn = await db.get_turn(learner, card.turn_id)
+    assert (turn.source, turn.prompt) == ("tutor", "Ich helfe ___ Frau.")
+    assert "rejected_because: the learner saw the same question" in fakes["question"].seen[-1][-1].content
+    rows = await db.ai_calls_for(learner)
+    assert [r["outcome"] for r in rows] == ["invalid_question", "ok"]
+
+
 async def test_a1_rule_for_new_learners(build, db, learner):
     practice, _ = build(question=[reply(call("Question", **(Q | {"difficulty": "B1"})))] * 2)
     await add_turn(db, learner)

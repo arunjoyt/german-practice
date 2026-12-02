@@ -1,6 +1,6 @@
 # German Practice: M1 Technical Design (Tutor prototype)
 
-Status: Draft v0.18 (2026-12-02)
+Status: Draft v0.19 (2026-12-02)
 
 This document describes how M1 works. `SPEC.md` (v1.18) describes what the product does. If the two documents do not agree, `SPEC.md` is correct.
 
@@ -462,10 +462,11 @@ The code checks each `Question` from the question call. If one rule fails, the q
 6. A `fill_gap` prompt does not contain an accepted answer as whole words, after normalization and without case. Thus "Bin" at the start of a prompt shows the answer "bin". The question must not show the answer (SPEC §9). Compare whole words only, so that a short answer such as "in" does not match a part of a different word. The rule also checks the hint in parentheses. Thus the question prompt tells the model not to write a hint that is the same as an accepted answer, for example the infinitive `müssen` when the answer is the `wir` form.
 7. If the learner has fewer than 3 answered turns, `difficulty` is `A1` (SPEC §7.2).
 8. The prompt has a maximum of 200 characters. The topic has a maximum of 40 characters.
+9. The question is not the same as the question of one of the last 20 turns of the learner, open or answered. Two questions are the same when they have the same `type` and the same `prompt` after `normalize` (section 7), as in section 9. The question call gets only the last 10 turns (section 4.2), so the model cannot see an older question and can ask it again. The code reads the last 20 turns for this rule only. It does not add them to the input of the question call.
 
 If the question is not valid, the code records `outcome=invalid_question` in `ai_calls` and asks the model one more time (section 8.2). If the second question is also not valid, the code uses a safe question. M2 measures the number of questions that are not valid.
 
-Rules 1 to 8 protect correctness. M2 adds a style check for repeated topics (section 18.1).
+Rules 1 to 8 protect correctness. Rule 9 stops a question that the learner saw a short time ago. M2 adds a style check for repeated topics (section 18.1).
 
 ### 8.1 Topic labels
 
@@ -481,20 +482,20 @@ Thus "Dativ" and "dativ " are the same topic in `list_topics` and in the mistake
 In the play tests with question prompt v1 to v3, the checks rejected 20% to 40% of the questions. The model then often wrote the same question again in the next turn, because each question call has no record of the rejected question. A second call takes about 1.4 seconds, so one more try is in the SPEC §11 time target of 6 seconds.
 
 1. Only an `invalid_question` outcome gets one more try. A time limit, a provider error, or output that does not match the schema does not (section 3.2, item 4).
-2. The second call gets the same input as the first call, and two more parts at the end: `rejected_question`, the rejected question as JSON, and `rejected_because`, the failed rules from section 8. The question prompt tells the model to write a different question that passes the rules.
+2. The second call gets the same input as the first call, and two more parts at the end: `rejected_question`, the rejected question as JSON, and `rejected_because`, the failed rules from section 8. The question prompt tells the model to write a different question that passes the rules. For rule 9, `rejected_because` says that the learner saw the same question a short time ago.
 3. The second call is a new AI call with its own `call_id`, `ai_calls` row, and time limit. Thus the `ai_calls` table has a row for each try, and M2 can count the questions that fail one time and two times.
 4. There is a maximum of one more try. If the second question is not valid, the code uses a safe question.
 5. Both rows get the `turn_id` of the new turn (section 4.5).
 
 ## 9. Safe questions
 
-The code selects a safe question in tiers. It uses the first tier that has a question. Free write turns are never used. A question that is in the last 10 turns is never used.
+The code selects a safe question in tiers. It uses the first tier that has a question. Free write turns are never used. A question that is in the last 20 turns is never used, as in section 8 rule 9.
 
-Tiers 1 and 2 copy old questions into new turns, so the same question can be in many turns with different IDs. Thus the code compares questions by their text, not by turn ID. Two turns have the same question when they have the same `type` and the same `prompt` after `normalize` (section 7). The code removes each candidate turn whose question is the same as the question of one of the last 10 turns. If two or more candidates have the same question, the code keeps only the newest one, so that a question with many copies is not more likely to be selected.
+Tiers 1 and 2 copy old questions into new turns, so the same question can be in many turns with different IDs. Thus the code compares questions by their text, not by turn ID. Two turns have the same question when they have the same `type` and the same `prompt` after `normalize` (section 7). The code removes each candidate turn whose question is the same as the question of one of the last 20 turns. If two or more candidates have the same question, the code keeps only the newest one, so that a question with many copies is not more likely to be selected.
 
 1. **Mistake topics:** the newest wrong turn of each mistake topic (section 4.3). Select one at random.
 2. **Old questions:** turns with `result=wrong`, or with `checked_by` equal to `exact` or `exact_spelling`. Select one at random.
-3. **Starter questions:** a random starter question that is not in the last 10 turns. If all starter questions are in the last 10 turns, select the starter question that the learner got the longest time ago.
+3. **Starter questions:** a random starter question that is not in the last 20 turns. If all starter questions are in the last 20 turns, select the starter question that the learner got the longest time ago.
 
 For tiers 1 and 2, the code copies the question into a new turn with `source=safe`. The copy keeps `starter_id` when the old turn has one, so that the fixed reason of a starter question is still available. Tier 3 makes a new turn with `source=starter` and `starter_id` set.
 
@@ -660,7 +661,7 @@ The CLI stops at start when a configured provider has no API key. It shows the n
 
 1. Unit tests for `match.py`: umlauts, `ß`, spaces, final punctuation, NFC, case. Include the first letter step: `translate` accepts "ich arbeite in einem Krankenhaus", `translate` rejects "ich arbeite in einem krankenhaus", and `fill_gap` rejects "krankenhaus" for "Krankenhaus".
 2. Unit tests for `checks.py`: one test for each rule in section 8, a whole-word test for rule 6, and the topic normalization (section 8.1). Tests for the starter question loader: a free write starter question, no `preview: false` question, or a repeated `id` stops the start. A retired question is never selected, but its fixed reason is still found by ID (section 12).
-3. Database tests for the tools, mistake topics, topic labels (section 4.2.1), and safe questions, on a test Postgres database. Include a test that a tool cannot read the turns of a different learner. For safe questions, include a test that a question in the last 10 turns is not used again when it has a different turn ID (a copy), and a test that a copy keeps `starter_id`.
+3. Database tests for the tools, mistake topics, topic labels (section 4.2.1), and safe questions, on a test Postgres database. Include a test that a tool cannot read the turns of a different learner. For safe questions, include a test that a question in the last 20 turns is not used again when it has a different turn ID (a copy), and a test that a copy keeps `starter_id`. For rule 9, include a test that a question with the same `type` and `prompt` as a question in the last 20 turns is not valid, and that a question from turn 21 or older is valid.
 4. Tests for the agents with a fake chat model that returns fixed tool calls: the tool limit, the model call limit, parallel tool calls, output that does not match the schema, and the time limit. Include a test that shows if the tool limit counts the output tool call of `ToolStrategy` (section 3.2, rule 1). Make sure first that the fake model in `langchain_core` supports `bind_tools`. If it does not, write a small fake model in `tests/`. Tests for the usage recorder (section 3.4): a run that reaches the time limit after one model call records the tokens of that call and `usage_complete=false`. A check call whose output does not match the schema records its tokens.
 5. Flow tests for `practice.py` with a fake chat model that returns fixed outputs. These tests make no AI calls. Include these cases:
    - The same answer sent two times, one after the other, returns the saved feedback.

@@ -3,14 +3,13 @@
 import random
 from uuid import UUID
 
+from german_practice.checks import RECENT_QUESTIONS, question_key
 from german_practice.db import Database
-from german_practice.match import normalize
 from german_practice.mistakes import mistake_topics
 from german_practice.schemas import Question
 from german_practice.starter import StarterBank, StarterQuestion
 from german_practice.turns import Draft, Turn
 
-RECENT_TURNS = 10
 
 
 class SafePicker:
@@ -20,7 +19,7 @@ class SafePicker:
 
     async def pick(self, learner_id: UUID) -> Draft:
         """Use the first tier that has a question. Never free write, never a recent question."""
-        recent = {_key(t.type, t.prompt) for t in await self.db.last_turns(learner_id, RECENT_TURNS)}
+        recent = {question_key(t.type, t.prompt) for t in await self.db.last_turns(learner_id, RECENT_QUESTIONS)}
         for tier in (self._mistake_tier, self._proven_tier):
             candidates = await tier(learner_id, recent)
             if candidates:
@@ -41,7 +40,7 @@ class SafePicker:
         return _unique_newest(await self.db.proven_turns(learner_id), recent)
 
     async def _starter(self, learner_id: UUID, recent: set[tuple[str, str]]) -> StarterQuestion:
-        fresh = [q for q in self.starters.active if _key(q.type, q.prompt) not in recent]
+        fresh = [q for q in self.starters.active if question_key(q.type, q.prompt) not in recent]
         if fresh:
             return random.choice(fresh)
         last_seq = await self.db.starter_last_seq(learner_id)
@@ -58,12 +57,8 @@ def _unique_newest(turns: list[Turn], recent: set[tuple[str, str]]) -> list[Turn
     seen = set(recent)
     unique = []
     for t in turns:
-        key = _key(t.type, t.prompt)
+        key = question_key(t.type, t.prompt)
         if key not in seen:
             seen.add(key)
             unique.append(t)
     return unique
-
-
-def _key(qtype: str, prompt: str) -> tuple[str, str]:
-    return (qtype, normalize(prompt))

@@ -150,3 +150,10 @@ async def test_provider_error():
     with pytest.raises(AICallFailed):
         await llm.why(uuid4(), 7, "data")
     assert rows.rows[0].outcome == "error" and rows.rows[0].kind == "why"
+
+
+async def test_failed_call_logs_its_cause(caplog):
+    llm, _ = make_llm(Rows(), why=[RuntimeError("401 invalid x-api-key")])
+    with pytest.raises(AICallFailed):
+        await llm.why(uuid4(), 7, "data")
+    assert "why call error: RuntimeError('401 invalid x-api-key')" in caplog.text

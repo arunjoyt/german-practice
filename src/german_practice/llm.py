@@ -1,6 +1,7 @@
 """All LangChain code (design §3). Other modules get our own schemas back."""
 
 import asyncio
+import logging
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -25,6 +26,8 @@ from german_practice.usage import UsageRecorder
 TIME_LIMITS = {"check": 6.0, "question": 10.0, "why": 10.0}
 TOOL_LIMIT = 1
 MODEL_CALL_LIMIT = 3
+
+log = logging.getLogger(__name__)
 
 Recorder = Callable[[AICallRecord], Awaitable[None]]
 Validator = Callable[[Question], list[str]]
@@ -156,6 +159,8 @@ class _Call:
             failure = _as_failure(e)
             failure.call_id = self.call_id
             outcome = failure.outcome
+            # The caller falls back to a safe question, so this log is the only place the cause shows.
+            log.warning("%s call %s: %r", self.kind, outcome, e)
             if failure is e:
                 raise
             raise failure from e

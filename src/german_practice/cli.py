@@ -2,7 +2,9 @@
 
 import argparse
 import asyncio
+import logging
 import statistics
+import sys
 import time
 from contextlib import asynccontextmanager
 from uuid import UUID
@@ -17,6 +19,7 @@ from german_practice.starter import StarterBank
 from german_practice.tutor import Tutor
 
 HELP = "Type your answer. Commands: ?  = I don't know,  why = longer reason,  q = quit"
+ERROR_WIDTH = 200
 
 
 @asynccontextmanager
@@ -133,8 +136,8 @@ def _show_feedback(fb: Feedback) -> None:
         print(f"  {fb.reason}")
 
 
-async def main(learner: UUID | None) -> None:
-    async with open_practice(Settings.from_env()) as (practice, db):
+async def main(settings: Settings, learner: UUID | None) -> None:
+    async with open_practice(settings) as (practice, db):
         if learner is None:
             learner = await db.create_learner()
             print(f"New learner: {learner}  (use --learner {learner} to continue later)")
@@ -146,10 +149,31 @@ async def main(learner: UUID | None) -> None:
 def run() -> None:
     parser = argparse.ArgumentParser(description="Practice German in the terminal.")
     parser.add_argument("--learner", type=UUID, help="continue with this learner ID")
+    args = parser.parse_args()
+    settings = Settings.from_env()
+    if missing := settings.missing_keys():
+        # Without a key, every AI call fails and the app only shows safe questions.
+        raise SystemExit(f"Not set: {', '.join(missing)}. See .env.example.")
+    _show_failed_calls()
     try:
-        asyncio.run(main(parser.parse_args().learner))
+        asyncio.run(main(settings, args.learner))
     except (KeyboardInterrupt, EOFError):
         print()
+
+
+def _show_failed_calls() -> None:
+    """Print the cause of each failed AI call, from the warning that llm.py logs."""
+    handler = logging.StreamHandler(sys.stdout)
+    handler.setFormatter(_ShortFormatter("  [%(message)s]"))
+    logger = logging.getLogger("german_practice.llm")
+    logger.addHandler(handler)
+    logger.propagate = False
+
+
+class _ShortFormatter(logging.Formatter):
+    def format(self, record: logging.LogRecord) -> str:
+        text = super().format(record)
+        return text if len(text) <= ERROR_WIDTH else text[: ERROR_WIDTH - 2] + "…]"
 
 
 if __name__ == "__main__":

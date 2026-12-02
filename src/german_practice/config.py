@@ -8,6 +8,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MODEL = "anthropic:claude-haiku-5-5"
 DEFAULT_DB = "postgresql://german:german@127.0.0.1:5433/german_practice"
+# The provider packages read these keys from the environment only when they call the API.
+PROVIDER_KEYS = {
+    "anthropic": "ANTHROPIC_API_KEY",
+    "openai": "OPENAI_API_KEY",
+    "google_genai": "GOOGLE_API_KEY",
+}
 
 
 @dataclass(frozen=True)
@@ -35,6 +41,12 @@ class Settings:
             question=_call("QUESTION_MODEL", params.get("question", {})),
             why=_call("WHY_MODEL", params.get("why", {})),
         )
+
+    def missing_keys(self) -> list[str]:
+        """The API key variables that the configured providers need and that are not set."""
+        providers = {c.model.split(":", 1)[0] for c in (self.check, self.question, self.why)}
+        needed = {PROVIDER_KEYS[p] for p in providers if p in PROVIDER_KEYS}
+        return sorted(k for k in needed if not os.environ.get(k))
 
 
 def _call(env_name: str, params: dict) -> CallConfig:

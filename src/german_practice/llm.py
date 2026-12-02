@@ -140,6 +140,7 @@ class _Call:
 
     def config(self) -> dict:
         return {
+            "run_name": self.kind,  # the trace name in LangSmith, in place of LangGraph or RunnableSequence
             "callbacks": [self.usage],
             "metadata": {
                 "thread_id": str(self.learner_id),  # in metadata, not configurable: no checkpointer

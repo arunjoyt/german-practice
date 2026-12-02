@@ -1,11 +1,13 @@
 """Agent and usage recorder tests with a fake model (design §15, item 4). No AI calls."""
 
+from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
+from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import AIMessage, ToolMessage
 
-from german_practice.llm import AICallFailed
+from german_practice.llm import AICallFailed, _Call
 from german_practice.tools import TutorContext
 from tests.fakes import Rows, Slow, call, fake_db, make_llm, reply
 
@@ -157,3 +159,18 @@ async def test_failed_call_logs_its_cause(caplog):
     with pytest.raises(AICallFailed):
         await llm.why(uuid4(), 7, "data")
     assert "why call error: RuntimeError('401 invalid x-api-key')" in caplog.text
+
+
+async def test_run_name_is_the_call_kind():
+    seen = []
+
+    class RootNames(BaseCallbackHandler):
+        def on_chain_start(self, serialized, inputs, *, parent_run_id=None, **kwargs):
+            if parent_run_id is None:
+                seen.append(kwargs.get("name"))
+
+    llm, _ = make_llm(check=[reply(call("CheckResult", **CHECK))], question=[reply(call("Question", **Q))])
+    with patch.object(_Call, "config", lambda self, f=_Call.config: f(self) | {"callbacks": [self.usage, RootNames()]}):
+        await llm.check(uuid4(), 7, "data")
+        await ask(llm)
+    assert seen == ["check", "question"]

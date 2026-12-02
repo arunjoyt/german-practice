@@ -124,6 +124,7 @@ Each AI call passes metadata in its run config. All three calls do this, with an
 
 ```python
 config = {
+    "run_name": kind,                # check, question, why
     "metadata": {
         "thread_id": str(learner_id),
         "call_id": str(call_id),     # new UUID for each AI call
@@ -138,9 +139,10 @@ Rules:
 
 1. `thread_id` is in `metadata`, not in `configurable`. LangSmith uses it to group the traces of one learner into a thread. LangGraph does not see it, so the run still has no checkpointer and keeps no state (section 2).
 2. The `ai_calls` row of the call has the same `call_id` (section 5.3). Match a trace and its row by `call_id`.
-3. The question call has `turn_id` null in the metadata, because its turn does not exist yet. The code sets `turn_id` in the `ai_calls` row later (section 4.5).
-4. When tracing is off, the metadata does nothing.
-5. The traces contain the learner's answers, so they are a copy of learner data outside the database. M1 has no real learners. Trace deletion on account deletion and the trace retention are later work (section 18). `thread_id` in the metadata makes the deletion possible.
+3. `run_name` is the call kind (`check`, `question`, or `why`). LangSmith shows it as the trace name.
+4. The question call has `turn_id` null in the metadata, because its turn does not exist yet. The code sets `turn_id` in the `ai_calls` row later (section 4.5).
+5. When tracing is off, the metadata does nothing.
+6. The traces contain the learner's answers, so they are a copy of learner data outside the database. M1 has no real learners. Trace deletion on account deletion and the trace retention are later work (section 18). `thread_id` in the metadata makes the deletion possible.
 
 ### 3.4 Token counts
 

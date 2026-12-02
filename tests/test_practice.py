@@ -180,19 +180,44 @@ async def test_question_call_row_gets_turn_id(build, db, learner):
     assert (row["kind"], row["outcome"], row["turn_id"]) == ("question", "ok", card.turn_id)
 
 
-async def test_invalid_question_uses_safe_question_and_links_row(build, db, learner):
-    shows_answer = Q | {"prompt": "Ich helfe ___ Mann, dem Mann."}
-    practice, _ = build(question=[reply(call("Question", **shows_answer))])
+SHOWS_ANSWER = Q | {"prompt": "Ich helfe ___ Mann, dem Mann."}
+
+
+async def test_invalid_question_two_times_uses_safe_question_and_links_rows(build, db, learner):
+    practice, fakes = build(question=[reply(call("Question", **SHOWS_ANSWER))] * 2)
     await add_turn(db, learner)
     card = await practice.next_question(learner)
     turn = await db.get_turn(learner, card.turn_id)
     assert turn.source in ("safe", "starter")
-    (row,) = await db.ai_calls_for(learner)
-    assert (row["outcome"], row["turn_id"]) == ("invalid_question", card.turn_id)
+    assert fakes["question"].calls == 2  # one retry only (§8.2)
+    rows = await db.ai_calls_for(learner)
+    assert [(r["outcome"], r["turn_id"]) for r in rows] == [("invalid_question", card.turn_id)] * 2
+
+
+async def test_retry_after_invalid_question_gets_reasons_and_links_rows(build, db, learner):
+    practice, fakes = build(question=[reply(call("Question", **SHOWS_ANSWER)), reply(call("Question", **Q))])
+    await add_turn(db, learner)
+    card = await practice.next_question(learner)
+    turn = await db.get_turn(learner, card.turn_id)
+    assert (turn.source, turn.prompt) == ("tutor", "Ich helfe ___ Mann.")
+    retry_input = fakes["question"].seen[-1][-1].content
+    assert "rejected_question:" in retry_input and "Ich helfe ___ Mann, dem Mann." in retry_input
+    assert "rejected_because: fill_gap prompt contains an accepted answer" in retry_input
+    rows = await db.ai_calls_for(learner)
+    assert [(r["outcome"], r["turn_id"]) for r in rows] == [
+        ("invalid_question", card.turn_id), ("ok", card.turn_id)]
+
+
+async def test_no_retry_after_failed_question_call(build, db, learner):
+    practice, fakes = build(question=[RuntimeError("503"), reply(call("Question", **Q))])
+    await add_turn(db, learner)
+    card = await practice.next_question(learner)
+    assert (await db.get_turn(learner, card.turn_id)).source in ("safe", "starter")
+    assert fakes["question"].calls == 1  # only a rejected question gets a retry
 
 
 async def test_a1_rule_for_new_learners(build, db, learner):
-    practice, _ = build(question=[reply(call("Question", **(Q | {"difficulty": "B1"})))])
+    practice, _ = build(question=[reply(call("Question", **(Q | {"difficulty": "B1"})))] * 2)
     await add_turn(db, learner)
     card = await practice.next_question(learner)
     assert (await db.ai_calls_for(learner))[0]["outcome"] == "invalid_question"

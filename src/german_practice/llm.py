@@ -4,7 +4,7 @@ import asyncio
 import logging
 import time
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -39,8 +39,14 @@ class AICallFailed(Exception):
     def __init__(self, outcome: str, detail: str = "", raw: Any = None):
         super().__init__(f"{outcome}: {detail}")
         self.outcome = outcome
-        self.raw = raw  # the output that failed, for M2
+        self.detail = detail
+        self.raw = raw  # the output that failed: the rejected question for the retry (§8.2)
         self.call_id: UUID | None = None  # set by _Call.run
+        self.earlier_call_ids: list[UUID] = []  # rejected question calls before this one (§8.2)
+
+    @property
+    def call_ids(self) -> list[UUID]:
+        return [*self.earlier_call_ids, *([self.call_id] if self.call_id else [])]
 
 
 @dataclass
@@ -53,6 +59,11 @@ class CallModel:
 class QuestionOutput:
     question: Question
     call_id: UUID
+    earlier_call_ids: list[UUID] = field(default_factory=list)  # rejected question calls (§8.2)
+
+    @property
+    def call_ids(self) -> list[UUID]:
+        return [*self.earlier_call_ids, self.call_id]
 
 
 class LLM:

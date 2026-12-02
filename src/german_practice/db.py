@@ -1,5 +1,6 @@
 """Connection pool, migrations, and the SQL of the turn log (design §5)."""
 
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
@@ -151,8 +152,8 @@ class Database:
     async def has_turns(self, learner_id: UUID) -> bool:
         return await self._one("select 1 from turns where learner_id = %s limit 1", (learner_id,)) is not None
 
-    async def insert_turn(self, learner_id: UUID, draft: Draft, call_id: UUID | None = None) -> Turn:
-        """Save a new open turn and link the question call to it, in one transaction (§4.5)."""
+    async def insert_turn(self, learner_id: UUID, draft: Draft, call_ids: Sequence[UUID] = ()) -> Turn:
+        """Save a new open turn and link its question calls to it, in one transaction (§4.5, §8.2)."""
         q = draft.question
         async with self.pool.connection() as conn, conn.transaction():
             cur = conn.cursor(row_factory=class_row(Turn))
@@ -161,8 +162,10 @@ class Database:
                 q.theme, q.prompt, q.meaning_en, q.accepted_answers,
             ))
             turn = await cur.fetchone()
-            if call_id:
-                await conn.execute("update ai_calls set turn_id = %s where call_id = %s", (turn.id, call_id))
+            if call_ids:
+                await conn.execute(
+                    "update ai_calls set turn_id = %s where call_id = any(%s)", (turn.id, list(call_ids))
+                )
         return turn
 
     async def save_answer(self, turn_id: int, a: Answer) -> Turn | None:

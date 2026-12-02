@@ -1,6 +1,6 @@
 # German Practice: M1 Technical Design (Tutor prototype)
 
-Status: Draft v0.17 (2026-12-02)
+Status: Draft v0.18 (2026-12-02)
 
 This document describes how M1 works. `SPEC.md` (v1.18) describes what the product does. If the two documents do not agree, `SPEC.md` is correct.
 
@@ -290,7 +290,7 @@ The code saves a new open turn in one transaction:
 
 1. Set `seq` to the highest `seq` of the learner plus 1.
 2. Insert the turn.
-3. If a question call ran, set `turn_id` of its `ai_calls` row to the new turn. Find the row by `call_id`. Do this also when the new turn is a safe question.
+3. If question calls ran, set `turn_id` of their `ai_calls` rows to the new turn. Find the rows by `call_id`. There are two rows when the code asked again after a question that was not valid (section 8.2). Do this also when the new turn is a safe question.
 
 The unique indexes (section 5.2) stop a second open turn or a repeated `seq` with an error. M3 adds a lock so that requests at the same time do not cause this error (section 18.2).
 
@@ -463,7 +463,7 @@ The code checks each `Question` from the question call. If one rule fails, the q
 7. If the learner has fewer than 3 answered turns, `difficulty` is `A1` (SPEC §7.2).
 8. The prompt has a maximum of 200 characters. The topic has a maximum of 40 characters.
 
-If the question is not valid, the code records `outcome=invalid_question` in `ai_calls` and uses a safe question. M1 does not ask the model again, because a second call adds time. M2 measures the number of questions that are not valid.
+If the question is not valid, the code records `outcome=invalid_question` in `ai_calls` and asks the model one more time (section 8.2). If the second question is also not valid, the code uses a safe question. M2 measures the number of questions that are not valid.
 
 Rules 1 to 8 protect correctness. M2 adds a style check for repeated topics (section 18.1).
 
@@ -475,6 +475,16 @@ The code normalizes each topic label before it saves it and before it compares i
 2. Remove spaces at the start and at the end. Change two or more spaces to one space.
 
 Thus "Dativ" and "dativ " are the same topic in `list_topics` and in the mistake topics. The normalization does not find topics that mean the same thing with different words. Evaluation 9 measures those.
+
+### 8.2 One more try after a question that is not valid
+
+In the play tests with question prompt v1 to v3, the checks rejected 20% to 40% of the questions. The model then often wrote the same question again in the next turn, because each question call has no record of the rejected question. A second call takes about 1.4 seconds, so one more try is in the SPEC §11 time target of 6 seconds.
+
+1. Only an `invalid_question` outcome gets one more try. A time limit, a provider error, or output that does not match the schema does not (section 3.2, item 4).
+2. The second call gets the same input as the first call, and two more parts at the end: `rejected_question`, the rejected question as JSON, and `rejected_because`, the failed rules from section 8. The question prompt tells the model to write a different question that passes the rules.
+3. The second call is a new AI call with its own `call_id`, `ai_calls` row, and time limit. Thus the `ai_calls` table has a row for each try, and M2 can count the questions that fail one time and two times.
+4. There is a maximum of one more try. If the second question is not valid, the code uses a safe question.
+5. Both rows get the `turn_id` of the new turn (section 4.5).
 
 ## 9. Safe questions
 

@@ -1,12 +1,13 @@
 """The three AI calls with their inputs (design §4). Raises AICallFailed when a call fails."""
 
+import json
 from uuid import UUID
 
 from german_practice.checks import normalize_topic, question_errors
 from german_practice.db import Database
-from german_practice.llm import LLM, QuestionOutput
+from german_practice.llm import LLM, AICallFailed, QuestionOutput
 from german_practice.mistakes import mistake_topics
-from german_practice.schemas import CheckResult, WhyResult
+from german_practice.schemas import CheckResult, Question, WhyResult
 from german_practice.tools import TutorContext
 from german_practice.turns import Turn
 
@@ -38,8 +39,27 @@ class Tutor:
             await self.db.topic_labels(learner_id, MAX_TOPIC_LABELS),
         )
         context = TutorContext(learner_id=learner_id, db=self.db)
-        out = await self.llm.question(learner_id, context, data, lambda q: question_errors(q, answered))
+
+        def validate(q: Question) -> list[str]:
+            return question_errors(q, answered)
+
+        try:
+            out = await self.llm.question(learner_id, context, data, validate)
+        except AICallFailed as first:
+            if first.outcome != "invalid_question":
+                raise
+            out = await self._retry(learner_id, context, data, validate, first)
         out.question.topic = normalize_topic(out.question.topic)
+        return out
+
+    async def _retry(self, learner_id, context, data, validate, first: AICallFailed) -> QuestionOutput:
+        """Ask one time again, with the rejected question and the failed rules (§8.2)."""
+        try:
+            out = await self.llm.question(learner_id, context, _retry_input(data, first), validate)
+        except AICallFailed as second:
+            second.earlier_call_ids = first.call_ids
+            raise
+        out.earlier_call_ids = first.call_ids
         return out
 
 
@@ -52,6 +72,15 @@ def _question_input(answered: int, recent: list[Turn], mistakes: list[str], labe
         "recent_turns:\n" + ("\n".join(t.model_line() for t in oldest_first) or "(none)"),
         "mistake_topics: " + (", ".join(mistakes) or "(none)"),
         "topic_labels: " + (", ".join(labels) or "(none)"),
+    ])
+
+
+def _retry_input(data: str, failed: AICallFailed) -> str:
+    rejected = failed.raw.model_dump_json() if isinstance(failed.raw, Question) else json.dumps(str(failed.raw))
+    return "\n\n".join([
+        data,
+        f"rejected_question: {rejected}",
+        f"rejected_because: {failed.detail}",
     ])
 
 

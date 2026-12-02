@@ -36,8 +36,8 @@ class Practice:
     async def next_question(self, learner_id: UUID) -> QuestionCard:
         if turn := await self.db.open_turn(learner_id):
             return _card(turn)
-        draft, call_id = await self._new_question(learner_id)
-        return _card(await self.db.insert_turn(learner_id, draft, call_id))
+        draft, call_ids = await self._new_question(learner_id)
+        return _card(await self.db.insert_turn(learner_id, draft, call_ids))
 
     async def submit_answer(self, learner_id: UUID, turn_id: int, answer: str) -> Feedback:
         turn = await self._turn(learner_id, turn_id)
@@ -65,16 +65,16 @@ class Practice:
         await self.db.save_why(turn.id, why.reason, why.example)
         return why
 
-    async def _new_question(self, learner_id: UUID) -> tuple[Draft, UUID | None]:
+    async def _new_question(self, learner_id: UUID) -> tuple[Draft, list[UUID]]:
         if not await self.db.has_turns(learner_id):
             if not await self.db.learner_exists(learner_id):
                 raise NotFound("learner")
-            return starter_draft(self.starters.random_first()), None
+            return starter_draft(self.starters.random_first()), []
         try:
             out = await self.tutor.question(learner_id)
-            return Draft(question=out.question, source="tutor"), out.call_id
+            return Draft(question=out.question, source="tutor"), out.call_ids
         except AICallFailed as e:
-            return await self.safe.pick(learner_id), e.call_id
+            return await self.safe.pick(learner_id), e.call_ids
 
     async def _judge(self, turn: Turn, answer: str) -> Answer:
         if turn.type != "free_write":

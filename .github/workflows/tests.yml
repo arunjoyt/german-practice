@@ -1,4 +1,4 @@
-# Unit tests, lint, and type checks (DESIGN-M2a §9.1).
+# Unit tests, lint, and type checks (DESIGN-M2a §9).
 name: tests
 
 on:

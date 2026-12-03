@@ -2,7 +2,7 @@
 
 Status: Implemented v0.19 (2026-12-02). M1 is merged and tagged `m1`. Later changes go in the design document of their milestone.
 
-This document describes how M1 works. `SPEC.md` (v1.18) describes what the product does. If the two documents do not agree, `SPEC.md` is correct.
+This document describes how M1 works. `SPEC.md` (v1.18) describes what the product does. If the two documents do not agree, `SPEC.md` is correct. The ADRs in `adr/` record the reasons for the main decisions.
 
 ## 1. Scope
 
@@ -33,7 +33,7 @@ Out of scope: the chat page, the chat history, milestones, the preview, sign-in,
 | Tests | `pytest` |
 | Tracing | LangSmith, turned on with environment variables, in development and production. It is useful for the M2 evaluations. Each AI call sends trace metadata, so LangSmith groups the calls of one learner into a thread (section 3.3). |
 
-`create_agent` runs on LangGraph, so LangGraph is a dependency. M1 does not build its own graphs and does not use a checkpointer. The turn log is the only record of the learner (SPEC §7.1). Each AI call gets its context from the turn log, so no call keeps state between turns. A checkpointer would also store a second copy of the learner's data, and the account deletion (SPEC §9) would have to delete it too.
+`create_agent` runs on LangGraph, so LangGraph is a dependency. M1 does not build its own graphs and does not use a checkpointer. The turn log is the only record of the learner (SPEC §7.1). Each AI call gets its context from the turn log, so no call keeps state between turns. A checkpointer would also store a second copy of the learner's data, and the account deletion (SPEC §9) would have to delete it too (ADR 0002). The database uses plain SQL with no ORM (ADR 0003).
 
 ## 3. Use of LangChain
 
@@ -52,7 +52,7 @@ The app uses LangChain to change the model provider and to run the tool loop. It
 
 The app does not use a checkpointer, a store, or other middleware.
 
-All LangChain code is in `llm.py`. The other modules call only the functions of `llm.py` and get our own Pydantic schemas back. If we remove LangChain later, only `llm.py` changes.
+All LangChain code is in `llm.py`. The other modules call only the functions of `llm.py` and get our own Pydantic schemas back. If we remove LangChain later, only `llm.py` changes (ADR 0001).
 
 ### 3.1 Model provider switch
 
@@ -115,7 +115,7 @@ Rules:
 3. **Parallel tool calls:** the agent can run more than one tool from one reply. The tool limit counts each call.
 4. **Output that does not match the schema:** `handle_errors=False` raises an error and does not ask the model again, because a second try adds time. The question call then uses a safe question (section 9).
 5. **Time limit:** 10 seconds for the question call. At the limit, the question call uses a safe question.
-6. **Strategy:** use `ToolStrategy` explicitly. If the schema type is given alone, LangChain selects the provider-native method when the provider supports it, and then the providers do not behave the same way. M2 compares the two methods (section 17).
+6. **Strategy:** use `ToolStrategy` explicitly. If the schema type is given alone, LangChain selects the provider-native method when the provider supports it, and then the providers do not behave the same way. M2 compares the two methods (section 17, ADR 0004).
 7. **Records:** `llm.py` writes one `ai_calls` row with the counts of the usage recorder (section 3.4). It writes the row also when the run fails or reaches the time limit.
 
 ### 3.3 Trace metadata
@@ -546,7 +546,7 @@ Put the fixed system prompt first and the learner data last. Providers that cach
 
 The files in `prompts/` are the only source of the prompts. The app reads them from disk at start and does not read prompts from LangSmith. A prompt change and the code that it needs (schemas, tool names) are in the same commit and the same review.
 
-The traces have `prompt_version` in their metadata (section 3.3), so LangSmith can filter and compare the runs of each version. M2 adds a copy of the prompts in the LangSmith prompt hub (section 18).
+The traces have `prompt_version` in their metadata (section 3.3), so LangSmith can filter and compare the runs of each version. M2 adds a copy of the prompts in the LangSmith prompt hub (section 18). Update: M2a does not add it (ADR 0005).
 
 ## 12. Starter questions
 
@@ -690,7 +690,7 @@ The CLI stops at start when a configured provider has no API key. It shows the n
 
 ## 17. Open design questions
 
-1. Structured output: the agents use `ToolStrategy` (section 3.2). This works the same way on all providers. `ProviderStrategy` can be more reliable, but not all providers support it. Compare the two in M2.
+1. Structured output: the agents use `ToolStrategy` (section 3.2). This works the same way on all providers. `ProviderStrategy` can be more reliable, but not all providers support it. Compare the two in M2 (ADR 0004).
 
 ## 18. Deferred to later milestones
 
@@ -709,7 +709,7 @@ Repeated topic check: a style rule in `checks.py`. A failure does not make the q
 3. M2 counts these outcomes. If there are many, change the prompt.
 4. Test: a repeated topic gives a valid question, with `ok_repeated_topic`.
 
-Prompts in the LangSmith prompt hub:
+Prompts in the LangSmith prompt hub (not planned, ADR 0005):
 
 1. `scripts/push_prompts.py` pushes each file in `prompts/` to the LangSmith prompt hub as `german-practice-<call>`. The prompt has one system message, with `template_format="mustache"`, so single braces in the prompt text stay as text.
 2. The script tags each commit with the version line of the file, for example `v3`. If the tag exists, the script skips the file.

@@ -10,6 +10,7 @@ The current version is a CLI. It has no UI yet.
 |---|---|
 | [docs/SPEC.md](docs/SPEC.md) | The product: users, goals, behavior, quality targets, and milestones. |
 | [CONTEXT.md](CONTEXT.md) | The glossary of domain terms. |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | The system as it is now: modules, AI calls, data model, and the rules that the code keeps. |
 | [docs/DESIGN-M1.md](docs/DESIGN-M1.md) | The technical design of M1, the tutor prototype. |
 | [docs/DESIGN-M2a.md](docs/DESIGN-M2a.md) | The technical design of M2a, the eval harness. |
 | [docs/RUNBOOK.md](docs/RUNBOOK.md) | How to set up, run, and test the CLI. |
@@ -44,4 +45,5 @@ uv run --env-file .env pytest
 2. Each milestone has a design document before its code. The design gets a review in a pull request.
 3. Each issue belongs to a milestone. A pull request refers to its issues, for example `Closes #12`.
 4. Each finished milestone gets a git tag, for example `m1`.
-5. From M2b, each design document starts from `docs/DESIGN-TEMPLATE.md` and stays below 15 KB. A decision that is hard to reverse gets an ADR in `docs/adr/`.
+5. From M2b, each design document starts from `docs/DESIGN-TEMPLATE.md` and stays below 15 KB. A decision that is hard to reverse gets an ADR in `docs/adr/` (see `docs/adr/README.md`).
+6. A design document describes the changes of one milestone. It does not change after its status is "Implemented". The pull request that sets this status also updates `docs/ARCHITECTURE.md`.

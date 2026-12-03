@@ -55,7 +55,7 @@ Most users use a phone browser. Many users have a slow or unstable network conne
 
 ## 5. Terms
 
-`CONTEXT.md` defines more domain terms in detail, for example mistake topic, unchecked answer, and safe question.
+[`CONTEXT.md`](../CONTEXT.md) defines more domain terms in detail, for example mistake topic, unchecked answer, and safe question.
 
 | Term | Meaning |
 |---|---|

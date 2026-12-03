@@ -8,10 +8,11 @@ The current version is a CLI. It has no UI yet.
 
 | Document | Contents |
 |---|---|
-| [SPEC.md](SPEC.md) | The product: users, goals, behavior, quality targets, and milestones. |
+| [docs/SPEC.md](docs/SPEC.md) | The product: users, goals, behavior, quality targets, and milestones. |
 | [CONTEXT.md](CONTEXT.md) | The glossary of domain terms. |
-| [DESIGN-M1.md](DESIGN-M1.md) | The technical design of M1, the tutor prototype. |
-| [RUNBOOK.md](RUNBOOK.md) | How to set up, run, and test the CLI. |
+| [docs/DESIGN-M1.md](docs/DESIGN-M1.md) | The technical design of M1, the tutor prototype. |
+| [docs/DESIGN-M2a.md](docs/DESIGN-M2a.md) | The technical design of M2a, the eval harness. |
+| [docs/RUNBOOK.md](docs/RUNBOOK.md) | How to set up, run, and test the CLI. |
 
 If a design document and `SPEC.md` do not agree, `SPEC.md` is correct.
 
@@ -23,7 +24,7 @@ If a design document and `SPEC.md` do not agree, `SPEC.md` is correct.
 4. Install the dependencies: `uv sync --extra anthropic`.
 5. Start a session: `uv run --env-file .env german-practice`.
 
-`RUNBOOK.md` has the full steps and the troubleshooting.
+`docs/RUNBOOK.md` has the full steps and the troubleshooting.
 
 ## Checks
 

@@ -34,7 +34,8 @@ class Tutor:
         recent = await self.db.recent_answered(learner_id, RECENT_TURNS)
         answered = await self.db.answered_count(learner_id)
         data = _question_input(
-            answered, recent,
+            answered,
+            recent,
             await mistake_topics(self.db, learner_id),
             await self.db.topic_labels(learner_id, MAX_TOPIC_LABELS),
         )
@@ -67,22 +68,26 @@ class Tutor:
 def _question_input(answered: int, recent: list[Turn], mistakes: list[str], labels: list[str]) -> str:
     """Learner data for the question call. The fixed system prompt comes first, for caching."""
     oldest_first = list(reversed(recent))
-    return "\n\n".join([
-        f"answered_turns: {answered}",
-        f"last_result: {_last_result(recent[0]) if recent else 'none'}",
-        "recent_turns:\n" + ("\n".join(t.model_line() for t in oldest_first) or "(none)"),
-        "mistake_topics: " + (", ".join(mistakes) or "(none)"),
-        "topic_labels: " + (", ".join(labels) or "(none)"),
-    ])
+    return "\n\n".join(
+        [
+            f"answered_turns: {answered}",
+            f"last_result: {_last_result(recent[0]) if recent else 'none'}",
+            "recent_turns:\n" + ("\n".join(t.model_line() for t in oldest_first) or "(none)"),
+            "mistake_topics: " + (", ".join(mistakes) or "(none)"),
+            "topic_labels: " + (", ".join(labels) or "(none)"),
+        ]
+    )
 
 
 def _retry_input(data: str, failed: AICallFailed) -> str:
     rejected = failed.raw.model_dump_json() if isinstance(failed.raw, Question) else json.dumps(str(failed.raw))
-    return "\n\n".join([
-        data,
-        f"rejected_question: {rejected}",
-        f"rejected_because: {failed.detail}",
-    ])
+    return "\n\n".join(
+        [
+            data,
+            f"rejected_question: {rejected}",
+            f"rejected_because: {failed.detail}",
+        ]
+    )
 
 
 def _last_result(turn: Turn) -> str:

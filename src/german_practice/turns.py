@@ -1,7 +1,7 @@
 """The turn record (design §5.2) and its compact format for the model (§6.3)."""
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Literal
 from uuid import UUID
 
@@ -10,8 +10,16 @@ from pydantic import BaseModel
 from german_practice.schemas import CheckedBy, Level, Question, QuestionType, Result
 
 ALL_FIELDS = (
-    "seq", "type", "difficulty", "topic", "prompt", "learner_answer",
-    "result", "correct_answer", "why", "days_ago",
+    "seq",
+    "type",
+    "difficulty",
+    "topic",
+    "prompt",
+    "learner_answer",
+    "result",
+    "correct_answer",
+    "why",
+    "days_ago",
 )
 
 
@@ -62,7 +70,7 @@ class Turn(BaseModel):
             return self.why_at is not None
         if name == "days_ago":
             moment = self.answered_at or self.asked_at
-            return (datetime.now(timezone.utc) - moment).days
+            return (datetime.now(UTC) - moment).days
         return getattr(self, name)
 
 

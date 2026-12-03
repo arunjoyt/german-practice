@@ -1,6 +1,6 @@
 # German Practice: M1 Technical Design (Tutor prototype)
 
-Status: Draft v0.19 (2026-12-02)
+Status: Implemented v0.19 (2026-12-02). M1 is merged and tagged `m1`. Later changes go in the design document of their milestone.
 
 This document describes how M1 works. `SPEC.md` (v1.18) describes what the product does. If the two documents do not agree, `SPEC.md` is correct.
 

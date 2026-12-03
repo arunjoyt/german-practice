@@ -4,9 +4,10 @@ from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import LiteralString
 from uuid import UUID, uuid4
 
-from psycopg import AsyncConnection
+from psycopg import AsyncConnection, sql
 from psycopg.rows import class_row, dict_row
 from psycopg_pool import AsyncConnectionPool
 
@@ -99,7 +100,7 @@ class Database:
     async def search_turns(
         self, learner_id: UUID, topic: str | None, result: str | None, since_days: int | None, limit: int
     ) -> list[Turn]:
-        where = ["learner_id = %s", "answered_at is not null"]
+        where: list[LiteralString] = ["learner_id = %s", "answered_at is not null"]
         params: list = [learner_id]
         if topic:
             where.append("topic ilike %s")
@@ -119,8 +120,7 @@ class Database:
     async def wrong_turns_on(self, learner_id: UUID, topics: list[str]) -> list[Turn]:
         """Wrong turns on the given topics, newest first. Never free write (safe tier 1)."""
         return await self._turns(
-            "where learner_id = %s and result = 'wrong' and type <> 'free_write' and topic = any(%s)"
-            " order by seq desc",
+            "where learner_id = %s and result = 'wrong' and type <> 'free_write' and topic = any(%s) order by seq desc",
             (learner_id, topics),
         )
 
@@ -136,18 +136,20 @@ class Database:
     async def starter_last_seq(self, learner_id: UUID) -> dict[str, int]:
         """For each starter question that the learner got: the seq of the newest turn."""
         async with self.pool.connection() as conn:
-            rows = await (await conn.execute(
-                "select starter_id, max(seq) from turns where learner_id = %s and starter_id is not null"
-                " group by starter_id",
-                (learner_id,),
-            )).fetchall()
+            rows = await (
+                await conn.execute(
+                    "select starter_id, max(seq) from turns where learner_id = %s and starter_id is not null"
+                    " group by starter_id",
+                    (learner_id,),
+                )
+            ).fetchall()
         return dict(rows)
 
     async def answered_count(self, learner_id: UUID) -> int:
         row = await self._one(
             "select count(*) from turns where learner_id = %s and answered_at is not null", (learner_id,)
         )
-        return row[0]
+        return row[0] if row else 0
 
     async def has_turns(self, learner_id: UUID) -> bool:
         return await self._one("select 1 from turns where learner_id = %s limit 1", (learner_id,)) is not None
@@ -157,11 +159,24 @@ class Database:
         q = draft.question
         async with self.pool.connection() as conn, conn.transaction():
             cur = conn.cursor(row_factory=class_row(Turn))
-            await cur.execute(_INSERT_TURN, (
-                learner_id, learner_id, draft.source, draft.starter_id, q.type, q.difficulty, q.topic,
-                q.theme, q.prompt, q.meaning_en, q.accepted_answers,
-            ))
+            await cur.execute(
+                _INSERT_TURN,
+                (
+                    learner_id,
+                    learner_id,
+                    draft.source,
+                    draft.starter_id,
+                    q.type,
+                    q.difficulty,
+                    q.topic,
+                    q.theme,
+                    q.prompt,
+                    q.meaning_en,
+                    q.accepted_answers,
+                ),
+            )
             turn = await cur.fetchone()
+            assert turn is not None  # insert ... returning always gives one row
             if call_ids:
                 await conn.execute(
                     "update ai_calls set turn_id = %s where call_id = any(%s)", (turn.id, list(call_ids))
@@ -202,10 +217,12 @@ class Database:
 
     async def insert_ai_call(self, record: AICallRecord) -> None:
         values = asdict(record)
-        columns = ", ".join(values)
-        placeholders = ", ".join(f"%({k})s" for k in values)
+        query = sql.SQL("insert into ai_calls ({}) values ({})").format(
+            sql.SQL(", ").join(map(sql.Identifier, values)),
+            sql.SQL(", ").join(map(sql.Placeholder, values)),
+        )
         async with self.pool.connection() as conn:
-            await conn.execute(f"insert into ai_calls ({columns}) values ({placeholders})", values)
+            await conn.execute(query, values)
 
     async def ai_calls_for(self, learner_id: UUID) -> list[dict]:
         async with self.pool.connection() as conn:
@@ -215,30 +232,30 @@ class Database:
 
     # Helpers -----------------------------------------------------------
 
-    async def _turn(self, where: str, params: tuple) -> Turn | None:
+    async def _turn(self, where: LiteralString, params: tuple) -> Turn | None:
         turns = await self._turns(where, params)
         return turns[0] if turns else None
 
-    async def _turns(self, where: str, params: tuple) -> list[Turn]:
+    async def _turns(self, where: LiteralString, params: tuple) -> list[Turn]:
         async with self.pool.connection() as conn:
             cur = conn.cursor(row_factory=class_row(Turn))
             await cur.execute(f"select * from turns {where}", params)
             return await cur.fetchall()
 
-    async def _turn_returning(self, sql: str, params: tuple) -> Turn | None:
+    async def _turn_returning(self, query: LiteralString, params: tuple) -> Turn | None:
         async with self.pool.connection() as conn:
             cur = conn.cursor(row_factory=class_row(Turn))
-            await cur.execute(sql, params)
+            await cur.execute(query, params)
             return await cur.fetchone()
 
-    async def _one(self, sql: str, params: tuple):
+    async def _one(self, query: LiteralString, params: tuple):
         async with self.pool.connection() as conn:
-            return await (await conn.execute(sql, params)).fetchone()
+            return await (await conn.execute(query, params)).fetchone()
 
 
 async def _apply(conn: AsyncConnection, path: Path) -> None:
     async with conn.transaction():
-        await conn.execute(path.read_text())
+        await conn.execute(path.read_bytes())  # bytes: psycopg accepts only constant str queries
         await conn.execute("insert into schema_migrations (name) values (%s)", (path.name,))
 
 

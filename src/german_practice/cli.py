@@ -99,7 +99,7 @@ class Session:
 
     async def _show_calls(self) -> None:
         rows = await self.db.ai_calls_for(self.learner_id)
-        for row in rows[self.seen_calls:]:
+        for row in rows[self.seen_calls :]:
             self.latency[row["kind"]].append(row["latency_ms"])
             print(
                 f"  [{row['kind']}: {row['latency_ms']} ms, {row['outcome']}, "

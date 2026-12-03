@@ -696,6 +696,8 @@ The CLI stops at start when a configured provider has no API key. It shows the n
 
 M1 does not build these parts. They are written here so that the later designs do not lose them.
 
+The items of sections 18.2 to 18.4 are tracked in issues #16 to #24, in the milestones M3 to M6. `DESIGN-M2a.md` §11 takes over section 18.1.
+
 ### 18.1 M2: Second provider, repeated topics, and the prompt hub
 
 Second provider: a change to `QUESTION_MODEL` in the configuration changes the provider, with no code change. Run the smoke test (section 15, item 6) one time with OpenAI.

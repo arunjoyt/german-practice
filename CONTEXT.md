@@ -1,6 +1,6 @@
 # German Practice: Glossary
 
-This file defines the domain terms. `SPEC.md` §5 has the other product terms.
+This file defines the domain terms. [`docs/SPEC.md`](docs/SPEC.md) §5 has the other product terms.
 
 ## Mistake topic
 

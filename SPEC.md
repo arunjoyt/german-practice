@@ -1,6 +1,6 @@
 # German Practice: Product Spec
 
-Status: Draft v1.18 (2026-12-01)
+Status: Draft v1.19 (2026-12-03)
 
 This is a high-level product document. It describes what the app does and why. A separate technical design will describe how.
 
@@ -279,12 +279,12 @@ The newest turn is at the bottom of the chat. Older turns load when the learner 
 5. **Question choice:** run simulated learners, for example "a learner who always confuses haben and sein". Check that the tutor keeps variety, keeps feedback short, and never gives a lesson.
 6. **Difficulty fit:** in simulated learners, check that questions get easier after repeated wrong answers and harder after repeated correct answers.
 7. **Old mistakes:** in simulated learners, check that the tutor returns to topics with old mistakes, and mixes them with recent and new topics.
-8. **Tool use:** measure how often the tutor uses the tools. Check that it does not search on most simple turns.
+8. **Tool use:** measure how often the tutor uses the tools. Check that it does not search on most simple turns. Also check each tool call: the tutor used the correct tool, and the search terms fit the question that it wrote next. An AI judge scores each tool call. Include simulated learners who need history that is older than the last 10 answers. The labels that test this judge do not need a teacher.
 9. **Duplicate topics:** count topics that mean the same thing as another topic, for example "dativ" and "dative case".
 10. **Finding the level:** a teacher places each of 30 test learners at a CEFR level. For each learner, take the median difficulty of questions 10 to 20. It matches if it is the same as the teacher's placement.
 11. **Speed:** on a simulated slow phone network, measure the time to the first question after the app opens, the time from "send" to the first visible feedback, and the time from "send" to the next question card.
 12. **Live quality checks:** each day, take a random sample of turns in which the tutor checked the answer. A separate AI judge checks if the tutor's result is correct, if the feedback is one or two sentences, and if the tutor gave a lesson. A teacher looks at the turns where the judge and the tutor do not agree, once a week. If the agreement on a day is less than the target in section 11, the team gets an alert.
-13. Run the evaluations automatically on each change to the tutor. Evaluation 1 compares the tutor with answers that the teacher already labeled. Evaluations 2, 3, and 4, and the lesson check in evaluation 5, score new text that the tutor writes, so an AI judge scores them. Test the judge against sets that the teacher already labeled. The judge's scores can block a change only when the judge meets its section 11 target. Thus the check runs with no teacher. A change cannot ship if a result is below its section 11 target, or if it is worse than the result of the current version by more than its margin in section 11. Evaluation 10 needs real learners, and evaluation 12 uses live turns, so they are not part of this check.
+13. Run the evaluations automatically on each change to the tutor. Evaluation 1 compares the tutor with answers that the teacher already labeled. Evaluations 2, 3, and 4, and the lesson check in evaluation 5, score new text that the tutor writes, so an AI judge scores them. Test the judge against sets that the teacher already labeled. The judge's scores can block a change only when the judge meets its section 11 target. Thus the check runs with no teacher. A change cannot ship if a result is below its section 11 target, or if it is worse than the result of the current version by more than its margin in section 11. Evaluation 10 needs real learners, and evaluation 12 uses live turns, so they are not part of this check. The check runs in CI on each pull request that changes the tutor. In M2a, the check shows the results but does not block a change. It starts to block in M2b.
 
 ## 11. Quality targets
 
@@ -304,6 +304,7 @@ The newest turn is at the bottom of the chat. Older turns load when the learner 
 | Topics with a wrong answer that the tutor asks again in the next 15 questions | 7 | 90% or more | 5 points |
 | Questions on mistake topics, in 20 questions of a simulated learner | 7 | 50% or less | 10 points |
 | Turns with a tool call | 8 | Less than 20% | 5 points |
+| Tool calls with the correct tool and search terms that fit | 8 | 90% or more | 5 points |
 | Duplicate topics | 9 | Less than 5% | 2 points |
 | Test learners whose median difficulty in questions 10 to 20 is the same as the teacher placement | 10 | 80% or more | Not in the automatic check |
 | Median time to the first question after the app opens | 11 | Less than 3 seconds | 20% slower |
@@ -312,7 +313,7 @@ The newest turn is at the bottom of the chat. Older turns load when the learner 
 | Live check: judge agrees with the tutor | 12 | 90% or more | Not in the automatic check |
 | AI judge agrees with the teacher's labels | 13 | 90% or more | 3 points |
 
-A margin in points is a difference in percentage points. These are starting values. Change them after the first M2 results, before the automatic check starts to block changes.
+A margin in points is a difference in percentage points. These are starting values. Change them after the M2a results, before the automatic check starts to block changes in M2b.
 
 ## 12. Open questions
 
@@ -325,8 +326,9 @@ A margin in points is a difference in percentage points. These are starting valu
 ## 13. Milestones
 
 1. **M1, Tutor prototype:** the tutor, the turn log, and the starter questions with their fixed reasons, with no UI.
-2. **M2, Evaluations:** answer checks, simulated learners, difficulty fit, and duplicate topics, with the automatic check that blocks a change (section 10, item 13). Improve the tutor until the section 11 targets that do not need real learners are close.
-3. **M3, Chat page:** chat with a text-input question card and "why?". One test user. Measure speed (evaluation 11).
-4. **M4, Preview and sign-in:** the preview, the sign-in card, Google sign-in.
-5. **M5, Accounts:** settings.
-6. **M6, Beta launch:** usage limits, the daily cost limit, the privacy note, live quality checks, launch to 50 test learners. Run evaluation 10 with 30 of them.
+2. **M2a, Eval harness:** simulated learners for evaluations 5 to 9, with the tool call check in evaluation 8. Each run reports its results, its AI cost, and its latency. The automatic check (section 10, item 13) runs in CI but does not block a change. Run the evaluations with two model providers and compare them. Use the results to improve the tutor and to set the section 11 targets.
+3. **M2b, Teacher labels and blocking:** answer checks (evaluation 1), and the AI judge for evaluations 2, 3, and 4, tested against sets that a teacher labeled. The automatic check starts to block changes. Improve the tutor until the section 11 targets that do not need real learners are close. M2b starts when a teacher is available.
+4. **M3, Chat page:** chat with a text-input question card and "why?". One test user. Measure speed (evaluation 11).
+5. **M4, Preview and sign-in:** the preview, the sign-in card, Google sign-in.
+6. **M5, Accounts:** settings.
+7. **M6, Beta launch:** usage limits, the daily cost limit, the privacy note, live quality checks, launch to 50 test learners. Run evaluation 10 with 30 of them.

@@ -1,0 +1,60 @@
+# Unit tests, lint, and type checks (DESIGN-M2a §9.1).
+name: tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      db:
+        image: postgres:16
+        env:
+          POSTGRES_USER: german
+          POSTGRES_PASSWORD: german
+          POSTGRES_DB: german_practice_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U german"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      TEST_DATABASE_URL: postgresql://german:german@127.0.0.1:5432/german_practice_test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install
+        run: uv sync --locked --extra anthropic
+
+      - name: Lint
+        run: uv run ruff check src tests
+
+      - name: Format
+        run: uv run ruff format --check src tests
+
+      - name: Types
+        run: uv run pyright
+
+      # No ANTHROPIC_API_KEY here, so the smoke test does not run.
+      - name: Tests
+        run: uv run pytest

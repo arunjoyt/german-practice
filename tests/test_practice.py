@@ -7,8 +7,8 @@ import pytest
 from german_practice.llm import AICallFailed
 from german_practice.mistakes import mistake_topics
 from german_practice.practice import NotFound, Practice, Rejected
-from german_practice.tutor import Tutor
 from german_practice.turns import Draft
+from german_practice.tutor import Tutor
 from tests.conftest import add_turn, question
 from tests.fakes import Slow, call, make_llm, reply
 

@@ -97,6 +97,7 @@ class Practice:
 
 def feedback(turn: Turn) -> Feedback:
     """The feedback of an answered turn. The same for a new answer and a repeated send."""
+    assert turn.checked_by is not None, "feedback needs an answered turn"
     return Feedback(
         turn_id=turn.id,
         result=turn.result,

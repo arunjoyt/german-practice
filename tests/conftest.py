@@ -9,9 +9,7 @@ from german_practice.schemas import Question
 from german_practice.starter import StarterBank
 from german_practice.turns import Draft
 
-TEST_DB = os.environ.get(
-    "TEST_DATABASE_URL", "postgresql://german:german@127.0.0.1:5433/german_practice_test"
-)
+TEST_DB = os.environ.get("TEST_DATABASE_URL", "postgresql://german:german@127.0.0.1:5433/german_practice_test")
 
 
 @pytest.fixture(scope="session")
@@ -51,15 +49,28 @@ def starters() -> StarterBank:
 
 def question(**overrides) -> Question:
     fields = dict(
-        type="fill_gap", difficulty="A1", topic="sein present", theme="daily life",
-        prompt="Ich ___ müde.", meaning_en="I am tired.", accepted_answers=["bin"],
+        type="fill_gap",
+        difficulty="A1",
+        topic="sein present",
+        theme="daily life",
+        prompt="Ich ___ müde.",
+        meaning_en="I am tired.",
+        accepted_answers=["bin"],
     )
     return Question(**(fields | overrides))
 
 
 async def add_turn(
-    db: Database, learner_id, *, result="correct", checked_by="exact", source="tutor",
-    starter_id=None, answer="x", open_turn=False, **question_fields,
+    db: Database,
+    learner_id,
+    *,
+    result="correct",
+    checked_by="exact",
+    source="tutor",
+    starter_id=None,
+    answer="x",
+    open_turn=False,
+    **question_fields,
 ):
     """Insert a turn, answered unless open_turn is set."""
     draft = Draft(question=question(**question_fields), source=source, starter_id=starter_id)

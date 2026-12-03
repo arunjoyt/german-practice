@@ -10,8 +10,16 @@ from pydantic import BaseModel
 from german_practice.schemas import CheckedBy, Level, Question, QuestionType, Result
 
 ALL_FIELDS = (
-    "seq", "type", "difficulty", "topic", "prompt", "learner_answer",
-    "result", "correct_answer", "why", "days_ago",
+    "seq",
+    "type",
+    "difficulty",
+    "topic",
+    "prompt",
+    "learner_answer",
+    "result",
+    "correct_answer",
+    "why",
+    "days_ago",
 )
 
 

@@ -120,8 +120,7 @@ class Database:
     async def wrong_turns_on(self, learner_id: UUID, topics: list[str]) -> list[Turn]:
         """Wrong turns on the given topics, newest first. Never free write (safe tier 1)."""
         return await self._turns(
-            "where learner_id = %s and result = 'wrong' and type <> 'free_write' and topic = any(%s)"
-            " order by seq desc",
+            "where learner_id = %s and result = 'wrong' and type <> 'free_write' and topic = any(%s) order by seq desc",
             (learner_id, topics),
         )
 
@@ -137,11 +136,13 @@ class Database:
     async def starter_last_seq(self, learner_id: UUID) -> dict[str, int]:
         """For each starter question that the learner got: the seq of the newest turn."""
         async with self.pool.connection() as conn:
-            rows = await (await conn.execute(
-                "select starter_id, max(seq) from turns where learner_id = %s and starter_id is not null"
-                " group by starter_id",
-                (learner_id,),
-            )).fetchall()
+            rows = await (
+                await conn.execute(
+                    "select starter_id, max(seq) from turns where learner_id = %s and starter_id is not null"
+                    " group by starter_id",
+                    (learner_id,),
+                )
+            ).fetchall()
         return dict(rows)
 
     async def answered_count(self, learner_id: UUID) -> int:
@@ -158,10 +159,22 @@ class Database:
         q = draft.question
         async with self.pool.connection() as conn, conn.transaction():
             cur = conn.cursor(row_factory=class_row(Turn))
-            await cur.execute(_INSERT_TURN, (
-                learner_id, learner_id, draft.source, draft.starter_id, q.type, q.difficulty, q.topic,
-                q.theme, q.prompt, q.meaning_en, q.accepted_answers,
-            ))
+            await cur.execute(
+                _INSERT_TURN,
+                (
+                    learner_id,
+                    learner_id,
+                    draft.source,
+                    draft.starter_id,
+                    q.type,
+                    q.difficulty,
+                    q.topic,
+                    q.theme,
+                    q.prompt,
+                    q.meaning_en,
+                    q.accepted_answers,
+                ),
+            )
             turn = await cur.fetchone()
             assert turn is not None  # insert ... returning always gives one row
             if call_ids:

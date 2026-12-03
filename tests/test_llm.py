@@ -11,8 +11,15 @@ from german_practice.llm import AICallFailed, _Call
 from german_practice.tools import TutorContext
 from tests.fakes import Rows, Slow, call, fake_db, make_llm, reply
 
-Q = dict(type="fill_gap", difficulty="A1", topic="sein present", theme="daily life",
-         prompt="Ich ___ da.", meaning_en=None, accepted_answers=["bin"])
+Q = dict(
+    type="fill_gap",
+    difficulty="A1",
+    topic="sein present",
+    theme="daily life",
+    prompt="Ich ___ da.",
+    meaning_en=None,
+    accepted_answers=["bin"],
+)
 CHECK = dict(correct=False, correct_answer="bin", reason="With 'ich', use 'bin'.")
 
 
@@ -49,18 +56,25 @@ async def test_tool_limit_does_not_count_output_tool_call():
 
 
 async def test_second_tool_call_is_blocked():
-    llm, fake = make_llm(question=[
-        reply(call("list_topics")), reply(call("search_turn_log", topic="x")), reply(call("Question", **Q)),
-    ])
+    llm, fake = make_llm(
+        question=[
+            reply(call("list_topics")),
+            reply(call("search_turn_log", topic="x")),
+            reply(call("Question", **Q)),
+        ]
+    )
     await ask(llm)
     contents = [m.content for m in tool_messages(fake["question"])]
     assert contents[0] == "No topics yet." and "limit" in contents[1].lower()
 
 
 async def test_parallel_tool_calls_count_each_call():
-    llm, fake = make_llm(question=[
-        reply(call("list_topics"), call("search_turn_log")), reply(call("Question", **Q)),
-    ])
+    llm, fake = make_llm(
+        question=[
+            reply(call("list_topics"), call("search_turn_log")),
+            reply(call("Question", **Q)),
+        ]
+    )
     await ask(llm)
     contents = sorted(m.content for m in tool_messages(fake["question"]))
     assert len(contents) == 2 and sum("limit" in c.lower() for c in contents) == 1
@@ -94,8 +108,11 @@ async def test_invalid_question_outcome():
 
 async def test_time_limit_after_one_model_call_records_its_tokens():
     rows = Rows()
-    llm, _ = make_llm(rows, time_limits={"question": 0.2},
-                      question=[reply(call("list_topics")), Slow(2, reply(call("Question", **Q)))])
+    llm, _ = make_llm(
+        rows,
+        time_limits={"question": 0.2},
+        question=[reply(call("list_topics")), Slow(2, reply(call("Question", **Q)))],
+    )
     with pytest.raises(AICallFailed) as e:
         await ask(llm)
     (row,) = rows.rows
@@ -125,10 +142,15 @@ async def test_check_ok():
     assert system.content == "check system prompt" and human.content == "data"
 
 
-@pytest.mark.parametrize("bad", [
-    reply(call("CheckResult", correct="maybe")),
-    AIMessage(content="no tool call", usage_metadata={"input_tokens": 100, "output_tokens": 20, "total_tokens": 120}),
-])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        reply(call("CheckResult", correct="maybe")),
+        AIMessage(
+            content="no tool call", usage_metadata={"input_tokens": 100, "output_tokens": 20, "total_tokens": 120}
+        ),
+    ],
+)
 async def test_check_output_not_matching_schema_records_tokens(bad):
     rows = Rows()
     llm, _ = make_llm(rows, check=[bad])

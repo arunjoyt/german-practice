@@ -12,13 +12,31 @@ from german_practice.tutor import Tutor
 from tests.conftest import add_turn, question
 from tests.fakes import Slow, call, make_llm, reply
 
-Q = dict(type="fill_gap", difficulty="A1", topic="Dativ ", theme="daily life",
-         prompt="Ich helfe ___ Mann.", meaning_en=None, accepted_answers=["dem"])
+Q = dict(
+    type="fill_gap",
+    difficulty="A1",
+    topic="Dativ ",
+    theme="daily life",
+    prompt="Ich helfe ___ Mann.",
+    meaning_en=None,
+    accepted_answers=["dem"],
+)
 FILL = {}  # the default question of conftest: "Ich ___ müde."
-TRANSLATE = dict(type="translate", prompt="I drive to Munich today.", meaning_en=None,
-                 accepted_answers=["Ich fahre heute nach München."], topic="word order")
-FREE = dict(type="free_write", prompt="Write 2 sentences about your work.", meaning_en=None,
-            accepted_answers=[], topic="free writing", difficulty="A2")
+TRANSLATE = dict(
+    type="translate",
+    prompt="I drive to Munich today.",
+    meaning_en=None,
+    accepted_answers=["Ich fahre heute nach München."],
+    topic="word order",
+)
+FREE = dict(
+    type="free_write",
+    prompt="Write 2 sentences about your work.",
+    meaning_en=None,
+    accepted_answers=[],
+    topic="free writing",
+    difficulty="A2",
+)
 
 
 def check(correct: bool, correct_answer: str, reason: str = "") -> object:
@@ -30,6 +48,7 @@ def build(db, starters):
     def make(**replies):
         llm, fakes = make_llm(record=db.insert_ai_call, time_limits={"check": 0.2}, **replies)
         return Practice(db, starters, Tutor(db, llm)), fakes
+
     return make
 
 
@@ -104,7 +123,13 @@ async def test_check_call_fails(build, db, learner, fields, shown, failure):
     practice, _ = build(check=[bad])
     turn = await open_turn(db, learner, **fields)
     fb = await practice.submit_answer(learner, turn.id, "something else")
-    assert (fb.result, fb.checked_by, fb.correct_answer, fb.reason, fb.can_ask_why) == (None, "none", shown, None, False)
+    assert (fb.result, fb.checked_by, fb.correct_answer, fb.reason, fb.can_ask_why) == (
+        None,
+        "none",
+        shown,
+        None,
+        False,
+    )
     assert turn.topic not in await mistake_topics(db, learner)
     row = (await db.ai_calls_for(learner))[-1]
     assert row["outcome"] == ("timeout" if failure == "timeout" else "error") and row["turn_id"] == turn.id
@@ -134,12 +159,20 @@ async def test_why_on_correct_turn_is_rejected(build, db, learner):
     assert ai_calls(fakes) == 0
 
 
-@pytest.mark.parametrize("fields, shown, why", [(FILL, "bin", True), (TRANSLATE, "Ich fahre heute nach München.", True), (FREE, None, False)])
+@pytest.mark.parametrize(
+    "fields, shown, why", [(FILL, "bin", True), (TRANSLATE, "Ich fahre heute nach München.", True), (FREE, None, False)]
+)
 async def test_give_up(build, db, learner, fields, shown, why):
     practice, fakes = build()
     turn = await open_turn(db, learner, **fields)
     fb = await practice.give_up(learner, turn.id)
-    assert (fb.result, fb.checked_by, fb.correct_answer, fb.reason, fb.can_ask_why) == ("wrong", "gave_up", shown, None, why)
+    assert (fb.result, fb.checked_by, fb.correct_answer, fb.reason, fb.can_ask_why) == (
+        "wrong",
+        "gave_up",
+        shown,
+        None,
+        why,
+    )
     assert ai_calls(fakes) == 0
     assert (await db.get_turn(learner, turn.id)).answer is None
     for _ in range(10):  # move the topic out of the last 10 answered turns
@@ -204,8 +237,7 @@ async def test_retry_after_invalid_question_gets_reasons_and_links_rows(build, d
     assert "rejected_question:" in retry_input and "Ich helfe ___ Mann, dem Mann." in retry_input
     assert "rejected_because: fill_gap prompt contains an accepted answer" in retry_input
     rows = await db.ai_calls_for(learner)
-    assert [(r["outcome"], r["turn_id"]) for r in rows] == [
-        ("invalid_question", card.turn_id), ("ok", card.turn_id)]
+    assert [(r["outcome"], r["turn_id"]) for r in rows] == [("invalid_question", card.turn_id), ("ok", card.turn_id)]
 
 
 async def test_no_retry_after_failed_question_call(build, db, learner):

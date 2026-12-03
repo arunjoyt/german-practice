@@ -94,6 +94,7 @@ def fake_db(**methods):
     def wrap(value):
         async def method(*args, **kwargs):
             return value
+
         return method
 
     return SimpleNamespace(**{name: wrap(value) for name, value in methods.items()})

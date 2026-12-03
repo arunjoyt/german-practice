@@ -139,6 +139,10 @@ def _first_accepted(turn: Turn) -> str | None:
 
 def _card(turn: Turn) -> QuestionCard:
     return QuestionCard(
-        turn_id=turn.id, seq=turn.seq, type=turn.type, difficulty=turn.difficulty,
-        prompt=turn.prompt, meaning_en=turn.meaning_en,
+        turn_id=turn.id,
+        seq=turn.seq,
+        type=turn.type,
+        difficulty=turn.difficulty,
+        prompt=turn.prompt,
+        meaning_en=turn.meaning_en,
     )

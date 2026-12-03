@@ -56,7 +56,12 @@ TOOLS = [search_turn_log, list_topics]
 def _topic_line(stat: TopicStat) -> str:
     days = (datetime.now(UTC) - stat.last_practiced).days if stat.last_practiced else None
     return json.dumps(
-        {"topic": stat.topic, "wrong": stat.wrong, "answers": stat.answers,
-         "last_result": stat.last_result, "days_ago": days},
+        {
+            "topic": stat.topic,
+            "wrong": stat.wrong,
+            "answers": stat.answers,
+            "last_result": stat.last_result,
+            "days_ago": days,
+        },
         ensure_ascii=False,
     )

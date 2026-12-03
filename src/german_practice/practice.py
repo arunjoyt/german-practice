@@ -97,6 +97,7 @@ class Practice:
 
 def feedback(turn: Turn) -> Feedback:
     """The feedback of an answered turn. The same for a new answer and a repeated send."""
+    assert turn.checked_by is not None, "feedback needs an answered turn"
     return Feedback(
         turn_id=turn.id,
         result=turn.result,
@@ -138,6 +139,10 @@ def _first_accepted(turn: Turn) -> str | None:
 
 def _card(turn: Turn) -> QuestionCard:
     return QuestionCard(
-        turn_id=turn.id, seq=turn.seq, type=turn.type, difficulty=turn.difficulty,
-        prompt=turn.prompt, meaning_en=turn.meaning_en,
+        turn_id=turn.id,
+        seq=turn.seq,
+        type=turn.type,
+        difficulty=turn.difficulty,
+        prompt=turn.prompt,
+        meaning_en=turn.meaning_en,
     )

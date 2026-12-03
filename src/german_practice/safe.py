@@ -11,7 +11,6 @@ from german_practice.starter import StarterBank, StarterQuestion
 from german_practice.turns import Draft, Turn
 
 
-
 class SafePicker:
     def __init__(self, db: Database, starters: StarterBank):
         self.db = db

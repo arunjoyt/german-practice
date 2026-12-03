@@ -5,15 +5,16 @@ import logging
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, cast
 from uuid import UUID, uuid4
 
 from langchain.agents import create_agent
-from langchain.agents.middleware import ModelCallLimitMiddleware, ToolCallLimitMiddleware
+from langchain.agents.middleware import AgentMiddleware, ModelCallLimitMiddleware, ToolCallLimitMiddleware
 from langchain.agents.structured_output import ToolStrategy
 from langchain.chat_models import init_chat_model
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel
 
 from german_practice.config import Settings
@@ -68,7 +69,10 @@ class QuestionOutput:
 
 class LLM:
     def __init__(
-        self, models: dict[str, CallModel], prompts: Prompts, record: Recorder,
+        self,
+        models: dict[str, CallModel],
+        prompts: Prompts,
+        record: Recorder,
         time_limits: dict[str, float] | None = None,
     ):
         self.models = models
@@ -89,11 +93,9 @@ class LLM:
     async def why(self, learner_id: UUID, turn_id: int, data: str) -> WhyResult:
         return await self._structured("why", WhyResult, learner_id, turn_id, data)
 
-    async def question(
-        self, learner_id: UUID, context: TutorContext, data: str, validate: Validator
-    ) -> QuestionOutput:
+    async def question(self, learner_id: UUID, context: TutorContext, data: str, validate: Validator) -> QuestionOutput:
         """Run the question agent. A question that fails `validate` raises invalid_question."""
-        call = _Call(self, "question", learner_id, turn_id=None, tool_names={t.name for t in TOOLS})
+        call = _Call(self, "question", learner_id, turn_id=None, tool_names=frozenset(t.name for t in TOOLS))
 
         async def run() -> Question:
             result = await self.question_agent.ainvoke(
@@ -110,13 +112,12 @@ class LLM:
 
     async def _structured(self, kind: str, schema: type[BaseModel], learner_id: UUID, turn_id: int, data: str):
         call = _Call(self, kind, learner_id, turn_id)
-        runnable = self.models[kind].model.with_structured_output(
-            schema, method="function_calling", include_raw=True
-        )
+        runnable = self.models[kind].model.with_structured_output(schema, method="function_calling", include_raw=True)
         messages = [SystemMessage(self.prompts[kind].text), HumanMessage(data)]
 
         async def run():
-            out = await runnable.ainvoke(messages, config=call.config())
+            # include_raw=True: the output is a dict with raw, parsed, and parsing_error
+            out = cast(dict[str, Any], await runnable.ainvoke(messages, config=call.config()))
             if out["parsing_error"] is not None or out["parsed"] is None:
                 raise AICallFailed("error", f"output does not match schema: {out['parsing_error']}", out["raw"])
             return out["parsed"]
@@ -124,23 +125,26 @@ class LLM:
         return await call.run(run())
 
     def _make_question_agent(self):
+        middleware: list[AgentMiddleware[Any, Any]] = [
+            ToolCallLimitMiddleware(run_limit=TOOL_LIMIT),
+            ModelCallLimitMiddleware(run_limit=MODEL_CALL_LIMIT, exit_behavior="error"),
+        ]
         return create_agent(
             model=self.models["question"].model,
             tools=TOOLS,
             system_prompt=self.prompts["question"].text,
             context_schema=TutorContext,
             response_format=ToolStrategy(Question, handle_errors=False),
-            middleware=[
-                ToolCallLimitMiddleware(run_limit=TOOL_LIMIT),
-                ModelCallLimitMiddleware(run_limit=MODEL_CALL_LIMIT, exit_behavior="error"),
-            ],
+            middleware=middleware,
         )
 
 
 class _Call:
     """One AI call: time limit, trace metadata, usage recorder, and its ai_calls row."""
 
-    def __init__(self, llm: LLM, kind: str, learner_id: UUID, turn_id: int | None, tool_names=frozenset()):
+    def __init__(
+        self, llm: LLM, kind: str, learner_id: UUID, turn_id: int | None, tool_names: frozenset[str] = frozenset()
+    ):
         self.llm = llm
         self.kind = kind
         self.learner_id = learner_id
@@ -149,7 +153,7 @@ class _Call:
         self.prompt: Prompt = llm.prompts[kind]
         self.usage = UsageRecorder(tool_names)
 
-    def config(self) -> dict:
+    def config(self) -> RunnableConfig:
         return {
             "run_name": self.kind,  # the trace name in LangSmith, in place of LangGraph or RunnableSequence
             "callbacks": [self.usage],
@@ -181,11 +185,18 @@ class _Call:
 
     def _row(self, outcome: str, start: float) -> AICallRecord:
         return AICallRecord(
-            call_id=self.call_id, learner_id=self.learner_id, turn_id=self.turn_id, kind=self.kind,
-            model=self.llm.models[self.kind].name, prompt_version=self.prompt.version,
-            input_tokens=self.usage.input_tokens, output_tokens=self.usage.output_tokens,
-            tool_calls=self.usage.tool_calls, latency_ms=int((time.monotonic() - start) * 1000),
-            usage_complete=self.usage.complete, outcome=outcome,
+            call_id=self.call_id,
+            learner_id=self.learner_id,
+            turn_id=self.turn_id,
+            kind=self.kind,
+            model=self.llm.models[self.kind].name,
+            prompt_version=self.prompt.version,
+            input_tokens=self.usage.input_tokens,
+            output_tokens=self.usage.output_tokens,
+            tool_calls=self.usage.tool_calls,
+            latency_ms=int((time.monotonic() - start) * 1000),
+            usage_complete=self.usage.complete,
+            outcome=outcome,
         )
 
 

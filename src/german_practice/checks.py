@@ -19,9 +19,7 @@ QuestionKey = tuple[str, str]
 _WORD = re.compile(r"\w+")
 
 
-def question_errors(
-    question: Question, answered_count: int, recent: Collection[QuestionKey] = ()
-) -> list[str]:
+def question_errors(question: Question, answered_count: int, recent: Collection[QuestionKey] = ()) -> list[str]:
     """Return the failed rules. An empty list means the question is valid.
 
     `recent` holds the question keys of the last RECENT_QUESTIONS turns (rule 9).

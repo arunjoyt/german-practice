@@ -17,9 +17,7 @@ class Question(BaseModel):
     topic: str = Field(description="Short label. Reuse an existing topic when it fits.")
     theme: str = Field(description="Real-life setting, for example 'work'.")
     prompt: str = Field(description="German sentence with ___, English sentence, or task.")
-    meaning_en: str | None = Field(
-        description="English meaning, A1 and A2 only. Null when it gives away the answer."
-    )
+    meaning_en: str | None = Field(description="English meaning, A1 and A2 only. Null when it gives away the answer.")
     accepted_answers: list[str] = Field(description="Short and strict. Empty for free_write.")
 
 

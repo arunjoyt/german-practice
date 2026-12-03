@@ -9,13 +9,15 @@ from german_practice.schemas import Question
 from german_practice.starter import StarterBank
 from german_practice.turns import Draft
 
-TEST_DB = os.environ.get(
-    "TEST_DATABASE_URL", "postgresql://german:german@127.0.0.1:5433/german_practice_test"
-)
+TEST_DB = os.environ.get("TEST_DATABASE_URL", "postgresql://german:german@127.0.0.1:5433/german_practice_test")
 
 
 @pytest.fixture(scope="session")
 async def _schema():
+    # The fixture drops the whole schema, so refuse any database that is not a test database.
+    name = psycopg.conninfo.conninfo_to_dict(TEST_DB).get("dbname", "")
+    if not str(name).endswith("_test"):
+        pytest.exit(f"TEST_DATABASE_URL must name a database that ends in _test, not {name!r}", returncode=2)
     try:
         with psycopg.connect(TEST_DB, autocommit=True, connect_timeout=3) as conn:
             conn.execute("drop schema public cascade; create schema public")
@@ -47,15 +49,28 @@ def starters() -> StarterBank:
 
 def question(**overrides) -> Question:
     fields = dict(
-        type="fill_gap", difficulty="A1", topic="sein present", theme="daily life",
-        prompt="Ich ___ müde.", meaning_en="I am tired.", accepted_answers=["bin"],
+        type="fill_gap",
+        difficulty="A1",
+        topic="sein present",
+        theme="daily life",
+        prompt="Ich ___ müde.",
+        meaning_en="I am tired.",
+        accepted_answers=["bin"],
     )
     return Question(**(fields | overrides))
 
 
 async def add_turn(
-    db: Database, learner_id, *, result="correct", checked_by="exact", source="tutor",
-    starter_id=None, answer="x", open_turn=False, **question_fields,
+    db: Database,
+    learner_id,
+    *,
+    result="correct",
+    checked_by="exact",
+    source="tutor",
+    starter_id=None,
+    answer="x",
+    open_turn=False,
+    **question_fields,
 ):
     """Insert a turn, answered unless open_turn is set."""
     draft = Draft(question=question(**question_fields), source=source, starter_id=starter_id)

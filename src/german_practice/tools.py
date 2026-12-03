@@ -1,8 +1,8 @@
 """The tutor's tools (design §6). The learner ID comes from the runtime context, never the model."""
 
 import json
-from datetime import datetime, timezone
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Literal
 from uuid import UUID
 
@@ -54,9 +54,14 @@ TOOLS = [search_turn_log, list_topics]
 
 
 def _topic_line(stat: TopicStat) -> str:
-    days = (datetime.now(timezone.utc) - stat.last_practiced).days if stat.last_practiced else None
+    days = (datetime.now(UTC) - stat.last_practiced).days if stat.last_practiced else None
     return json.dumps(
-        {"topic": stat.topic, "wrong": stat.wrong, "answers": stat.answers,
-         "last_result": stat.last_result, "days_ago": days},
+        {
+            "topic": stat.topic,
+            "wrong": stat.wrong,
+            "answers": stat.answers,
+            "last_result": stat.last_result,
+            "days_ago": days,
+        },
         ensure_ascii=False,
     )

@@ -327,7 +327,7 @@ A margin in points is a difference in percentage points. These are starting valu
 
 1. **M1, Tutor prototype:** the tutor, the turn log, and the starter questions with their fixed reasons, with no UI.
 2. **M2a, Eval harness:** simulated learners for evaluations 5 to 9, with the tool call check in evaluation 8. Each run reports its results, its AI cost, and its latency. The automatic check (section 10, item 13) runs in CI but does not block a change. Run the evaluations with two model providers and compare them. Use the results to improve the tutor and to set the section 11 targets.
-3. **M2b, Teacher labels and blocking:** answer checks (evaluation 1), and the AI judge for evaluations 2, 3, and 4, tested against sets that a teacher labeled. The automatic check starts to block changes. Improve the tutor until the section 11 targets that do not need real learners are close. M2b starts when a teacher is available.
+3. **M2b, Teacher labels and blocking:** answer checks (evaluation 1), and the AI judge for evaluations 2, 3, and 4 and the lesson check in evaluation 5, tested against sets that a teacher labeled. The automatic check starts to block changes. Improve the tutor until the section 11 targets that do not need real learners are close. M2b starts when a teacher is available.
 4. **M3, Chat page:** chat with a text-input question card and "why?". One test user. Measure speed (evaluation 11).
 5. **M4, Preview and sign-in:** the preview, the sign-in card, Google sign-in.
 6. **M5, Accounts:** settings.

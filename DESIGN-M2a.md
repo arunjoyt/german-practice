@@ -1,6 +1,6 @@
 # German Practice: M2a Technical Design (Eval harness)
 
-Status: Draft v0.3 (2026-12-03)
+Status: Draft v0.4 (2026-12-03)
 
 This document describes how M2a works. `SPEC.md` (v1.19) describes what the product does. `DESIGN-M1.md` describes the tutor. If this document and `SPEC.md` do not agree, `SPEC.md` is correct.
 
@@ -16,7 +16,7 @@ In scope:
 - LangSmith datasets and experiments as the main store of the results, and LangSmith traces (section 6).
 - A report and a copy of the raw results for each run (section 7).
 - Baseline experiments that CI makes on `main`, and a comparison with the baseline (section 8).
-- Three CI workflows: unit tests on each pull request, evals on pull requests that change the tutor, and baselines on `main` (section 9).
+- CI: changes to `tests.yml` for the `evals` package, and two new workflows. `evals.yml` runs the evals on pull requests that change the tutor. `baseline.yml` makes the baselines on `main` (section 9).
 - A comparison of two model providers (section 10).
 - The repeated topic check from `DESIGN-M1.md` §18.1 (section 11).
 
@@ -167,7 +167,11 @@ The tool call judge gets the input of the question call from the turns before th
 
 ### 5.1 Labeled sets for the judges
 
-SPEC §10 item 13 says to test each judge against labeled sets. These three judges do not need a teacher (SPEC §10, evaluation 8). The developer labels them in M2a.
+SPEC §10 item 13 says to test each judge against labeled sets. M2a has no teacher, so the developer labels the three sets. The rules are different for each judge:
+
+- Tool call: the labels do not need a teacher (SPEC §10, evaluation 8).
+- Duplicate topics: SPEC §10 item 13 does not ask for teacher labels.
+- Lesson: SPEC §10 item 13 says that a teacher labels the set of the lesson check. Thus the developer labels are provisional. In M2b, a teacher labels a new `test` split. The lesson judge can block a change only after it meets its target on the teacher's `test` split.
 
 | Judge | Set | Dev | Test |
 |---|---|---|---|
@@ -185,7 +189,7 @@ The developer labels the items and also writes the judge prompts. Thus a judge c
 
 `evals judge-check` runs each judge on its set as a LangSmith experiment (section 6.2). It shows the agreement, the number of false and missed results, and each item where the judge and the label do not agree, with the reason of the judge.
 
-The agreement on `test` is the value for the SPEC §11 target (90% or more). The report marks the scores of a judge as "not tested" until the judge meets this target on `test`. With 50 to 60 test items, an agreement of 90% has a 95% confidence interval of about ±8 points. Thus the report also shows this interval.
+The agreement on `test` is the value for the SPEC §11 target (90% or more). The report marks the scores of a judge as "not tested" until the judge meets this target on `test`. In M2a, the report marks the scores of the lesson judge as "developer labels only", also when the judge meets its target. With 50 to 60 test items, an agreement of 90% has a 95% confidence interval of about ±8 points. Thus the report also shows this interval.
 
 ## 6. LangSmith
 
@@ -291,30 +295,38 @@ The report compares each metric with the baseline. In M2a, a difference that is 
 
 ## 9. CI
 
-The repository has no CI. M2a adds three GitHub Actions workflows.
+Pull request #13 added `tests.yml`. M2a changes it for the `evals` package, and adds two GitHub Actions workflows: `evals.yml` and `baseline.yml`.
 
 ### 9.1 `tests.yml`
 
+The workflow on `main` does these steps:
+
 1. Run on each pull request and on each push to `main`.
 2. Start Postgres 16 as a service container.
-3. Run `ruff check` and `ruff format --check` on `src`, `tests`, and `evals`. Run `pyright` on `src` and `evals`. Issue #15 adds `tests` to pyright.
-4. Run `pytest`. The smoke test (`DESIGN-M1.md` §15, item 6) has no API key here, so it does not run.
+3. Install with `uv sync --locked --extra anthropic`.
+4. Run `ruff check` and `ruff format --check` on `src` and `tests`. Run `pyright` on `src`. Issue #15 adds `tests` to pyright.
+5. Run `pytest`. The smoke test (`DESIGN-M1.md` §15, item 6) has no API key here, so it does not run.
 
-Pull request #13 adds this workflow, before the rest of M2a. The pull request that adds the `evals` package also adds `evals` to these checks and to `[tool.pyright] include`.
+The pull request that adds the `evals` package makes these changes:
+
+1. Add `--group evals` to the install in step 3. Without the group, pyright cannot find the `langsmith` package.
+2. Add `evals` to the `ruff check` and `ruff format --check` commands in step 4.
+3. Add `evals` to `[tool.pyright] include` in `pyproject.toml`.
 
 ### 9.2 `evals.yml`
 
 1. Run on a pull request that changes one of these paths: `prompts/**`, `config/models.toml`, `src/german_practice/**`, or `evals/**`.
 2. Check out the full git history (`fetch-depth: 0`), for the choice of the baseline (section 8.2).
 3. Start Postgres 16 as a service container.
-4. Run `evals run --suite ci`. The runner gets the baseline from LangSmith (section 8).
-5. Write `report.md` to the job summary, and post it as a comment on the pull request.
-6. Upload the run folder as a workflow artifact, with `retention-days: 90` (section 7.1). Do this step also when an earlier step fails.
-7. Fail the job only when the harness fails, or when LangSmith is not available. A metric below its target or outside its margin does not fail the job in M2a.
+4. Install with `uv sync --locked --extra anthropic --group evals`.
+5. Run `evals run --suite ci`. The runner gets the baseline from LangSmith (section 8).
+6. Write `report.md` to the job summary, and post it as a comment on the pull request.
+7. Upload the run folder as a workflow artifact, with `retention-days: 90` (section 7.1). Do this step also when an earlier step fails.
+8. Fail the job only when the harness fails, or when LangSmith is not available. A metric below its target or outside its margin does not fail the job in M2a.
 
 The workflow needs two repository secrets: `ANTHROPIC_API_KEY` and `LANGSMITH_API_KEY`. The `ci` suite uses only the Anthropic profile, so it does not need `OPENAI_API_KEY`. A new push to the same pull request cancels the run that is in progress.
 
-M2b changes step 7, so that a result below its target or outside its margin fails the job.
+M2b changes step 8, so that a result below its target or outside its margin fails the job.
 
 ### 9.3 `baseline.yml`
 
@@ -322,9 +334,10 @@ M2b changes step 7, so that a result below its target or outside its margin fail
 2. Also run by hand (`workflow_dispatch`), with the suite and the model profile as inputs.
 3. Also run each week (`schedule`), with the `full` suite and each model profile.
 4. Start Postgres 16 as a service container.
-5. On a push, run `evals run --suite ci --baseline`. If the push changes `evals/prompts/judge_*.md`, `evals/labels/**`, or `JUDGE_MODEL`, also run `evals judge-check --split test --baseline`.
-6. On a manual run or a weekly run, run `evals run` with the suite and the profile, and `--baseline`.
-7. Upload each run folder as a workflow artifact, with `retention-days: 90`.
+5. Install with `uv sync --locked --extra anthropic --extra openai --group evals`.
+6. On a push, run `evals run --suite ci --baseline`. If the push changes `evals/prompts/judge_*.md`, `evals/labels/**`, or `JUDGE_MODEL`, also run `evals judge-check --split test --baseline`.
+7. On a manual run or a weekly run, run `evals run` with the suite and the profile, and `--baseline`.
+8. Upload each run folder as a workflow artifact, with `retention-days: 90`.
 
 The workflow uses the same secrets as `evals.yml`, and also `OPENAI_API_KEY` for the OpenAI profile (section 10). A manual run or a weekly run with a profile whose key is missing fails at the start, before it plays a scenario. Only one baseline run is active at a time. A new run waits until the earlier run is complete, so that the baselines keep the order of the commits.
 
@@ -344,6 +357,8 @@ check = "openai:<model>"
 question = "openai:<model>"
 why = "openai:<model>"
 ```
+
+`pyproject.toml` has only an `anthropic` extra. M2a adds an `openai` extra with the `langchain-openai` package. A run with the OpenAI profile needs this extra (section 9.3).
 
 Use one OpenAI model for the three calls. Choose a model in the same price and speed class as Claude Haiku 5.5, so that the comparison is fair. Write its dated snapshot ID in this section before the first `full` run with this profile (section 16, item 7).
 
@@ -400,7 +415,7 @@ scripts/create_eval_db.sql
 .github/workflows/baseline.yml
 ```
 
-The `evals` package is not part of the app. The app does not import it. Its dependencies (`langsmith`) are in an `evals` dependency group in `pyproject.toml`.
+The `evals` package is not part of the app. The app does not import it. Its dependencies (`langsmith`) are in an `evals` dependency group in `pyproject.toml`. The `openai` extra has the OpenAI provider package (section 10).
 
 ## 14. Tests
 
@@ -448,3 +463,4 @@ After M2a is done:
 5. Retention: find the retention of experiments and their traces on the LangSmith plan. The CI artifacts keep the raw results for 90 days (section 7.1). Decide if a baseline needs a longer record, for example in a storage bucket.
 6. Weekly `full` runs: measure their cost in the first weeks (section 9.3). If it is too high, run them each month, or with one model profile.
 7. OpenAI model: choose the model of the OpenAI profile (section 10). Decide before done criterion 5.
+8. Variation in the `ci` suite: the `ci` suite runs each scenario one time, and the tutor is not deterministic. The spread of a score from run to run can be larger than its SPEC §11 margin, for example 5 points for tool calls and 2 points for duplicate topics. Then the comparison with the baseline shows false warnings in M2a, and blocks changes in error in M2b. Run the `ci` suite 3 times on the same commit, and compare the spread of each score with its margin. If the spread is larger, change the margin, the number of turns, or `num_repetitions` of the `ci` suite. Decide before M2b.

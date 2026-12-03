@@ -1,9 +1,24 @@
 ---
-status: accepted, review after the first M2a provider comparison
+status: accepted
+date: 2026-12-01
+review: after the first M2a provider comparison (`DESIGN-M2a.md` §16, item 1)
 ---
 
 # Set the structured output method on each call
 
-If a call gives only the schema type, LangChain selects the method itself, and the default is different for each provider. Thus each call sets the method explicitly. The check and why calls use `method="function_calling"`, and the question agent uses `ToolStrategy`. This works the same way on all providers. `ProviderStrategy` can be more reliable, but not all providers support it. See `DESIGN-M1.md` §3.1 rule 4 and §3.2 rule 6.
+## Context
 
-M2a compares `ToolStrategy` and `ProviderStrategy` with two providers (`DESIGN-M2a.md` §16, item 1). Update this ADR with the result.
+If a call gives only the schema type, LangChain selects the structured output method itself. The default is different for each provider, so the same call does not behave the same way on two providers.
+
+## Decision
+
+Each call sets the method explicitly. The check and why calls use `method="function_calling"`, and the question agent uses `ToolStrategy`. See `DESIGN-M1.md` §3.1 rule 4 and §3.2 rule 6.
+
+## Consequences
+
+The calls behave the same way on all providers. The app does not get the possible reliability gain of `ProviderStrategy`.
+
+## Alternatives considered
+
+- **The LangChain default:** different behavior on each provider.
+- **`ProviderStrategy`:** can be more reliable, but not all providers support it. M2a compares it with `ToolStrategy` on two providers. Write the result here.

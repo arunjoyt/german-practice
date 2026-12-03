@@ -1,7 +1,7 @@
 [project]
 name = "german-practice"
 version = "0.1.0"
-description = "German practice tutor (M1 prototype)"
+description = "German practice tutor"
 authors = [
     { name = "arunjoyt", email = "16219238+arunjoyt@users.noreply.github.com" }
 ]

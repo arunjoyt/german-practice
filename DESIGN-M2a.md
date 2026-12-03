@@ -1,6 +1,6 @@
 # German Practice: M2a Technical Design (Eval harness)
 
-Status: Draft v0.2 (2026-12-03)
+Status: Draft v0.3 (2026-12-03)
 
 This document describes how M2a works. `SPEC.md` (v1.19) describes what the product does. `DESIGN-M1.md` describes the tutor. If this document and `SPEC.md` do not agree, `SPEC.md` is correct.
 
@@ -297,10 +297,10 @@ The repository has no CI. M2a adds three GitHub Actions workflows.
 
 1. Run on each pull request and on each push to `main`.
 2. Start Postgres 16 as a service container.
-3. Run `ruff check`, `ruff format --check`, and `pyright`. Pyright checks only `src`.
+3. Run `ruff check` and `ruff format --check` on `src`, `tests`, and `evals`. Run `pyright` on `src` and `evals`. Issue #15 adds `tests` to pyright.
 4. Run `pytest`. The smoke test (`DESIGN-M1.md` §15, item 6) has no API key here, so it does not run.
 
-Pull request #13 adds this workflow, before the rest of M2a.
+Pull request #13 adds this workflow, before the rest of M2a. The pull request that adds the `evals` package also adds `evals` to these checks and to `[tool.pyright] include`.
 
 ### 9.2 `evals.yml`
 
@@ -312,7 +312,7 @@ Pull request #13 adds this workflow, before the rest of M2a.
 6. Upload the run folder as a workflow artifact, with `retention-days: 90` (section 7.1). Do this step also when an earlier step fails.
 7. Fail the job only when the harness fails, or when LangSmith is not available. A metric below its target or outside its margin does not fail the job in M2a.
 
-The workflow needs two repository secrets: `ANTHROPIC_API_KEY` and `LANGSMITH_API_KEY`. A new push to the same pull request cancels the run that is in progress.
+The workflow needs two repository secrets: `ANTHROPIC_API_KEY` and `LANGSMITH_API_KEY`. The `ci` suite uses only the Anthropic profile, so it does not need `OPENAI_API_KEY`. A new push to the same pull request cancels the run that is in progress.
 
 M2b changes step 7, so that a result below its target or outside its margin fails the job.
 
@@ -326,7 +326,7 @@ M2b changes step 7, so that a result below its target or outside its margin fail
 6. On a manual run or a weekly run, run `evals run` with the suite and the profile, and `--baseline`.
 7. Upload each run folder as a workflow artifact, with `retention-days: 90`.
 
-The workflow uses the same secrets as `evals.yml`. Only one baseline run is active at a time. A new run waits until the earlier run is complete, so that the baselines keep the order of the commits.
+The workflow uses the same secrets as `evals.yml`, and also `OPENAI_API_KEY` for the OpenAI profile (section 10). A manual run or a weekly run with a profile whose key is missing fails at the start, before it plays a scenario. Only one baseline run is active at a time. A new run waits until the earlier run is complete, so that the baselines keep the order of the commits.
 
 ## 10. Two providers
 
@@ -340,10 +340,12 @@ question = "anthropic:claude-haiku-5-5"
 why = "anthropic:claude-haiku-5-5"
 
 [openai]
-check = "openai:<small model>"
-question = "openai:<small model>"
-why = "openai:<small model>"
+check = "openai:<model>"
+question = "openai:<model>"
+why = "openai:<model>"
 ```
+
+Use one OpenAI model for the three calls. Choose a model in the same price and speed class as Claude Haiku 5.5, so that the comparison is fair. Write its dated snapshot ID in this section before the first `full` run with this profile (section 16, item 7).
 
 Run the `full` suite one time with each profile. `evals compare` writes one report with the two experiments side by side. The LangSmith comparison view also shows them. The provider settings in `config/models.toml` may need a section for each provider, if a setting does not work on both.
 
@@ -445,3 +447,4 @@ After M2a is done:
 4. Teacher labels (M2b): a teacher who does not use git cannot label in YAML. Compare a LangSmith annotation queue, with an export to git, and a simple labeling page.
 5. Retention: find the retention of experiments and their traces on the LangSmith plan. The CI artifacts keep the raw results for 90 days (section 7.1). Decide if a baseline needs a longer record, for example in a storage bucket.
 6. Weekly `full` runs: measure their cost in the first weeks (section 9.3). If it is too high, run them each month, or with one model profile.
+7. OpenAI model: choose the model of the OpenAI profile (section 10). Decide before done criterion 5.

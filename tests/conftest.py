@@ -16,6 +16,10 @@ TEST_DB = os.environ.get(
 
 @pytest.fixture(scope="session")
 async def _schema():
+    # The fixture drops the whole schema, so refuse any database that is not a test database.
+    name = psycopg.conninfo.conninfo_to_dict(TEST_DB).get("dbname", "")
+    if not str(name).endswith("_test"):
+        pytest.exit(f"TEST_DATABASE_URL must name a database that ends in _test, not {name!r}", returncode=2)
     try:
         with psycopg.connect(TEST_DB, autocommit=True, connect_timeout=3) as conn:
             conn.execute("drop schema public cascade; create schema public")

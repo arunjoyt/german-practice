@@ -2,7 +2,38 @@
 
 German Practice is an AI tutor for German learners at levels A1 to B2. The tutor asks one short question at a time, checks the answer, and chooses the next question from the learner's history.
 
-The current version is a CLI. It has no UI yet.
+## Status
+
+This project is a work in progress. The tutor works as a CLI. There is no UI yet. The next milestone is the eval harness.
+
+| Milestone | Status | What it adds |
+|---|---|---|
+| M1, Tutor prototype | Done: tag `m1` (2026-12-02) | The tutor, the turn log, and the starter questions, in a CLI. |
+| M2a, Eval harness | Design: draft v0.6 ([DESIGN-M2a](docs/DESIGN-M2a.md)). Build: planned in 7 pull requests ([#31](https://github.com/arunjoyt/german-practice/issues/31)). | Simulated learners, AI judges for tool calls, the cost and latency of each run, and a comparison of two model providers. |
+| M2b, Teacher labels and blocking | Waits for a German teacher ([#1](https://github.com/arunjoyt/german-practice/issues/1)) | Answer checks against teacher labels. The eval check in CI starts to block a change. |
+| M3, Chat page | Not started | A chat page for one test user, and speed measurements. |
+| M4 to M6 | Not started | Google sign-in, accounts, usage and cost limits, and a beta with 50 test learners. |
+
+### What works now (M1)
+
+- The tutor asks one question at a time and checks the answer. An exact match needs no AI call.
+- An AI call writes the next question from the last 10 turns and the open mistake topics. It can call a tool to search older history.
+- The code checks each question from the AI. If a question is not valid or is late, the tutor shows a safe question from the history or the starter set.
+- If the check call fails, the answer is "unchecked", not wrong.
+- Each AI call writes a row with the model, the prompt version, the tokens, the latency, and the outcome. It also writes a LangSmith trace.
+- A setting selects the model for each AI call. Anthropic is the default. OpenAI and Google are optional installs.
+
+### Known problems
+
+The open bugs, for example [#9](https://github.com/arunjoyt/german-practice/issues/9) and [#11](https://github.com/arunjoyt/german-practice/issues/11), wait for the eval harness. Each fix then gets a measured before and after ([ADR 0008](docs/adr/0008-tutor-changes-after-the-harness.md)).
+
+### Where to start reading
+
+1. [docs/adr/](docs/adr/): the eight main decisions and their reasons.
+2. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the modules, the AI calls, and the data model.
+3. [`src/german_practice/practice.py`](src/german_practice/practice.py): the entry point for each turn.
+4. [`src/german_practice/llm.py`](src/german_practice/llm.py): the only module that uses LangChain ([ADR 0001](docs/adr/0001-langchain-only-in-llm-module.md)).
+5. [docs/DESIGN-M2a.md](docs/DESIGN-M2a.md): the design of the eval harness.
 
 ## Documents
 

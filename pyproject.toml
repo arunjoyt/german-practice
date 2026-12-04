@@ -39,6 +39,9 @@ dev = [
     "pytest-asyncio>=1.5.0",
     "ruff>=0.17.6",
 ]
+evals = [
+    "langsmith>=0.16.3",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -55,5 +58,5 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 ignore = ["SIM102"]  # a nested if with its own comment often reads better
 
 [tool.pyright]
-include = ["src"]
+include = ["src", "evals"]
 pythonVersion = "3.12"

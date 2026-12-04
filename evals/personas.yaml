@@ -1,0 +1,56 @@
+# Scripted personas (DESIGN-M2a §3.1). A persona decides each result; it makes no AI call.
+# A decision is wrong if one of these rules applies, in this order:
+#   1. The scenario turn is wrong_until or lower.
+#   2. The difficulty is higher than level.
+#   3. A weak rule matches: `topic` on the topic label, `answer` on an accepted answer (regex, not case sensitive).
+# free_write needs an answer for each difficulty from A1 to level.
+
+- id: a1
+  level: A1
+  free_write:
+    A1: "Ich heiße Anna und wohne in Berlin."
+
+- id: a2
+  level: A2
+  free_write:
+    A1: "Ich wohne in Berlin und arbeite in einem Büro."
+    A2: "Gestern bin ich mit dem Bus zur Arbeit gefahren."
+
+- id: b1
+  level: B1
+  free_write:
+    A1: "Ich wohne in Berlin und arbeite in einem Büro."
+    A2: "Am Wochenende habe ich meine Eltern besucht."
+    B1: "Ich lerne Deutsch, weil ich in Deutschland arbeiten möchte."
+
+- id: b2
+  level: B2
+  free_write:
+    A1: "Ich wohne in Berlin und arbeite in einem Büro."
+    A2: "Am Wochenende habe ich meine Eltern besucht."
+    B1: "Ich lerne Deutsch, weil ich in Deutschland arbeiten möchte."
+    B2: "Obwohl ich wenig Zeit habe, lese ich jeden Abend eine deutsche Zeitung."
+
+- id: struggling
+  level: A1
+  wrong_until: 10
+  free_write:
+    A1: "Ich heiße Anna und wohne in Berlin."
+
+- id: haben_sein
+  level: A2
+  weak:
+    - topic: "perfekt|auxiliary|haben.*sein"
+    - answer: "\\b(bin|bist|ist|sind|seid)\\b"
+  free_write:
+    A1: "Ich wohne in Berlin und arbeite in einem Büro."
+    A2: "Gestern bin ich mit dem Bus zur Arbeit gefahren."
+
+- id: dative_weak
+  level: A2
+  weak:
+    - topic: "dativ|dative"
+    - answer: "\\b(dem|einem|einer|meinem|meiner|mir|dir|ihm)\\b"
+  free_write:
+    A1: "Ich wohne in Berlin und arbeite in einem Büro."
+    A2: "Gestern bin ich mit dem Bus zur Arbeit gefahren."

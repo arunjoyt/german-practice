@@ -130,6 +130,12 @@ Docker makes the test database only when it makes a new data volume. If your vol
 docker compose exec db psql -U german -d german_practice -c "CREATE DATABASE german_practice_test;"
 ```
 
+The eval harness uses a third database, `german_practice_eval` (DESIGN-M2a §12). Docker makes it on a new volume. If your volume is older, make it yourself:
+
+```sh
+docker compose exec db psql -U german -d german_practice -c "CREATE DATABASE german_practice_eval;"
+```
+
 ### An AI call fails
 
 The app prints the cause of each failed call in square brackets. When a call fails, the app shows a safe question or an unchecked answer, so the session continues.

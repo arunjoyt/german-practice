@@ -44,13 +44,13 @@ jobs:
           enable-cache: true
 
       - name: Install
-        run: uv sync --locked --extra anthropic
+        run: uv sync --locked --extra anthropic --group evals
 
       - name: Lint
-        run: uv run ruff check src tests
+        run: uv run ruff check src tests evals
 
       - name: Format
-        run: uv run ruff format --check src tests
+        run: uv run ruff format --check src tests evals
 
       - name: Types
         run: uv run pyright

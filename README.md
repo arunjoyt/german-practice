@@ -45,5 +45,5 @@ uv run --env-file .env pytest
 2. Each milestone has a design document before its code. The design gets a review in a pull request.
 3. Each issue belongs to a milestone. A pull request refers to its issues, for example `Closes #12`.
 4. Each finished milestone gets a git tag, for example `m1`.
-5. From M2b, each design document starts from `docs/DESIGN-TEMPLATE.md` and stays below 15 KB. A decision that is hard to reverse gets an ADR in `docs/adr/` (see `docs/adr/README.md`).
+5. From M2b, each design document starts from `docs/DESIGN-TEMPLATE.md` and has a target of about 3,500 words (see the template). A decision that is hard to reverse gets an ADR in `docs/adr/` (see `docs/adr/README.md`).
 6. A design document describes the changes of one milestone. It does not change after its status is "Implemented". The pull request that sets this status also updates `docs/ARCHITECTURE.md`.

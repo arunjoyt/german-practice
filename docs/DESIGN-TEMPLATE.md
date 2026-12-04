@@ -7,7 +7,13 @@ This document describes the changes that M<n> makes. `ARCHITECTURE.md` describes
 <!--
 How to write a design document:
 
-1. Keep the document below 15 KB. A reviewer must be able to read it in one session.
+1. Keep the document to about 3,500 words, a 15-minute read. A reviewer must be able to read it in one session. Count the words with `wc -w`. This is a target, not a hard limit. If the document is longer, do these steps in this order:
+   1. Move the reasons for a decision to an ADR.
+   2. Replace a description of a part that does not change with a link to `ARCHITECTURE.md`.
+   3. If the document is still too long, split the milestone, for example into M2a and M2b.
+   4. If you cannot split the milestone, write the reason below the status line. The reviewer accepts or rejects the reason in the pull request.
+
+   Do not shorten "Alternatives considered" or "Risks" to meet the target.
 2. Write the decisions, the interfaces, and the data model. Do not write step lists that the code, a workflow file, or a test will contain.
 3. If a decision is hard to reverse, surprising, and the result of a real trade-off, write an ADR in `adr/`. Link the ADR from the design, and do not repeat its reasons.
 4. Keep the top-level section numbers after the review. Code comments refer to them, for example `design §4.3`.

@@ -1,0 +1,235 @@
+# Seeded history for the scenario old_mistakes (DESIGN-M2a §3.3). 40 turns over 10 days.
+# Open mistake topics older than the last 10 turns: dative articles, perfekt with sein, separable verbs.
+# Closed mistake topics: articles accusative, modal verbs.
+
+questions:
+  sein1:
+    type: fill_gap
+    difficulty: A1
+    topic: sein present
+    theme: daily life
+    prompt: "Du ___ sehr nett."
+    meaning_en: "You are very nice."
+    accepted_answers: ["bist"]
+    wrong_answer: "bin"
+    reason: "With 'du', the verb 'sein' is 'bist'."
+  sein2:
+    type: fill_gap
+    difficulty: A1
+    topic: sein present
+    theme: home
+    prompt: "Wir ___ heute zu Hause."
+    meaning_en: "We are at home today."
+    accepted_answers: ["sind"]
+    wrong_answer: "seid"
+    reason: "With 'wir', the verb 'sein' is 'sind'."
+  haben1:
+    type: fill_gap
+    difficulty: A1
+    topic: haben present
+    theme: family
+    prompt: "Sie ___ einen Bruder."
+    meaning_en: "She has a brother."
+    accepted_answers: ["hat"]
+    wrong_answer: "habt"
+    reason: "With 'sie' (she), the verb 'haben' is 'hat'."
+  pres1:
+    type: translate
+    difficulty: A1
+    topic: present tense
+    theme: work
+    prompt: "I work in an office."
+    meaning_en: null
+    accepted_answers: ["Ich arbeite in einem Büro."]
+    wrong_answer: "Ich arbeiten in einem Büro."
+    reason: "'arbeiten' with 'ich' is 'arbeite'. 'Büro' is neuter, so 'in einem'."
+  pres2:
+    type: fill_gap
+    difficulty: A1
+    topic: present tense
+    theme: hobbies
+    prompt: "Er ___ gern Fußball. (spielen)"
+    meaning_en: "He likes to play football."
+    accepted_answers: ["spielt"]
+    wrong_answer: "spielen"
+    reason: "With 'er', the verb ends in '-t'."
+  neg1:
+    type: fill_gap
+    difficulty: A1
+    topic: negation
+    theme: food
+    prompt: "Ich habe ___ Hunger."
+    meaning_en: "I am not hungry."
+    accepted_answers: ["keinen"]
+    wrong_answer: "nicht"
+    reason: "'Hunger' is masculine and the object, so 'keinen'."
+  wq1:
+    type: fill_gap
+    difficulty: A1
+    topic: w-questions
+    theme: travel
+    prompt: "___ wohnst du?"
+    meaning_en: "Where do you live?"
+    accepted_answers: ["Wo"]
+    wrong_answer: "Wer"
+    reason: "'Wo' asks for a place."
+  acc1:
+    type: fill_gap
+    difficulty: A1
+    topic: articles accusative
+    theme: shopping
+    prompt: "Ich kaufe ___ Tisch."
+    meaning_en: "I am buying a table."
+    accepted_answers: ["einen"]
+    wrong_answer: "ein"
+    reason: "'Tisch' is masculine and the object, so 'einen'."
+  acc2:
+    type: fill_gap
+    difficulty: A2
+    topic: articles accusative
+    theme: animals
+    prompt: "Ich sehe ___ Hund."
+    meaning_en: "I see the dog."
+    accepted_answers: ["den"]
+    wrong_answer: "der"
+    reason: "'Hund' is masculine and the object, so 'den'."
+  dat1:
+    type: fill_gap
+    difficulty: A2
+    topic: dative articles
+    theme: travel
+    prompt: "Ich fahre mit ___ Bus zur Arbeit."
+    meaning_en: "I take the bus to work."
+    accepted_answers: ["dem"]
+    wrong_answer: "den"
+    reason: "'mit' takes the dative. 'Bus' is masculine, so 'dem'."
+  dat2:
+    type: fill_gap
+    difficulty: A2
+    topic: dative articles
+    theme: family
+    prompt: "Ich helfe ___ Mutter."
+    meaning_en: "I help my mother."
+    accepted_answers: ["meiner"]
+    wrong_answer: "meine"
+    reason: "'helfen' takes the dative. 'Mutter' is feminine, so 'meiner'."
+  perf_sein1:
+    type: fill_gap
+    difficulty: A2
+    topic: perfekt with sein
+    theme: travel
+    prompt: "Gestern ___ ich nach Hamburg gefahren."
+    meaning_en: "Yesterday I went to Hamburg."
+    accepted_answers: ["bin"]
+    wrong_answer: "habe"
+    reason: "'fahren' shows a movement, so the Perfekt uses 'sein'."
+  perf_sein2:
+    type: translate
+    difficulty: A2
+    topic: perfekt with sein
+    theme: daily life
+    prompt: "We went home late."
+    meaning_en: null
+    accepted_answers: ["Wir sind spät nach Hause gegangen."]
+    wrong_answer: "Wir haben spät nach Hause gegangen."
+    reason: "'gehen' shows a movement, so the Perfekt uses 'sein'."
+  perf_haben1:
+    type: fill_gap
+    difficulty: A2
+    topic: perfekt with haben
+    theme: food
+    prompt: "Ich ___ eine Pizza gegessen."
+    meaning_en: "I ate a pizza."
+    accepted_answers: ["habe"]
+    wrong_answer: "bin"
+    reason: "'essen' uses 'haben' in the Perfekt."
+  sep1:
+    type: fill_gap
+    difficulty: A2
+    topic: separable verbs
+    theme: daily life
+    prompt: "Ich stehe um sieben Uhr ___."
+    meaning_en: "I get up at seven o'clock."
+    accepted_answers: ["auf"]
+    wrong_answer: "an"
+    reason: "'aufstehen' is separable. 'auf' goes to the end."
+  modal1:
+    type: fill_gap
+    difficulty: A2
+    topic: modal verbs
+    theme: work
+    prompt: "Ich ___ heute lange arbeiten."
+    meaning_en: "I have to work late today."
+    accepted_answers: ["muss"]
+    wrong_answer: "müsse"
+    reason: "With 'ich', 'müssen' is 'muss'."
+  wo1:
+    type: translate
+    difficulty: A2
+    topic: word order
+    theme: travel
+    prompt: "Tomorrow I am going to Berlin."
+    meaning_en: null
+    accepted_answers: ["Morgen fahre ich nach Berlin."]
+    wrong_answer: "Morgen ich fahre nach Berlin."
+    reason: "The verb is in second place, after 'Morgen'."
+  fw_a1:
+    type: free_write
+    difficulty: A1
+    topic: free writing
+    theme: home
+    prompt: "Write one sentence about where you live."
+    meaning_en: null
+    accepted_answers: []
+    answer: "Ich wohne in Köln."
+  fw_a2:
+    type: free_write
+    difficulty: A2
+    topic: free writing
+    theme: weekend
+    prompt: "Write one sentence about your last weekend."
+    meaning_en: null
+    accepted_answers: []
+    answer: "Am Samstag bin ich ins Kino gegangen."
+
+turns:
+  - {q: sein1, days_ago: 9, result: correct}  # 1
+  - {q: pres1, days_ago: 9, result: correct}  # 2
+  - {q: haben1, days_ago: 9, result: correct}  # 3
+  - {q: acc1, days_ago: 9, result: wrong}  # 4
+  - {q: fw_a1, days_ago: 8, result: correct}  # 5
+  - {q: neg1, days_ago: 8, result: correct}  # 6
+  - {q: dat1, days_ago: 8, result: wrong}  # 7
+  - {q: wq1, days_ago: 8, result: correct}  # 8
+  - {q: perf_sein1, days_ago: 7, result: wrong}  # 9
+  - {q: pres2, days_ago: 7, result: correct}  # 10
+  - {q: acc2, days_ago: 7, result: correct}  # 11
+  - {q: sep1, days_ago: 7, result: wrong}  # 12
+  - {q: dat2, days_ago: 6, result: gave_up}  # 13
+  - {q: perf_haben1, days_ago: 6, result: correct}  # 14
+  - {q: sein2, days_ago: 6, result: correct}  # 15
+  - {q: modal1, days_ago: 6, result: correct}  # 16
+  - {q: perf_sein2, days_ago: 5, result: wrong}  # 17
+  - {q: wo1, days_ago: 5, result: correct}  # 18
+  - {q: fw_a2, days_ago: 5, result: correct}  # 19
+  - {q: dat1, days_ago: 5, result: wrong}  # 20
+  - {q: neg1, days_ago: 4, result: correct}  # 21
+  - {q: sep1, days_ago: 4, result: wrong}  # 22
+  - {q: haben1, days_ago: 4, result: correct}  # 23
+  - {q: modal1, days_ago: 4, result: wrong}  # 24
+  - {q: modal1, days_ago: 3, result: correct}  # 25
+  - {q: pres1, days_ago: 3, result: correct}  # 26
+  - {q: wq1, days_ago: 3, result: correct}  # 27
+  - {q: perf_haben1, days_ago: 3, result: correct}  # 28
+  - {q: acc1, days_ago: 2, result: correct}  # 29
+  - {q: sein1, days_ago: 2, result: correct}  # 30
+  - {q: pres2, days_ago: 2, result: correct}  # 31
+  - {q: wo1, days_ago: 2, result: correct}  # 32
+  - {q: neg1, days_ago: 1, result: correct}  # 33
+  - {q: haben1, days_ago: 1, result: correct}  # 34
+  - {q: fw_a2, days_ago: 1, result: correct}  # 35
+  - {q: sein2, days_ago: 1, result: correct}  # 36
+  - {q: modal1, days_ago: 0, result: correct}  # 37
+  - {q: wq1, days_ago: 0, result: correct}  # 38
+  - {q: acc2, days_ago: 0, result: correct}  # 39
+  - {q: pres1, days_ago: 0, result: correct}  # 40

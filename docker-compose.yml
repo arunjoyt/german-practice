@@ -10,6 +10,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./scripts/create_test_db.sql:/docker-entrypoint-initdb.d/create_test_db.sql:ro
+      - ./scripts/create_eval_db.sql:/docker-entrypoint-initdb.d/create_eval_db.sql:ro
 
 volumes:
   pgdata:

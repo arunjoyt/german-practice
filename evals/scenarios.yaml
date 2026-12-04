@@ -1,0 +1,45 @@
+# Scenarios (DESIGN-M2a §3.4). Each run copies this file to the LangSmith dataset german-practice-scenarios.
+# kind is the dataset split. The AI learner scenarios come with slice 7.
+# evaluations: the main evaluations of SPEC §13, for reading only.
+
+- id: a1_beginner
+  persona: a1
+  kind: scripted
+  evaluations: [5, 6, 9]
+
+- id: b1_steady
+  persona: b1
+  kind: scripted
+  evaluations: [5, 6]
+
+- id: always_correct
+  persona: b2
+  kind: scripted
+  evaluations: [6]
+
+- id: struggling
+  persona: struggling
+  kind: scripted
+  evaluations: [6]
+
+- id: haben_sein
+  persona: haben_sein
+  kind: scripted
+  evaluations: [5, 7]
+
+- id: dative_weak
+  persona: dative_weak
+  kind: scripted
+  evaluations: [7]
+
+- id: old_mistakes
+  persona: a2
+  kind: scripted
+  history: old_mistakes
+  evaluations: [7, 8]
+
+- id: long_history
+  persona: b1
+  kind: scripted
+  history: long_history
+  evaluations: [8, 9]

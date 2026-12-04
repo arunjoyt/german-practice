@@ -1,6 +1,6 @@
 # German Practice: M2a Technical Design (Eval harness)
 
-Status: Draft v0.5 (2026-12-03)
+Status: Draft v0.6 (2026-12-04)
 
 This document describes how M2a works. `SPEC.md` (v1.19) describes what the product does. `DESIGN-M1.md` describes the tutor. If this document and `SPEC.md` do not agree, `SPEC.md` is correct. The ADRs in `adr/` record the reasons for the main decisions.
 
@@ -45,11 +45,20 @@ A scripted learner makes no AI call. A persona in `evals/personas.yaml` decides 
     - topic: "perfekt|auxiliary|haben.*sein"
     - answer: "\\b(bin|bist|ist|sind|seid)\\b"
   wrong_until: 0                  # optional: wrong on all questions up to this turn
-  free_write:                     # a fixed answer for each level
+  free_write:                     # a fixed answer for each difficulty from A1 to level
+    A1: "Ich wohne in Berlin und arbeite in einem Büro."
     A2: "Gestern bin ich mit dem Bus zur Arbeit gefahren."
 ```
 
-The decision is wrong if the first rule that applies is one of these, in this order: the turn is `wrong_until` or lower, the difficulty is higher than `level`, or a `weak` rule matches. Otherwise the decision is correct.
+The decision is wrong if one of these rules applies:
+
+1. The turn is `wrong_until` or lower.
+2. The difficulty is higher than `level`.
+3. A `weak` rule matches.
+
+Otherwise the decision is correct. The runner checks the rules in this order. It records the number of the first rule that applies as `persona_rule` in `turns.jsonl`, or empty for a correct decision.
+
+A persona has a `free_write` answer for each difficulty from A1 to its `level`. The runner checks this when it reads `personas.yaml`. If an answer is missing, the runner stops before the run starts.
 
 | Question type | Correct | Wrong |
 |---|---|---|
@@ -57,6 +66,8 @@ The decision is wrong if the first rule that applies is one of these, in this or
 | `free_write` | Send the `free_write` answer of the difficulty (the check call decides) | Tap "I don't know" |
 
 Only the runner reads the accepted answers from the `turns` table. The tutor and `Practice` do not change. A scripted wrong answer is always "I don't know", so the feedback metrics come from AI learners only. The metrics always use the result that the app recorded, not the decision of the persona.
+
+The report counts the `free_write` turns where the persona decided correct and the app recorded wrong. A high count shows a check call that is too strict, or a persona answer that does not fit the question.
 
 ### 3.2 AI learners
 
@@ -109,13 +120,21 @@ A metric with no data in a run shows "no data", not 0% or 100%.
 
 A judge is an AI call from `JUDGE_MODEL` that scores text that the tutor wrote. Use a larger model than the tutor, so that the judge does not share the mistakes of the tutor model. Each judge has a prompt in `evals/prompts/` and a Pydantic output schema.
 
+Use `anthropic:claude-sonnet-5-5` with the effort `low` for all judges. The judges are most of the cost of a run (section 16, item 4). Use a higher effort or a larger model only if `judge-check` on the `dev` split shows a better agreement.
+
 | Judge | Input | Output |
 |---|---|---|
-| Lesson | One question or feedback text, with its type and difficulty | `lesson: bool`, `reason: str` |
+| Lesson | The question texts of one scenario, or one feedback text. Each text has its question type and difficulty. A feedback text also has its question text and the learner answer. | `lesson: bool` and `reason: str` for each text |
 | Tool call | The input of the question call, the tool name and arguments, and the question that followed | `correct_tool: bool`, `terms_fit: bool`, `reason: str` |
 | Duplicate topics | All topic labels of one learner | Groups of labels that mean the same thing |
 
-A lesson explains a general rule, or lists forms, beyond what the learner needs for this one answer. An explanation before the learner answers is also a lesson. A short hint such as "(gehen, Perfekt)" is not a lesson. The tool call judge gets its input from `_question_input` in `tutor.py`, the same function as the tutor.
+A lesson explains a general rule, or lists forms, beyond what the learner needs for this one answer. An explanation before the learner answers is also a lesson. A short hint such as "(gehen, Perfekt)" is not a lesson.
+
+The judge needs the question and the learner answer to know what the learner needs for a feedback text. For example, the haben/sein rule is not a lesson after "habe gegangen". The same rule is a lesson after "bin gangen", because the mistake is in the participle. If the learner tapped "I don't know", the learner answer is empty.
+
+The lesson judge scores all question texts of one scenario in one call, so that the run sends the judge prompt one time and not 30 times. It scores each feedback text in a separate call, because each feedback text has a different question and learner answer.
+
+The tool call judge gets its input from `_question_input` in `tutor.py`, the same function as the tutor.
 
 ### 5.1 Labeled sets
 
@@ -127,6 +146,8 @@ M2a has no teacher, so the developer labels the sets in `evals/labels/` as YAML.
 | Tool call | `old_mistakes` and `long_history` runs | 25 | 50 |
 | Duplicate topics | Topic lists from runs, with known duplicates | 10 lists | 20 lists |
 
+Each item has the same fields as the input of its judge (section 5). A lesson item for a feedback text thus has the question text and the learner answer. `judge-check` sends the lesson items for question texts in lists of 30, the same as a run. A score on single items does not measure a judge that scores lists.
+
 The developer writes the judge prompts and also the labels. The splits stop a prompt from fitting the labels:
 
 1. Put each item in `dev` or `test` at random, before you read the judge output on it.
@@ -134,7 +155,21 @@ The developer writes the judge prompts and also the labels. The splits stop a pr
 3. Run `evals judge-check --split test` only to measure a finished prompt.
 4. If a `test` item shows a problem, move it to `dev`, and label a new `test` item.
 
-`evals judge-check` shows the agreement with its 95% confidence interval, and each item where the judge and the label do not agree. The agreement on `test` is the value for the SPEC §11 target (90%). Until a judge meets it, the report marks its scores "not tested". The lesson judge scores are also marked "developer labels only", because SPEC §10 item 13 needs a teacher's `test` split for them (M2b).
+The agreement of a judge depends on its output:
+
+- **Lesson:** an item agrees if the judge and the label give the same `lesson` value.
+- **Tool call:** an item agrees if the judge and the label give the same `correct_tool` value and the same `terms_fit` value. `judge-check` also shows the agreement for each value.
+- **Duplicate topics:** a pair of labels is a duplicate pair if a group contains both labels. The agreement is the number of duplicate pairs of both the judge and the label, divided by the number of duplicate pairs of the judge or the label. `judge-check` adds the pairs of all lists of the split. A judge that finds no duplicates thus gets 0, not a high value.
+
+`evals judge-check` shows the agreement, its 95% confidence interval, and each item where the judge and the label do not agree. The interval is a Wilson interval. For the duplicate topics judge, the interval resamples whole lists, because the pairs of one list are not independent. The agreement on `test` is the value for the SPEC §11 target (90%). The report marks the scores of each judge with one of these states:
+
+| State | Condition |
+|---|---|
+| `tested` | The lower end of the interval is 90% or more. |
+| `tested, small set` | The agreement is 90% or more, and the lower end of the interval is less than 90%. |
+| `not tested` | The agreement is less than 90%, or the judge has no `test` result. |
+
+A `test` split of 60 items gives `tested, small set` for most judges. Add `test` items to get `tested`. The lesson judge scores are also marked "developer labels only", because SPEC §10 item 13 needs a teacher's `test` split for them (M2b).
 
 ## 6. LangSmith
 
@@ -154,7 +189,7 @@ Each run writes `evals/results/<run-id>/report.md`. The folder is not in git. Th
 
 1. The commit, the suite, the model profile, and the prompt versions.
 2. One row for each metric: the value, the standard deviation, the SPEC §11 target, the baseline value, and the difference.
-3. The counts of section 4.
+3. The counts of section 4, and the `free_write` turns where the persona and the app do not agree (section 3.1).
 4. The cost of the tutor calls for each call kind, for each turn, and in total. The judges and the AI learners are on separate lines.
 5. The median and the 90th percentile of `latency_ms` for each call kind.
 6. Links to the experiment and to the comparison with the baseline.
@@ -264,7 +299,7 @@ The app does not import `evals`. Its dependency (`langsmith`) is in an `evals` d
 
 None of these tests makes an AI call or uses LangSmith.
 
-1. The scripted learner: each decision rule in order, and the action for each question type.
+1. The scripted learner: each decision rule in order, `persona_rule`, the action for each question type, and the `free_write` check in `personas.yaml`.
 2. Each code metric with fixed turn lists, and the "no data" case.
 3. The cost of a model with a price and of a model with no price.
 4. A seeded history that `Practice` sees.
@@ -296,7 +331,10 @@ M2a does not change the tutor (ADR 0008). After M2a, make one pull request for e
 1. Structured output: compare `ToolStrategy` and `ProviderStrategy` after the first provider comparison, and update ADR 0004.
 2. Variation in the `full` suite: read the standard deviation of each score in the first runs. Change `num_repetitions` if 3 is not stable enough for the SPEC §11 margins.
 3. Variation in the `ci` suite: it runs each scenario one time, so the spread from run to run can be larger than a margin. Run it 3 times on one commit and compare the spread with each margin. If the spread is larger, change the margin, the turns, or the repetitions. Decide before M2b.
-4. Cost: measure the cost of a `ci` run and of the weekly `full` runs. If it is too high, run fewer turns in CI, or run `full` each month or with one profile.
+4. Cost: the estimate (2026-12-04) is $1.20 for a `ci` run and $7 for a `full` run with one profile. The judges are about 80% of the cost. The tutor estimate uses the token counts of the M1 runs. The judge and AI learner estimates do not, because their prompts do not exist yet. Measure the cost of the first `ci` and `full` runs. If it is too high, change these items, in this order:
+    1. Run `full` with one profile each week, and with both profiles each month.
+    2. Run `evals.yml` only on changes to `prompts/**`, `config/models.toml`, and `tutor.py`.
+    3. Run fewer turns in CI.
 5. Retention: find the retention of experiments and traces on the LangSmith plan. Decide if a baseline needs a longer record than the 90-day CI artifacts.
 6. OpenAI model: choose it and write its dated snapshot ID in section 10 before done criterion 5.
 7. Teacher labels (M2b): a teacher who does not use git cannot label in YAML. Compare a LangSmith annotation queue with an export to git, and a simple labeling page.

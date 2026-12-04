@@ -32,6 +32,11 @@ log = logging.getLogger(__name__)
 
 Recorder = Callable[[AICallRecord], Awaitable[None]]
 Validator = Callable[[Question], list[str]]
+StyleCheck = Callable[[Question], str | None]  # the ok outcome for a valid question with a style problem
+
+
+def _no_style(question: Question) -> str | None:
+    return None
 
 
 class AICallFailed(Exception):
@@ -93,8 +98,13 @@ class LLM:
     async def why(self, learner_id: UUID, turn_id: int, data: str) -> WhyResult:
         return await self._structured("why", WhyResult, learner_id, turn_id, data)
 
-    async def question(self, learner_id: UUID, context: TutorContext, data: str, validate: Validator) -> QuestionOutput:
-        """Run the question agent. A question that fails `validate` raises invalid_question."""
+    async def question(
+        self, learner_id: UUID, context: TutorContext, data: str, validate: Validator, style: StyleCheck = _no_style
+    ) -> QuestionOutput:
+        """Run the question agent. A question that fails `validate` raises invalid_question.
+
+        A question that fails `style` is still used, with the outcome that `style` returns (M2a §11).
+        """
         call = _Call(self, "question", learner_id, turn_id=None, tool_names=frozenset(t.name for t in TOOLS))
 
         async def run() -> Question:
@@ -106,6 +116,7 @@ class LLM:
                 raise AICallFailed("error", "no structured response")
             if errors := validate(question):
                 raise AICallFailed("invalid_question", "; ".join(errors), raw=question)
+            call.ok_outcome = style(question) or "ok"
             return question
 
         return QuestionOutput(await call.run(run()), call.call_id)
@@ -152,6 +163,7 @@ class _Call:
         self.call_id = uuid4()
         self.prompt: Prompt = llm.prompts[kind]
         self.usage = UsageRecorder(tool_names)
+        self.ok_outcome = "ok"  # the outcome when the work succeeds
 
     def config(self) -> RunnableConfig:
         return {
@@ -168,9 +180,11 @@ class _Call:
 
     async def run(self, work: Awaitable):
         start = time.monotonic()
-        outcome = "ok"
+        outcome = None
         try:
-            return await asyncio.wait_for(work, timeout=self.llm.time_limits[self.kind])
+            result = await asyncio.wait_for(work, timeout=self.llm.time_limits[self.kind])
+            outcome = self.ok_outcome
+            return result
         except Exception as e:  # time limit, provider errors, model call limit, schema errors
             failure = _as_failure(e)
             failure.call_id = self.call_id
@@ -181,7 +195,7 @@ class _Call:
                 raise
             raise failure from e
         finally:
-            await self.llm.record(self._row(outcome, start))
+            await self.llm.record(self._row(outcome or "error", start))
 
     def _row(self, outcome: str, start: float) -> AICallRecord:
         return AICallRecord(
@@ -194,6 +208,8 @@ class _Call:
             input_tokens=self.usage.input_tokens,
             output_tokens=self.usage.output_tokens,
             tool_calls=self.usage.tool_calls,
+            tools=self.usage.tools,
+            provider_model=self.usage.provider_model,
             latency_ms=int((time.monotonic() - start) * 1000),
             usage_complete=self.usage.complete,
             outcome=outcome,

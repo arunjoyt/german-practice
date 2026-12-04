@@ -3,7 +3,7 @@
 import json
 from uuid import UUID
 
-from german_practice.checks import RECENT_QUESTIONS, normalize_topic, question_errors, question_key
+from german_practice.checks import RECENT_QUESTIONS, normalize_topic, question_errors, question_key, repeats_topic
 from german_practice.db import Database
 from german_practice.llm import LLM, AICallFailed, QuestionOutput
 from german_practice.mistakes import mistake_topics
@@ -42,22 +42,29 @@ class Tutor:
         context = TutorContext(learner_id=learner_id, db=self.db)
         seen = {question_key(t.type, t.prompt) for t in await self.db.last_turns(learner_id, RECENT_QUESTIONS)}
 
+        previous = recent[0] if recent else None
+
         def validate(q: Question) -> list[str]:
             return question_errors(q, answered, seen)
 
+        def style(q: Question) -> str | None:
+            if previous and repeats_topic(q, previous.topic, previous.result):
+                return "ok_repeated_topic"
+            return None
+
         try:
-            out = await self.llm.question(learner_id, context, data, validate)
+            out = await self.llm.question(learner_id, context, data, validate, style)
         except AICallFailed as first:
             if first.outcome != "invalid_question":
                 raise
-            out = await self._retry(learner_id, context, data, validate, first)
+            out = await self._retry(learner_id, context, data, validate, style, first)
         out.question.topic = normalize_topic(out.question.topic)
         return out
 
-    async def _retry(self, learner_id, context, data, validate, first: AICallFailed) -> QuestionOutput:
+    async def _retry(self, learner_id, context, data, validate, style, first: AICallFailed) -> QuestionOutput:
         """Ask one time again, with the rejected question and the failed rules (§8.2)."""
         try:
-            out = await self.llm.question(learner_id, context, _retry_input(data, first), validate)
+            out = await self.llm.question(learner_id, context, _retry_input(data, first), validate, style)
         except AICallFailed as second:
             second.earlier_call_ids = first.call_ids
             raise

@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from german_practice.checks import normalize_topic, question_errors, question_key
+from german_practice.checks import normalize_topic, question_errors, question_key, repeats_topic
 from german_practice.schemas import Question
 
 
@@ -94,3 +94,17 @@ def test_rule9_same_question_as_a_recent_turn():
     assert question_errors(q, 10, recent) == ["the learner saw the same question in the last 20 turns"]
     assert question_errors(q, 10, {question_key("translate", q.prompt)}) == []  # a different type
     assert question_errors(q, 10, {question_key("fill_gap", "Ich ___ gestern ins Kino gegangen.")}) == []
+
+
+@pytest.mark.parametrize(
+    ("previous_topic", "previous_result", "repeats"),
+    [
+        ("Perfekt with sein ", "correct", True),  # labels compare after normalization
+        ("perfekt with sein", None, True),  # an unchecked answer is not wrong
+        ("perfekt with sein", "wrong", False),  # a wrong answer allows the same topic again
+        ("dativ", "correct", False),
+        (None, None, False),  # no previous turn
+    ],
+)
+def test_repeated_topic(previous_topic, previous_result, repeats):
+    assert repeats_topic(make(), previous_topic, previous_result) is repeats

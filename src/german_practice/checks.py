@@ -1,4 +1,4 @@
-"""Question checks (design §8) and topic label normalization (§8.1)."""
+"""Question checks (design §8), the repeated topic check (M2a §11), and topic label normalization (§8.1)."""
 
 import re
 from collections.abc import Collection
@@ -33,6 +33,14 @@ def question_errors(question: Question, answered_count: int, recent: Collection[
     if question_key(question.type, question.prompt) in recent:
         errors.append(f"the learner saw the same question in the last {RECENT_QUESTIONS} turns")
     return errors
+
+
+def repeats_topic(question: Question, previous_topic: str | None, previous_result: str | None) -> bool:
+    """A style rule, not a validity rule: the same topic as the previous turn, after an answer that
+    was not wrong (SPEC §7.3, rule 6). An unchecked answer is not wrong."""
+    if previous_topic is None or previous_result == "wrong":
+        return False
+    return normalize_topic(question.topic) == normalize_topic(previous_topic)
 
 
 def question_key(qtype: str, prompt: str) -> QuestionKey:

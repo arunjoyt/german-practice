@@ -56,16 +56,22 @@ async def test_tool_limit_does_not_count_output_tool_call():
 
 
 async def test_second_tool_call_is_blocked():
+    rows = Rows()
     llm, fake = make_llm(
+        rows,
         question=[
             reply(call("list_topics")),
             reply(call("search_turn_log", topic="x")),
             reply(call("Question", **Q)),
-        ]
+        ],
     )
     await ask(llm)
     contents = [m.content for m in tool_messages(fake["question"])]
     assert contents[0] == "No topics yet." and "limit" in contents[1].lower()
+    # M2a §12: the tools column keeps the call that the limit blocked. It has no tool results.
+    blocked = {"name": "search_turn_log", "args": {"topic": "x"}}
+    assert rows.rows[0].tools == [{"name": "list_topics", "args": {}}, blocked]
+    assert rows.rows[0].tool_calls == 2
 
 
 async def test_parallel_tool_calls_count_each_call():
@@ -196,3 +202,15 @@ async def test_run_name_is_the_call_kind():
         await llm.check(uuid4(), 7, "data")
         await ask(llm)
     assert seen == ["check", "question"]
+
+
+async def test_provider_model_comes_from_the_response():
+    rows = Rows()
+    named = AIMessage(content="", tool_calls=[call("list_topics")], response_metadata={"model_name": "claude-x-1"})
+    llm, _ = make_llm(rows, question=[named, reply(call("Question", **Q))], check=[reply(call("CheckResult", **CHECK))])
+    await ask(llm)
+    await llm.check(uuid4(), 7, "data")
+    question_row, check_row = rows.rows
+    # A later reply with no model ID does not clear the ID. `model` keeps the configured string.
+    assert (question_row.model, question_row.provider_model) == ("fake:question", "claude-x-1")
+    assert (check_row.provider_model, check_row.tools) == ("", [])

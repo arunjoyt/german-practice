@@ -1,7 +1,7 @@
 """Connection pool, migrations, and the SQL of the turn log (design §5)."""
 
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import LiteralString
@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 
 from psycopg import AsyncConnection, sql
 from psycopg.rows import class_row, dict_row
+from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 
 from german_practice.turns import Draft, Turn
@@ -28,6 +29,8 @@ class AICallRecord:
     usage_complete: bool
     outcome: str
     turn_id: int | None = None
+    tools: list[dict] = field(default_factory=list)  # {"name", "args"} per tool call, no results
+    provider_model: str = ""  # the model ID from the provider response; `model` is the configured string
 
 
 @dataclass
@@ -216,7 +219,7 @@ class Database:
     # AI calls ----------------------------------------------------------
 
     async def insert_ai_call(self, record: AICallRecord) -> None:
-        values = asdict(record)
+        values = asdict(record) | {"tools": Jsonb(record.tools)}
         query = sql.SQL("insert into ai_calls ({}) values ({})").format(
             sql.SQL(", ").join(map(sql.Identifier, values)),
             sql.SQL(", ").join(map(sql.Placeholder, values)),

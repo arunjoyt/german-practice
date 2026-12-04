@@ -10,7 +10,7 @@ How to keep this document current:
 1. The pull request that sets a design document to "Implemented" also updates this document and the "Current as of" line.
 2. A pull request that changes a part in this document, with no design document, updates it too.
 3. Write what is true now. Do not write plans. Plans go in a design document or an issue.
-4. Keep the document below 15 KB. Link to a design section or an ADR for the details.
+4. Keep the document to about 2,500 words. Count the words with `wc -w`. This is a target, not a hard limit. If the document is longer, replace details with a link to a design section or an ADR.
 -->
 
 ## 1. Overview

@@ -1,4 +1,4 @@
-"""Usage recorder (design §3.4): token counts of each model call, also when the call fails."""
+"""Usage recorder (design §3.4): token counts and tool calls of each model call, also when the call fails."""
 
 from typing import Any
 
@@ -16,12 +16,17 @@ class UsageRecorder(BaseCallbackHandler):
         self.with_usage = 0
         self.input_tokens = 0
         self.output_tokens = 0
-        self.tool_calls = 0
+        self.tools: list[dict] = []  # {"name", "args"} of each tool call the model asked for (M2a §12)
+        self.provider_model = ""  # the model ID of the last provider response (M2a §12)
 
     @property
     def complete(self) -> bool:
         """False when a model call started and returned no token counts."""
         return self.with_usage >= self.started
+
+    @property
+    def tool_calls(self) -> int:
+        return len(self.tools)
 
     def on_chat_model_start(self, serialized: Any, messages: Any, **kwargs: Any) -> None:
         self.started += 1
@@ -39,5 +44,9 @@ class UsageRecorder(BaseCallbackHandler):
             self.with_usage += 1
             self.input_tokens += usage.get("input_tokens", 0)
             self.output_tokens += usage.get("output_tokens", 0)
+        # Every call the model asked for, also one that the tool limit then blocks. No tool results:
+        # a result contains learner answers.
         calls = getattr(message, "tool_calls", None) or []
-        self.tool_calls += sum(1 for c in calls if c["name"] in self.tool_names)
+        self.tools += [{"name": c["name"], "args": c["args"]} for c in calls if c["name"] in self.tool_names]
+        metadata = getattr(message, "response_metadata", None) or {}
+        self.provider_model = metadata.get("model_name") or self.provider_model

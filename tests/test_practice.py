@@ -264,6 +264,26 @@ async def test_rule9_rejects_a_question_from_the_last_20_turns(build, db, learne
     assert [r["outcome"] for r in rows] == ["invalid_question", "ok"]
 
 
+@pytest.mark.parametrize(("result", "outcome"), [("correct", "ok_repeated_topic"), ("wrong", "ok")])
+async def test_repeated_topic_question_is_used(build, db, learner, result, outcome):
+    """DESIGN-M1 §18.1: a repeated topic gives a valid question, with ok_repeated_topic. Not after a wrong answer."""
+    await add_turn(db, learner, topic="dativ", result=result, checked_by="tutor")
+    practice, fakes = build(question=[reply(call("Question", **Q))])  # topic "Dativ "
+    card = await practice.next_question(learner)
+    assert (await db.get_turn(learner, card.turn_id)).source == "tutor"
+    assert fakes["question"].calls == 1  # no retry: the check is a style rule
+    assert [r["outcome"] for r in await db.ai_calls_for(learner)] == [outcome]
+
+
+async def test_tools_column_is_saved(build, db, learner):
+    practice, _ = build(question=[reply(call("search_turn_log", topic="dativ", limit=5)), reply(call("Question", **Q))])
+    await add_turn(db, learner)
+    await practice.next_question(learner)
+    (row,) = await db.ai_calls_for(learner)
+    assert row["tools"] == [{"name": "search_turn_log", "args": {"topic": "dativ", "limit": 5}}]
+    assert (row["tool_calls"], row["provider_model"]) == (1, "")
+
+
 async def test_a1_rule_for_new_learners(build, db, learner):
     practice, _ = build(question=[reply(call("Question", **(Q | {"difficulty": "B1"})))] * 2)
     await add_turn(db, learner)

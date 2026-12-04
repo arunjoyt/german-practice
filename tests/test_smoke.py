@@ -29,7 +29,8 @@ async def test_five_real_turns(db):
         rows = await app_db.ai_calls_for(learner)
 
     assert {r["kind"] for r in rows} >= {"check", "question"}
-    ok = [r for r in rows if r["outcome"] == "ok"]
+    ok = [r for r in rows if r["outcome"] in ("ok", "ok_repeated_topic")]
     assert ok, f"no successful AI call: {[r['outcome'] for r in rows]}"
     for row in ok:
         assert row["input_tokens"] > 0 and row["output_tokens"] > 0 and row["usage_complete"]
+        assert row["provider_model"], f"{row['kind']} call has no provider_model"  # DESIGN-M2a §12

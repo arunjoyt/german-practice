@@ -118,13 +118,15 @@ A metric with no data in a run shows "no data", not 0% or 100%.
 
 ## 5. Judges
 
-A judge is an AI call from `JUDGE_MODEL` that scores text that the tutor wrote. Use a larger model than the tutor, so that the judge does not share the mistakes of the tutor model. Each judge has a prompt in `evals/prompts/` and a Pydantic output schema.
+A judge is an AI call from `JUDGE_MODEL` that scores text that the tutor wrote. Use a larger model than the tutor, so that the judge does not share the mistakes of the tutor model. Each judge has a prompt in `evals/prompts/` and a Pydantic output schema. Each judge prompt puts the fixed text first and the item after it.
 
 Use `anthropic:claude-sonnet-5-5` with the effort `low` for all judges. The judges are most of the cost of a run (section 16, item 4). Use a higher effort or a larger model only if `judge-check` on the `dev` split shows a better agreement.
 
+`evals/judge.toml` has the provider settings of the judges, such as the effort. A judge key is a hash of the model string, these settings, the judge prompt, and the labels of the judge.
+
 | Judge | Input | Output |
 |---|---|---|
-| Lesson | The question texts of one scenario, or one feedback text. Each text has its question type and difficulty. A feedback text also has its question text and the learner answer. | `lesson: bool` and `reason: str` for each text |
+| Lesson | One question text or one feedback text, with its question type and difficulty. A feedback text also has its question text and the learner answer. | `lesson: bool`, `reason: str` |
 | Tool call | The input of the question call, the tool name and arguments, and the question that followed | `correct_tool: bool`, `terms_fit: bool`, `reason: str` |
 | Duplicate topics | All topic labels of one learner | Groups of labels that mean the same thing |
 
@@ -132,7 +134,7 @@ A lesson explains a general rule, or lists forms, beyond what the learner needs 
 
 The judge needs the question and the learner answer to know what the learner needs for a feedback text. For example, the haben/sein rule is not a lesson after "habe gegangen". The same rule is a lesson after "bin gangen", because the mistake is in the participle. If the learner tapped "I don't know", the learner answer is empty.
 
-The lesson judge scores all question texts of one scenario in one call, so that the run sends the judge prompt one time and not 30 times. It scores each feedback text in a separate call, because each feedback text has a different question and learner answer.
+The lesson judge scores each text in a separate call, so that the items are independent and the labeled set has the same items as a run.
 
 The tool call judge gets its input from `_question_input` in `tutor.py`, the same function as the tutor.
 
@@ -146,7 +148,7 @@ M2a has no teacher, so the developer labels the sets in `evals/labels/` as YAML.
 | Tool call | `old_mistakes` and `long_history` runs | 25 | 50 |
 | Duplicate topics | Topic lists from runs, with known duplicates | 10 lists | 20 lists |
 
-Each item has the same fields as the input of its judge (section 5). A lesson item for a feedback text thus has the question text and the learner answer. `judge-check` sends the lesson items for question texts in lists of 30, the same as a run. A score on single items does not measure a judge that scores lists.
+Each item has the same fields as the input of its judge (section 5). A lesson item for a feedback text thus has the question text and the learner answer.
 
 The developer writes the judge prompts and also the labels. The splits stop a prompt from fitting the labels:
 
@@ -159,15 +161,19 @@ The agreement of a judge depends on its output:
 
 - **Lesson:** an item agrees if the judge and the label give the same `lesson` value.
 - **Tool call:** an item agrees if the judge and the label give the same `correct_tool` value and the same `terms_fit` value. `judge-check` also shows the agreement for each value.
-- **Duplicate topics:** a pair of labels is a duplicate pair if a group contains both labels. The agreement is the number of duplicate pairs of both the judge and the label, divided by the number of duplicate pairs of the judge or the label. `judge-check` adds the pairs of all lists of the split. A judge that finds no duplicates thus gets 0, not a high value.
+- **Duplicate topics:** a pair of labels is a duplicate pair if a group contains both labels. The agreement is the number of duplicate pairs of both the judge and the label, divided by the number of duplicate pairs of the judge or the label. `judge-check` adds the pairs of all lists of the split. A judge that finds no duplicates thus gets 0, not a high value. This agreement is stricter than the agreement of the other judges. A judge that is correct on 95% of the pairs that it finds, and finds 95% of the pairs of the label, gets about 90%. `judge-check` also shows these two values, the precision and the recall.
 
-`evals judge-check` shows the agreement, its 95% confidence interval, and each item where the judge and the label do not agree. The interval is a Wilson interval. For the duplicate topics judge, the interval resamples whole lists, because the pairs of one list are not independent. The agreement on `test` is the value for the SPEC §11 target (90%). The report marks the scores of each judge with one of these states:
+`evals judge-check` shows the agreement, its 95% confidence interval, and each item where the judge and the label do not agree. For the lesson and tool call judges, the interval is a Wilson interval, because each item agrees or does not agree. For the duplicate topics judge, the agreement is not a proportion of independent items, so the interval is a bootstrap that resamples whole lists (1,000 samples). The agreement on `test` is the value for the SPEC §11 target (90%). The report marks the scores of each judge with one of these states:
 
 | State | Condition |
 |---|---|
 | `tested` | The lower end of the interval is 90% or more. |
 | `tested, small set` | The agreement is 90% or more, and the lower end of the interval is less than 90%. |
 | `not tested` | The agreement is less than 90%, or the judge has no `test` result. |
+
+A run uses the `test` result of a judge only if the result has the same judge key. Otherwise the state is `not tested`.
+
+In M2a, the states only mark the scores in the report. M2b decides which state lets a judge block a change (section 16, item 9).
 
 A `test` split of 60 items gives `tested, small set` for most judges. Add `test` items to get `tested`. The lesson judge scores are also marked "developer labels only", because SPEC §10 item 13 needs a teacher's `test` split for them (M2b).
 
@@ -178,7 +184,7 @@ Git has the inputs and LangSmith has the results (ADR 0006).
 1. Each run copies `evals/scenarios.yaml` to the dataset `german-practice-scenarios`. Each example is in the split `scripted` or `ai`.
 2. `evals judge-check` copies each labeled set to `german-practice-judge-<judge>`, with the splits `dev` and `test`.
 3. Row evaluators compute the metrics and the cost of one scenario. Summary evaluators compute the metrics over the run. The SPEC §11 targets use the summary values.
-4. The experiment metadata has the suite, the model profile, the model and prompt version of each call, the judge model, and the model IDs from the provider responses (section 12). LangSmith adds the commit and the branch.
+4. The experiment metadata has the suite, the model profile, the model and prompt version of each call, the judge key and the settings of each judge, and the model IDs from the provider responses (section 12). LangSmith adds the commit and the branch.
 5. Each tutor trace has the learner ID of its scenario (`DESIGN-M1.md` §3.3), so LangSmith shows a scenario as one thread.
 
 A run needs LangSmith. If LangSmith is not available, the run stops and shows the cause.
@@ -190,7 +196,7 @@ Each run writes `evals/results/<run-id>/report.md`. The folder is not in git. Th
 1. The commit, the suite, the model profile, and the prompt versions.
 2. One row for each metric: the value, the standard deviation, the SPEC §11 target, the baseline value, and the difference.
 3. The counts of section 4, and the `free_write` turns where the persona and the app do not agree (section 3.1).
-4. The cost of the tutor calls for each call kind, for each turn, and in total. The judges and the AI learners are on separate lines.
+4. The cost of the tutor calls for each call kind, for each turn, and in total. The judges and the AI learners are on separate lines, one for each judge, with the number of calls and the input and output tokens.
 5. The median and the 90th percentile of `latency_ms` for each call kind.
 6. Links to the experiment and to the comparison with the baseline.
 
@@ -226,7 +232,7 @@ A difference larger than the SPEC §11 margin shows a warning. In M2a it does no
 |---|---|---|---|
 | `tests.yml` | Each pull request, each push to `main` | Lint, format, pyright, and pytest, with Postgres 16 | A check fails |
 | `evals.yml` | A pull request that changes `prompts/**`, `config/models.toml`, `src/german_practice/**`, or `evals/**` | `evals run --suite ci`, with Postgres 16. Posts the report as a pull request comment and the job summary. Uploads the run folder. | The harness fails, or LangSmith is not available |
-| `baseline.yml` | A push to `main` with the same paths, by hand, and each week | On a push: the `ci` suite with `--baseline`, and `judge-check --split test --baseline` if a judge prompt, a label, or `JUDGE_MODEL` changed. By hand and each week: the chosen or the `full` suite with each model profile. | The harness fails, or a profile has no API key |
+| `baseline.yml` | A push to `main` with the same paths, by hand, and each week | On a push: the `ci` suite with `--baseline`. By hand and each week: the chosen or the `full` suite with each model profile. On each run: `judge-check --split test --baseline` for each judge whose key is different from the key of its newest judge baseline. | The harness fails, or a profile has no API key |
 
 Rules for these workflows:
 
@@ -283,7 +289,7 @@ evals/
     judges.py            # the three judges
     report.py            # report.md and the raw results
     cost.py              # prices and cost
-    personas.yaml, scenarios.yaml, model_profiles.toml
+    personas.yaml, scenarios.yaml, model_profiles.toml, judge.toml
     histories/, labels/
     prompts/             # learner.md, judge_lesson.md, judge_tool_call.md, judge_topics.md
     results/             # not in git
@@ -308,6 +314,7 @@ None of these tests makes an AI call or uses LangSmith.
 7. The repeated topic test of `DESIGN-M1.md` §18.1.
 8. The baseline choice: on the merge base, only on an ancestor, a newer baseline that is not an ancestor, and no baseline.
 9. `provider_model`, and the "model changed" warning.
+10. The judge key changes when the model, a setting, the prompt, or a label changes.
 
 ## 15. Done criteria for M2a
 
@@ -331,10 +338,38 @@ M2a does not change the tutor (ADR 0008). After M2a, make one pull request for e
 1. Structured output: compare `ToolStrategy` and `ProviderStrategy` after the first provider comparison, and update ADR 0004.
 2. Variation in the `full` suite: read the standard deviation of each score in the first runs. Change `num_repetitions` if 3 is not stable enough for the SPEC §11 margins.
 3. Variation in the `ci` suite: it runs each scenario one time, so the spread from run to run can be larger than a margin. Run it 3 times on one commit and compare the spread with each margin. If the spread is larger, change the margin, the turns, or the repetitions. Decide before M2b.
-4. Cost: the estimate (2026-12-04) is $1.20 for a `ci` run and $7 for a `full` run with one profile. The judges are about 80% of the cost. The tutor estimate uses the token counts of the M1 runs. The judge and AI learner estimates do not, because their prompts do not exist yet. Measure the cost of the first `ci` and `full` runs. If it is too high, change these items, in this order:
-    1. Run `full` with one profile each week, and with both profiles each month.
-    2. Run `evals.yml` only on changes to `prompts/**`, `config/models.toml`, and `tutor.py`.
-    3. Run fewer turns in CI.
+4. Cost: the estimate (2026-12-04) is $1.55 for a `ci` run and $8.40 for a `full` run with one profile. The judges are about 90% of the cost. Appendix A shows the calls, the token counts, and which counts are measured. Measure the cost of the first `ci` and `full` runs. If it is too high, change these items, in this order:
+    1. Cache the judge prompts (item 8).
+    2. Run `full` with one profile each week, and with both profiles each month.
+    3. Run `evals.yml` only on changes to `prompts/**`, `config/models.toml`, and `tutor.py`.
+    4. Run fewer turns in CI.
 5. Retention: find the retention of experiments and traces on the LangSmith plan. Decide if a baseline needs a longer record than the 90-day CI artifacts.
 6. OpenAI model: choose it and write its dated snapshot ID in section 10 before done criterion 5.
 7. Teacher labels (M2b): a teacher who does not use git cannot label in YAML. Compare a LangSmith annotation queue with an export to git, and a simple labeling page.
+8. Caching: M2a does not cache prompts. After the first `ci` run, compare the measured judge cost with Appendix A. Decide whether to cache the judge prompts, and write an ADR for the decision.
+9. Judge state for blocking (M2b): SPEC §10 item 13 lets a judge block a change only when it meets its target. Decide if that needs `tested`, or `tested, small set` on a `test` split of a minimum size. The answer sets the size of the teacher's `test` splits. Decide before the teacher labels.
+10. Target for the duplicate topics judge: with done criterion 8, check if 90% is the correct target for this agreement, from the `judge-check` results. Propose a change to the SPEC only if the results show a need.
+
+## Appendix A. Cost estimate
+
+The estimate (2026-12-04) for one run with the `anthropic` profile. The tutor token counts are the medians of the `ok` rows in `ai_calls` from the M1 runs (142 calls, 2026-12-02). The other token counts are assumptions, because their prompts do not exist yet.
+
+| Calls | Model | `ci` calls | `full` calls | Tokens per call (input / output) | Source | `ci` | `full` |
+|---|---|---|---|---|---|---|---|
+| Tutor | Haiku 5.5 | 240 turns | 990 turns | question 4,099 / 227, check 1,521 / 121, why 954 / 198 | measured | $0.14 | $0.58 |
+| Lesson judge, question texts | Sonnet 5.5 | 240 | 990 | 1,800 / 150 | assumed | $1.22 | $5.05 |
+| Lesson judge, feedback texts | Sonnet 5.5 | 0 | 270 | 1,900 / 150 | assumed | $0 | $1.43 |
+| Tool call judge | Sonnet 5.5 | 10 | 30 | 5,800 / 150 | assumed | $0.13 | $0.39 |
+| Duplicate topics judge | Sonnet 5.5 | 8 | 33 | 2,000 / 300 | assumed | $0.06 | $0.23 |
+| AI learner | Sonnet 5.5 (assumed) | 0 | 270 | 1,000 / 50 | assumed | $0 | $0.68 |
+| Total | | | | | | $1.55 | $8.36 |
+
+Notes:
+
+1. Prices per million tokens: Haiku 5.5 $0.10 input and $0.50 output, Sonnet 5.5 $2 input and $10 output. No call uses caching.
+2. Sonnet 5.5 cannot turn off thinking, also with the effort `low`. Thinking tokens are output tokens. The judge output counts include no thinking tokens, so the judge cost can be higher than the estimate. The first `ci` run measures it (section 16, item 4).
+3. Each judge call includes a judge prompt of about 1,500 tokens.
+4. Each turn makes 0.98 question calls, 0.31 check calls, and 0.05 why calls, from the M1 runs.
+5. The M1 runs have no tool calls, so the tool call judge counts assume 5 tool calls in each `old_mistakes` and `long_history` scenario.
+6. A scripted wrong answer is always "I don't know", so the feedback metrics come from AI learners only (section 4), and the `ci` suite has no feedback texts to judge. The `full` count (3 AI scenarios, 3 times, 30 turns) is the highest value.
+7. `LEARNER_MODEL` has no model yet. The AI learner row assumes Sonnet 5.5.

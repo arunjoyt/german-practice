@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import os
+import secrets
 import subprocess
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -65,7 +66,8 @@ def _run_info(suite: str, settings: Settings) -> RunInfo:
     started = datetime.now(UTC)
     prompts = Prompts.load(settings.prompts_dir)
     return RunInfo(
-        run_id=f"{started:%Y%m%d-%H%M%S}-{commit[:7]}",
+        # The random part keeps two runs that start in the same second from writing to the same folder.
+        run_id=f"{started:%Y%m%d-%H%M%S}-{commit[:7]}-{secrets.token_hex(2)}",
         suite=suite,
         commit=commit,
         branch=_git("rev-parse", "--abbrev-ref", "HEAD"),

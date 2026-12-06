@@ -91,7 +91,7 @@ def report(info: RunInfo, rows: list[RowResult]) -> str:
 def _row_line(r: RowResult) -> str:
     score = next((s["score"] for s in r.scores if s["key"] == "answered_turns"), None)
     shown = "no data" if score is None else f"{score:.0%}"
-    error = (r.error or "").splitlines()[0][:80] if r.error else ""
+    error = r.error.splitlines()[0][:80].replace("|", "\\|") if r.error else ""
     return f"| {r.scenario} | {shown} | {len(r.ai_calls)} | {error} |"
 
 

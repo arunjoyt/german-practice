@@ -101,7 +101,9 @@ class Run:
     def _add_provider_models(self, experiment_id: UUID | str, rows: list[RowResult]) -> None:
         """The model IDs are known only after the calls (§6, item 4), so add them at the end."""
         self.info.provider_models = sorted({c["provider_model"] for r in rows for c in r.ai_calls} - {""})
-        self.client.update_project(experiment_id, metadata=self.info.metadata())
+        # update_project replaces the metadata, so keep what aevaluate added (git info, dataset_version).
+        existing = self.client.read_project(project_id=str(experiment_id)).metadata
+        self.client.update_project(experiment_id, metadata={**existing, **self.info.metadata()})
 
 
 def eval_database_url() -> str:

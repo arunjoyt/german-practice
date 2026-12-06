@@ -126,6 +126,12 @@ The eval harness plays the scenarios of `evals/scenarios.yaml` and records an ex
 
 The run uses the database in `EVAL_DATABASE_URL`. The name of this database must end in `_eval`. Each scenario makes a new learner, so you do not reset the database.
 
+Docker makes the `german_practice_eval` database only when it creates the `pgdata` volume. If the run stops with `database "german_practice_eval" does not exist`, your volume is older than the eval database. Make the database:
+
+```sh
+docker compose exec db createdb -U german german_practice_eval
+```
+
 The run writes its files to `evals/results/<run-id>/`: `report.md`, `run.json`, `turns.jsonl`, `ai_calls.jsonl`, and `scores.jsonl`. The command shows the path of the report and the link to the experiment. If a scenario fails, the command exits with code 1.
 
 If LangSmith is not available, the run stops before it makes an AI call.

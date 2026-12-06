@@ -1,4 +1,4 @@
-"""`python -m evals run | report | post` (DESIGN-M2a §2, §7, §9.2, §13).
+"""`python -m evals run | report | post | candidates` (DESIGN-M2a §2, §5.1, §7, §9.2, §13).
 
 judge-check and compare come in later slices.
 """
@@ -6,6 +6,7 @@ judge-check and compare come in later slices.
 import argparse
 import asyncio
 import os
+import random
 import secrets
 import subprocess
 from dataclasses import replace
@@ -14,7 +15,9 @@ from pathlib import Path
 
 from langsmith import Client
 
+from evals.candidates import add_candidates, fetch_question_calls
 from evals.ci import Post, run_key
+from evals.judges import SPECS
 from evals.report import write_report
 from evals.results import RESULTS_DIR, RunInfo, load_results, write_results
 from evals.runner import SUITE_SPLITS, Run, eval_database_url
@@ -34,7 +37,12 @@ def main() -> None:
     remake.add_argument("folder", type=Path, help="a run folder in evals/results/")
     post = commands.add_parser("post", help="post the report on the pull request and push the raw results")
     post.add_argument("folder", type=Path, help="a run folder in evals/results/")
+    pick = commands.add_parser("candidates", help="add items from runs to a labeled set, with no AI call")
+    pick.add_argument("judge", choices=sorted(SPECS))
+    pick.add_argument("folders", type=Path, nargs="*", help="run folders; default: all in evals/results/")
     args = parser.parse_args()
+    if args.command == "candidates":
+        raise SystemExit(asyncio.run(add_labels(args.judge, args.folders)))
     if args.command == "report":
         raise SystemExit(remake_report(args.folder))
     if args.command == "post":
@@ -68,6 +76,20 @@ def remake_report(folder: Path) -> int:
         return 1
     info, rows = load_results(folder)
     print(f"Report: {write_report(folder, info, rows)}")
+    return 0
+
+
+async def add_labels(judge: str, folders: list[Path]) -> int:
+    folders = folders or sorted(p.parent for p in RESULTS_DIR.glob("*/run.json"))
+    if not folders:
+        print(f"No run folders in {RESULTS_DIR}")
+        return 1
+    added = await add_candidates(judge, folders, fetch_question_calls, random.Random())
+    print(
+        f"{judge}: {added.found} new candidates in {len(folders)} runs. "
+        f"Added dev {added.added['dev']}, test {added.added['test']}. "
+        f"Still missing: dev {added.missing['dev']}, test {added.missing['test']}."
+    )
     return 0
 
 

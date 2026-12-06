@@ -1,0 +1,13 @@
+# The judge model and its provider settings (DESIGN-M2a §5).
+# JUDGE_MODEL overrides the model. Keys in [params] go to init_chat_model as they are.
+# The judge key (slice 6) is a hash of the model, these settings, the prompt, and the labels.
+
+model = "anthropic:claude-sonnet-5-5"
+
+[params]
+# Sonnet 5.5 always thinks. The effort sets how much.
+effort = "low"
+# The thinking tokens count toward max_tokens, so this is higher than the verdict needs.
+max_tokens = 4000
+max_retries = 2
+timeout = 60

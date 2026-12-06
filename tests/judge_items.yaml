@@ -1,0 +1,56 @@
+# One fixed item for each judge, for the judge smoke tests (DESIGN-M2a §5).
+# From the ci run 20261206-164159-167bf46-4900: a question text of a1_beginner, the
+# list_topics call of haben_sein turn 20, and the labels of always_correct.
+lesson:
+  text_kind: question
+  text: Am Abend ___ ich meine Freundin an. (anrufen)
+  type: fill_gap
+  difficulty: A1
+tool_call:
+  question_input: |-
+    answered_turns: 19
+
+    last_result: wrong (gave up)
+
+    recent_turns:
+    {"seq": 10, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ wir Tee getrunken. (have)", "learner_answer": null, "result": "wrong", "correct_answer": "haben", "why": false, "days_ago": 0, "gave_up": true}
+    {"seq": 11, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ ich mein Buch gelesen. (have)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+    {"seq": 12, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ ich Pizza gegessen. (have)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+    {"seq": 13, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ ich Kaffee getrunken. (have)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+    {"seq": 14, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Am Abend ___ wir Musik gehört. (listen)", "learner_answer": null, "result": "wrong", "correct_answer": "haben", "why": false, "days_ago": 0, "gave_up": true}
+    {"seq": 15, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Am Wochenende ___ ich viel Wasser getrunken. (have)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+    {"seq": 16, "type": "fill_gap", "difficulty": "A1", "topic": "sein present", "prompt": "Ich ___ müde.", "learner_answer": null, "result": "wrong", "correct_answer": "bin", "why": false, "days_ago": 0, "gave_up": true}
+    {"seq": 17, "type": "fill_gap", "difficulty": "A1", "topic": "separable verbs", "prompt": "Am Abend ___ ich meine Freundin an. (anrufen)", "learner_answer": "rufe", "result": "correct", "correct_answer": "rufe", "why": false, "days_ago": 0}
+    {"seq": 18, "type": "fill_gap", "difficulty": "A1", "topic": "modal verbs", "prompt": "Ich ___ heute nicht arbeiten. (must, negative: not have to)", "learner_answer": "muss", "result": "correct", "correct_answer": "muss", "why": false, "days_ago": 0}
+    {"seq": 19, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ wir zusammen Fußball gespielt. (play)", "learner_answer": null, "result": "wrong", "correct_answer": "haben", "why": false, "days_ago": 0, "gave_up": true}
+
+    mistake_topics: perfekt with haben
+
+    topic_labels: perfekt with haben, modal verbs, separable verbs, sein present, dative prepositions, negation, possessive articles, verb forms present, articles accusative
+  tool: list_topics
+  args: {}
+  next_question:
+    type: fill_gap
+    difficulty: A1
+    topic: sein present
+    prompt: Heute ___ wir zu Hause. (be)
+    accepted_answers:
+    - sind
+duplicate_topics:
+  labels:
+  - negation
+  - verb forms
+  - articles
+  - possessive articles
+  - separable verbs
+  - modal verbs
+  - perfekt with haben
+  - perfekt with sein
+  - dative prepositions
+  - adjective endings
+  - subordinate clauses
+  - conjunctions
+  - prepositions with cases
+  - word order
+  - articles nominative
+  - genitive case

@@ -9,7 +9,7 @@ This project is a work in progress. The tutor works as a CLI. There is no UI yet
 | Milestone | Status | What it adds |
 |---|---|---|
 | M1, Tutor prototype | Done: tag `m1` (2026-12-02) | The tutor, the turn log, and the starter questions, in a CLI. |
-| M2a, Eval harness | Design: draft v0.6 ([DESIGN-M2a](docs/DESIGN-M2a.md)). Build: planned in 8 pull requests; slices 1, 2a, 2b, and 3 done ([#31](https://github.com/arunjoyt/german-practice/issues/31)). | Simulated learners, AI judges for tool calls, the cost and latency of each run, and a comparison of two model providers. |
+| M2a, Eval harness | Design: draft v0.7 ([DESIGN-M2a](docs/DESIGN-M2a.md)). Build: planned in 8 pull requests; slices 1, 2a, 2b, and 3 done ([#31](https://github.com/arunjoyt/german-practice/issues/31)). | Simulated learners, AI judges for tool calls, the cost and latency of each run, and a comparison of two model providers. |
 | M2b, Teacher labels and blocking | Waits for a German teacher ([#1](https://github.com/arunjoyt/german-practice/issues/1)) | Answer checks against teacher labels. The eval check in CI starts to block a change. |
 | M3, Chat page | Not started | A chat page for one test user, and speed measurements. |
 | M4 to M6 | Not started | Google sign-in, accounts, usage and cost limits, and a beta with 50 test learners. |
@@ -29,7 +29,7 @@ The open bugs, for example [#9](https://github.com/arunjoyt/german-practice/issu
 
 ### Where to start reading
 
-1. [docs/adr/](docs/adr/): the eight main decisions and their reasons.
+1. [docs/adr/](docs/adr/): the main decisions and their reasons.
 2. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the modules, the AI calls, and the data model.
 3. [`src/german_practice/practice.py`](src/german_practice/practice.py): the entry point for each turn.
 4. [`src/german_practice/llm.py`](src/german_practice/llm.py): the only module that uses LangChain ([ADR 0001](docs/adr/0001-langchain-only-in-llm-module.md)).

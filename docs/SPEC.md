@@ -1,6 +1,6 @@
 # German Practice: Product Spec
 
-Status: Draft v1.19 (2026-12-03)
+Status: Draft v1.20 (2026-12-06)
 
 This is a high-level product document. It describes what the app does and why. A separate technical design will describe how.
 
@@ -284,7 +284,7 @@ The newest turn is at the bottom of the chat. Older turns load when the learner 
 10. **Finding the level:** a teacher places each of 30 test learners at a CEFR level. For each learner, take the median difficulty of questions 10 to 20. It matches if it is the same as the teacher's placement.
 11. **Speed:** on a simulated slow phone network, measure the time to the first question after the app opens, the time from "send" to the first visible feedback, and the time from "send" to the next question card.
 12. **Live quality checks:** each day, take a random sample of turns in which the tutor checked the answer. A separate AI judge checks if the tutor's result is correct, if the feedback is one or two sentences, and if the tutor gave a lesson. A teacher looks at the turns where the judge and the tutor do not agree, once a week. If the agreement on a day is less than the target in section 11, the team gets an alert.
-13. Run the evaluations automatically on each change to the tutor. Evaluation 1 compares the tutor with answers that the teacher already labeled. Evaluations 2, 3, and 4, and the lesson check in evaluation 5, score new text that the tutor writes, so an AI judge scores them. Test the judge against sets that the teacher already labeled. The judge's scores can block a change only when the judge meets its section 11 target. Thus the check runs with no teacher. A change cannot ship if a result is below its section 11 target, or if it is worse than the result of the current version by more than its margin in section 11. Evaluation 10 needs real learners, and evaluation 12 uses live turns, so they are not part of this check. The check runs in CI on each pull request that changes the tutor. In M2a, the check shows the results but does not block a change. It starts to block in M2b.
+13. Run the evaluations automatically on each change to the tutor. Evaluation 1 compares the tutor with answers that the teacher already labeled. Evaluations 2, 3, and 4, and the lesson check in evaluation 5, score new text that the tutor writes, so an AI judge scores them. Test the judge against sets that the teacher already labeled. The judge's scores can block a change only when the judge meets its section 11 target. Thus the check runs with no teacher. A change cannot ship if a result is below its section 11 target, or if it is worse than the result of the current version by more than its margin in section 11. Evaluation 10 needs real learners, and evaluation 12 uses live turns, so they are not part of this check. The check runs on each pull request that changes the tutor. The developer runs the evaluations, and CI checks that the results are for the current code. In M2a, the check shows the results but does not block a change. It starts to block in M2b.
 
 ## 11. Quality targets
 
@@ -326,7 +326,7 @@ A margin in points is a difference in percentage points. These are starting valu
 ## 13. Milestones
 
 1. **M1, Tutor prototype:** the tutor, the turn log, and the starter questions with their fixed reasons, with no UI.
-2. **M2a, Eval harness:** simulated learners for evaluations 5 to 9, with the tool call check in evaluation 8. Each run reports its results, its AI cost, and its latency. The automatic check (section 10, item 13) runs in CI but does not block a change. Run the evaluations with two model providers and compare them. Use the results to improve the tutor and to set the section 11 targets.
+2. **M2a, Eval harness:** simulated learners for evaluations 5 to 9, with the tool call check in evaluation 8. Each run reports its results, its AI cost, and its latency. The developer runs the automatic check (section 10, item 13), and CI checks that its results are for the current code. The check does not block a change. Run the evaluations with two model providers and compare them. Use the results to improve the tutor and to set the section 11 targets.
 3. **M2b, Teacher labels and blocking:** answer checks (evaluation 1), and the AI judge for evaluations 2, 3, and 4 and the lesson check in evaluation 5, tested against sets that a teacher labeled. The automatic check starts to block changes. Improve the tutor until the section 11 targets that do not need real learners are close. M2b starts when a teacher is available.
 4. **M3, Chat page:** chat with a text-input question card and "why?". One test user. Measure speed (evaluation 11).
 5. **M4, Preview and sign-in:** the preview, the sign-in card, Google sign-in.

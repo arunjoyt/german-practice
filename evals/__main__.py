@@ -1,4 +1,7 @@
-"""`python -m evals run --suite ci` (DESIGN-M2a §2, §13). judge-check and compare come in later slices."""
+"""`python -m evals run --suite ci` and `python -m evals report <run folder>` (DESIGN-M2a §2, §7, §13).
+
+judge-check and compare come in later slices.
+"""
 
 import argparse
 import asyncio
@@ -7,10 +10,12 @@ import secrets
 import subprocess
 from dataclasses import replace
 from datetime import UTC, datetime
+from pathlib import Path
 
 from langsmith import Client
 
-from evals.report import RESULTS_DIR, RunInfo, write_results
+from evals.report import write_report
+from evals.results import RESULTS_DIR, RunInfo, load_results, write_results
 from evals.runner import SUITE_SPLITS, Run, eval_database_url
 from german_practice.cli import open_practice
 from german_practice.config import ROOT, Settings
@@ -24,7 +29,11 @@ def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("run", help="play a suite and record an experiment")
     run.add_argument("--suite", choices=sorted(SUITE_SPLITS), default="ci")
+    remake = commands.add_parser("report", help="make report.md again from the raw results of a run, with no AI call")
+    remake.add_argument("folder", type=Path, help="a run folder in evals/results/")
     args = parser.parse_args()
+    if args.command == "report":
+        raise SystemExit(remake_report(args.folder))
     raise SystemExit(asyncio.run(run_suite(args.suite)))
 
 
@@ -38,11 +47,22 @@ async def run_suite(suite: str) -> int:
         rows = await Run(suite, practice, client, info).play()
     folder = RESULTS_DIR / info.run_id
     write_results(folder, info, rows)
+    path = write_report(folder, info, rows)
     failed = [r.scenario for r in rows if r.error]
-    print(f"Report: {folder / 'report.md'}\nExperiment: {info.experiment_url}")
+    print(f"Report: {path}\nExperiment: {info.experiment_url}")
     if failed:
         print(f"Failed scenarios: {', '.join(failed)}")
     return 1 if failed else 0
+
+
+def remake_report(folder: Path) -> int:
+    """The metrics and the prices can change after a run. The raw results stay the same (§7.1)."""
+    if not (folder / "run.json").is_file():
+        print(f"No run.json in {folder}")
+        return 1
+    info, rows = load_results(folder)
+    print(f"Report: {write_report(folder, info, rows)}")
+    return 0
 
 
 def _check_keys(settings: Settings) -> None:

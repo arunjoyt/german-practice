@@ -7,9 +7,11 @@ import json
 
 import pytest
 
+from evals.cost import Prices
 from evals.learners import RULE_WRONG_UNTIL, Persona
 from evals.metrics import answered_turns
-from evals.report import RowResult, RunInfo, write_results
+from evals.report import write_report
+from evals.results import RowResult, RunInfo, load_results, write_results
 from evals.runner import ScenarioPlayer, eval_database_url
 from evals.scenarios import Scenario
 from german_practice.practice import Practice
@@ -42,6 +44,7 @@ async def outputs(db, starters) -> dict:
 async def test_plays_the_scenario(outputs):
     turns = outputs["turns"]
     assert outputs["seeded_turns"] == 0
+    assert not any(t["seeded"] for t in turns)
     assert [t["seq"] for t in turns] == [1, 2, 3, 4, 5]
     assert turns[0]["source"] == "starter" and all(t["source"] == "tutor" for t in turns[1:])
     # wrong_until: 2, so the learner gives up on turns 1 and 2, then sends the first accepted answer.
@@ -66,6 +69,7 @@ async def test_raw_results(outputs, tmp_path):
     failed = RowResult("broken", None, [], [], [], error="RuntimeError('fake model has no more replies')")
     info = RunInfo("run1", "ci", "abc1234def", "main", "2026-12-06T10:00:00+00:00", {"question": "fake"}, {})
     write_results(tmp_path, info, [row, failed])
+    write_report(tmp_path, info, [row, failed], Prices("2026-12-04", {"fake": {"input": 1.0, "output": 1.0}}))
 
     assert json.loads((tmp_path / "run.json").read_text())["suite"] == "ci"
     turns = [json.loads(line) for line in (tmp_path / "turns.jsonl").read_text().splitlines()]
@@ -73,8 +77,15 @@ async def test_raw_results(outputs, tmp_path):
     assert len((tmp_path / "ai_calls.jsonl").read_text().splitlines()) == 4
     assert json.loads((tmp_path / "scores.jsonl").read_text())["score"] == 1.0
     report = (tmp_path / "report.md").read_text()
-    assert "| five | 100% | 4 |  |" in report
-    assert "| broken | no data | 0 | RuntimeError" in report
+    assert "| five | 100% |" in report  # turn 1 is a random starter, so the other cells change
+    assert "| broken | no data | no data |" in report and "RuntimeError" in report
+    assert "| question | 4 |" in report
+
+    loaded_info, loaded = load_results(tmp_path)
+    assert loaded_info == info
+    assert [(r.scenario, r.error) for r in loaded] == [("broken", failed.error), ("five", None)]
+    assert loaded[1].turns == outputs["turns"]
+    assert loaded[1].ai_calls == outputs["ai_calls"]
 
 
 def test_eval_database_only(monkeypatch):

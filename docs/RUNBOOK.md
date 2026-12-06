@@ -136,6 +136,14 @@ The run writes its files to `evals/results/<run-id>/`: `report.md`, `run.json`, 
 
 If LangSmith is not available, the run stops before it makes an AI call.
 
+The report shows the code metrics, the counts, the cost, and the latency of the tutor calls (DESIGN-M2a §7). The cost comes from the prices in `config/prices.toml`. If a model has no price there, the report shows "no price". When the provider changes its prices, update the file and its date.
+
+To make the report again after a change to the metrics or the prices, run the `report` command on the run folder. This command makes no AI call and does not use LangSmith:
+
+```sh
+uv run python -m evals report evals/results/<run-id>
+```
+
 ## Troubleshooting
 
 ### The app stops with "Not set: ANTHROPIC_API_KEY"

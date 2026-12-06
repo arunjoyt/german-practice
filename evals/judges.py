@@ -4,6 +4,8 @@ Each judge has a prompt in evals/prompts/, an input item, and an output schema. 
 has the same fields as the input item (§5.1).
 """
 
+import hashlib
+import json
 import os
 import time
 import tomllib
@@ -11,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, cast
 
+import yaml
 from langchain.chat_models import init_chat_model
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
@@ -23,6 +26,7 @@ from german_practice.schemas import Level, QuestionType
 
 JUDGE_FILE = EVALS_DIR / "judge.toml"
 PROMPTS_DIR = EVALS_DIR / "prompts"
+LABELS_DIR = EVALS_DIR / "labels"
 
 
 class LessonItem(BaseModel):
@@ -99,17 +103,34 @@ class JudgeFailed(Exception):
     pass
 
 
+@dataclass(frozen=True)
+class JudgeConfig:
+    """The judge model and its provider settings, the same for all judges."""
+
+    model: str
+    params: dict[str, Any]
+
+    @classmethod
+    def load(cls, path: Path = JUDGE_FILE) -> "JudgeConfig":
+        """JUDGE_MODEL overrides the model in judge.toml."""
+        data = tomllib.loads(path.read_text())
+        return cls(os.environ.get("JUDGE_MODEL") or data["model"], data.get("params", {}))
+
+
 class Judge:
-    def __init__(self, spec: JudgeSpec, prompt: Prompt, model: BaseChatModel, model_name: str):
+    def __init__(self, spec: JudgeSpec, prompt: Prompt, config: JudgeConfig, model: BaseChatModel):
         self.spec = spec
         self.prompt = prompt
-        self.model_name = model_name
+        self.config = config
         # json_schema, not function_calling: the judge model thinks, and thinking does not allow a forced tool.
         self.runnable = model.with_structured_output(spec.verdict, method="json_schema", include_raw=True)
 
     @property
     def name(self) -> str:
         return self.spec.name
+
+    def key(self, labels_dir: Path = LABELS_DIR) -> str:
+        return judge_key(self.config, self.prompt, labels_dir / f"{self.name}.yaml")
 
     async def score(self, item: BaseModel) -> JudgeResult:
         if not isinstance(item, self.spec.item):
@@ -121,17 +142,29 @@ class Judge:
         out = cast(dict[str, Any], await self.runnable.ainvoke(messages, config=config))
         if out["parsing_error"] is not None or out["parsed"] is None:
             raise JudgeFailed(f"{self.name}: output does not match schema: {out['parsing_error']}")
-        return _result(out["parsed"], out["raw"], self.model_name, start)
+        return _result(out["parsed"], out["raw"], self.config.model, start)
 
 
 def load_judges(path: Path = JUDGE_FILE) -> dict[str, Judge]:
-    """All judges, with one model. JUDGE_MODEL overrides the model in judge.toml."""
-    config = tomllib.loads(path.read_text())
-    model_name: str = os.environ.get("JUDGE_MODEL") or config["model"]
-    model = init_chat_model(model_name, **config.get("params", {}))
-    return {
-        name: Judge(spec, read_prompt(PROMPTS_DIR / f"{name}.md"), model, model_name) for name, spec in SPECS.items()
+    """All judges, with one model."""
+    config = JudgeConfig.load(path)
+    model = init_chat_model(config.model, **config.params)
+    return {name: Judge(spec, read_prompt(PROMPTS_DIR / f"{name}.md"), config, model) for name, spec in SPECS.items()}
+
+
+def judge_key(config: JudgeConfig, prompt: Prompt, labels_path: Path) -> str:
+    """A hash of the model, the settings, the prompt, and the labels (§5). A test result counts for a run
+    only with the same key (§5.1). The labels are parsed first, so a change in comments or layout keeps the key.
+    A judge with no labels file yet has the labels None."""
+    labels = yaml.safe_load(labels_path.read_text()) if labels_path.exists() else None
+    parts = {
+        "model": config.model,
+        "params": config.params,
+        "prompt": {"version": prompt.version, "text": prompt.text},
+        "labels": labels,
     }
+    text = json.dumps(parts, sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha256(text.encode()).hexdigest()
 
 
 def _result(verdict: BaseModel, raw: AIMessage, model_name: str, start: float) -> JudgeResult:

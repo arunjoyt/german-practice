@@ -2,15 +2,20 @@
 
 import json
 import os
+from collections.abc import Sequence
 from uuid import UUID
 
 from langsmith import Client, aevaluate
+from langsmith.evaluation import EvaluationResult, EvaluationResults
+from langsmith.schemas import Example
+from langsmith.schemas import Run as LangSmithRun
 from psycopg.conninfo import conninfo_to_dict
 
+from evals.cost import tutor_cost
 from evals.dataset import DATASET, sync_dataset
 from evals.learners import Persona, ScriptedLearner
-from evals.metrics import ROW_EVALUATORS
-from evals.report import RowResult, RunInfo
+from evals.metrics import answered_turns, code_metrics, summary_metrics
+from evals.results import RowResult, RunInfo
 from evals.scenarios import Scenario, load_all
 from evals.seed import History, seed_history
 from german_practice.practice import Practice
@@ -18,6 +23,7 @@ from german_practice.practice import Practice
 EVAL_DB = "postgresql://german:german@127.0.0.1:5433/german_practice_eval"
 MAX_CONCURRENCY = 1  # §2 allows 4; more than 1 goes over the Haiku rate limit of 500k input tokens a minute
 SUITE_SPLITS = {"ci": ["scripted"]}  # the full suite comes with the AI learners in slice 7 (§3.4)
+ROW_EVALUATORS = [answered_turns, code_metrics, tutor_cost]
 
 
 class ScenarioPlayer:
@@ -59,13 +65,13 @@ class ScenarioPlayer:
 
     async def _outputs(self, learner_id: UUID, seeded: int, rules: list[int | None]) -> dict:
         turns = sorted(await self.db.last_turns(learner_id, seeded + len(rules)), key=lambda t: t.seq)
-        played = [t.model_dump(mode="json") for t in turns]
-        for row, rule in zip(played[seeded:], rules, strict=True):
+        rows = [t.model_dump(mode="json") | {"seeded": i < seeded} for i, t in enumerate(turns)]
+        for row, rule in zip(rows[seeded:], rules, strict=True):
             row["persona_rule"] = rule
         return {
             "learner_id": str(learner_id),
             "seeded_turns": seeded,
-            "turns": played,
+            "turns": rows,
             "ai_calls": _plain(await self.db.ai_calls_for(learner_id)),
         }
 
@@ -87,6 +93,7 @@ class Run:
             ScenarioPlayer(self.practice, personas).play_scenario,
             data=examples,
             evaluators=ROW_EVALUATORS,
+            summary_evaluators=[run_summary],
             metadata=self.info.metadata(),
             experiment_prefix=f"{self.suite}-{self.info.commit[:7]}",
             max_concurrency=MAX_CONCURRENCY,
@@ -104,6 +111,11 @@ class Run:
         # update_project replaces the metadata, so keep what aevaluate added (git info, dataset_version).
         existing = self.client.read_project(project_id=str(experiment_id)).metadata
         self.client.update_project(experiment_id, metadata={**existing, **self.info.metadata()})
+
+
+def run_summary(runs: Sequence[LangSmithRun], examples: Sequence[Example]) -> EvaluationResults:
+    """The summary evaluator. The metrics read only the outputs of the runs."""
+    return {"results": [EvaluationResult(**r) for r in summary_metrics([r.outputs for r in runs])]}
 
 
 def eval_database_url() -> str:

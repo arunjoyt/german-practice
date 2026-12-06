@@ -1,0 +1,12 @@
+# Prices of the models in US dollars for one million tokens (DESIGN-M2a §7).
+# A key is the model string of the configuration, as in ai_calls.model.
+# A model that is not here shows "no price" in the report.
+date = "2026-12-04"
+
+["anthropic:claude-haiku-5-5"]
+input = 0.10
+output = 0.50
+
+["anthropic:claude-sonnet-5-5"]
+input = 2.00
+output = 10.00

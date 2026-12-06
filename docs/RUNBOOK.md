@@ -106,6 +106,36 @@ The tests use `TEST_DATABASE_URL`. The smoke tests call the real API. Pytest ski
 
 The traces go to the project in `LANGSMITH_PROJECT`.
 
+## Run the evals
+
+The eval harness plays the scenarios of `evals/scenarios.yaml` and records an experiment in LangSmith (DESIGN-M2a §2). A `ci` run makes real AI calls. It costs about $0.15.
+
+1. Make sure that the database is running.
+2. Set `ANTHROPIC_API_KEY` and `LANGSMITH_API_KEY` in `.env`.
+3. Install the dependencies with the `evals` group:
+
+   ```sh
+   uv sync --extra anthropic --group evals
+   ```
+
+4. Run the `ci` suite:
+
+   ```sh
+   uv run --env-file .env python -m evals run --suite ci
+   ```
+
+The run uses the database in `EVAL_DATABASE_URL`. The name of this database must end in `_eval`. Each scenario makes a new learner, so you do not reset the database.
+
+Docker makes the `german_practice_eval` database only when it creates the `pgdata` volume. If the run stops with `database "german_practice_eval" does not exist`, your volume is older than the eval database. Make the database:
+
+```sh
+docker compose exec db createdb -U german german_practice_eval
+```
+
+The run writes its files to `evals/results/<run-id>/`: `report.md`, `run.json`, `turns.jsonl`, `ai_calls.jsonl`, and `scores.jsonl`. The command shows the path of the report and the link to the experiment. If a scenario fails, the command exits with code 1.
+
+If LangSmith is not available, the run stops before it makes an AI call.
+
 ## Troubleshooting
 
 ### The app stops with "Not set: ANTHROPIC_API_KEY"

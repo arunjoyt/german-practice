@@ -20,13 +20,15 @@ FILES = {
 
 
 def git(root: Path, *args: str) -> str:
-    command = ["git", "-c", "user.name=test", "-c", "user.email=test@example.com", *args]
-    return subprocess.run(command, cwd=root, capture_output=True, text=True, check=True).stdout.strip()
+    return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=True).stdout.strip()
 
 
 def make_repo(root: Path) -> Path:
     root.mkdir()
     git(root, "init", "--quiet", "--initial-branch=main")
+    # The CI runner has no git identity, and ResultsBranch makes its commits with the identity of the repo.
+    git(root, "config", "user.name", "test")
+    git(root, "config", "user.email", "test@example.com")
     for path in [*FILES.values(), "README.md"]:
         (root / path).parent.mkdir(parents=True, exist_ok=True)
         (root / path).write_text(f"{path}\n")

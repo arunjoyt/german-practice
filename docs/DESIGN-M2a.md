@@ -1,21 +1,21 @@
 # German Practice: M2a Technical Design (Eval harness)
 
-Status: Draft v0.6 (2026-12-04)
+Status: Draft v0.7 (2026-12-06)
 
-This document describes how M2a works. `SPEC.md` (v1.19) describes what the product does. `DESIGN-M1.md` describes the tutor. If this document and `SPEC.md` do not agree, `SPEC.md` is correct. The ADRs in `adr/` record the reasons for the main decisions.
+This document describes how M2a works. `SPEC.md` (v1.20) describes what the product does. `DESIGN-M1.md` describes the tutor. If this document and `SPEC.md` do not agree, `SPEC.md` is correct. The ADRs in `adr/` record the reasons for the main decisions.
 
 ## 1. Scope
 
-M2a is the eval harness for evaluations 5 to 9, with no teacher (SPEC §13). The automatic check runs in CI, but it does not block a change.
+M2a is the eval harness for evaluations 5 to 9, with no teacher (SPEC §13). The developer runs the automatic check, and CI checks that its report is for the current code. The check does not block a change.
 
 In scope:
 
-- Simulated learners: scripted learners for CI, and AI learners for manual runs (section 3).
+- Simulated learners: scripted learners for the `ci` suite, and AI learners for the `full` suite (section 3).
 - The metrics of the SPEC §11 rows for evaluations 5 to 9 (section 4).
 - Three AI judges, each with a labeled set that has a dev split and a test split (section 5).
 - LangSmith datasets and experiments, and a raw copy of the results of each run (sections 6 and 7).
-- Baselines that CI makes on `main`, and a comparison with the baseline (section 8).
-- CI workflows for the evals and the baselines (section 9).
+- Baselines that the developer makes on `main`, and a comparison with the baseline (section 8).
+- A CI check that each eval pull request has a report for its current code, and a branch that keeps the raw results (section 9).
 - A comparison of two model providers (section 10).
 - The repeated topic check from `DESIGN-M1.md` §18.1 (section 11).
 
@@ -179,7 +179,7 @@ A `test` split of 60 items gives `tested, small set` for most judges. Add `test`
 
 ## 6. LangSmith
 
-Git has the inputs and LangSmith has the results (ADR 0006).
+Git has the inputs and LangSmith has the results (ADR 0009).
 
 1. Each run copies `evals/scenarios.yaml` to the dataset `german-practice-scenarios`. Each example is in the split `scripted` or `ai`.
 2. `evals judge-check` copies each labeled set to `german-practice-judge-<judge>`, with the splits `dev` and `test`.
@@ -204,15 +204,15 @@ The runner computes the cost from the token counts in `ai_calls` and the prices 
 
 ### 7.1 Raw results
 
-Each run also writes `run.json` (the metadata and the experiment link), `turns.jsonl`, `ai_calls.jsonl`, and `scores.jsonl` to its run folder. These files let the developer compute a metric again for an old run, also after LangSmith deletes it. All learners are simulated, so the files contain no data of real learners. CI uploads the run folder as a workflow artifact.
+Each run also writes `run.json` (the metadata and the experiment link), `turns.jsonl`, `ai_calls.jsonl`, and `scores.jsonl` to its run folder. These files let the developer compute a metric again for an old run, also after LangSmith deletes it. All learners are simulated, so the files contain no data of real learners. `evals post` pushes the run folder to the `eval-results` branch (section 9.4).
 
 ## 8. Baseline
 
-A baseline is an experiment with the metadata `baseline=true`. The runner accepts `--baseline` only on `main`, with no uncommitted changes. CI makes the baselines (section 9).
+A baseline is an experiment with the metadata `baseline=true`. The runner accepts `--baseline` only on `main`, with no uncommitted changes. The developer makes the baselines (section 9.3).
 
 ### 8.1 Which baseline a run uses
 
-The runner uses the newest baseline with the same suite and model profile on the merge base of the run commit and `main`, or on an ancestor of it (ADR 0007). If no baseline fits, the report shows "no baseline". To show the comparison in the LangSmith UI, set the newest `full` baseline as the baseline of the dataset.
+The runner uses the newest baseline with the same suite and model profile on the merge base of the run commit and `origin/main`, or on an ancestor of it (ADR 0007). The runner fetches `origin/main` before it finds the merge base, so an old local `main` does not give an old baseline. If the fetch fails, the run stops and shows the cause. If no baseline fits, the report shows "no baseline". To show the comparison in the LangSmith UI, set the newest `full` baseline as the baseline of the dataset.
 
 ### 8.2 Model versions
 
@@ -228,21 +228,54 @@ A difference larger than the SPEC §11 margin shows a warning. In M2a it does no
 
 ## 9. CI
 
+The evals run on the developer's machine, not in CI. CI makes no AI call and has no API keys. It checks that a pull request has an eval report for its current code (ADR 0010).
+
 | Workflow | Runs on | Does | Fails when |
 |---|---|---|---|
 | `tests.yml` | Each pull request, each push to `main` | Lint, format, pyright, and pytest, with Postgres 16 | A check fails |
-| `evals.yml` | A pull request that changes `prompts/**`, `config/models.toml`, `src/german_practice/**`, or `evals/**` | `evals run --suite ci`, with Postgres 16. Posts the report as a pull request comment and the job summary. Uploads the run folder. | The harness fails, or LangSmith is not available |
-| `baseline.yml` | A push to `main` with the same paths, by hand, and each week | On a push: the `ci` suite with `--baseline`. By hand and each week: the chosen or the `full` suite with each model profile. On each run: `judge-check --split test --baseline` for each judge whose key is different from the key of its newest judge baseline. | The harness fails, or a profile has no API key |
+| `evals.yml` | A pull request that changes `prompts/**`, `config/**`, `src/german_practice/**`, `evals/**`, `data/**`, `migrations/**`, or `uv.lock` | Computes the code key of the head commit. Finds the newest report comment on the pull request and compares the keys. Writes the result and a link to the comment in the job summary. | No valid report comment has the code key of the head commit |
+
+In M2a, `evals.yml` is not a required check in the branch protection of `main`. A failed check shows that the report is missing or old, but it does not block a merge. M2b decides if it becomes a required check (section 16, item 11).
+
+### 9.1 Code key
+
+The code key is the SHA-256 of the git object IDs of the seven paths that `evals.yml` watches, in the order of the table. These paths contain all the inputs that change a report: the prompts, the models and the prices, the tutor, the evals, the starter questions, the database schema, and the locked dependency versions. `evals run` writes the code key to `run.json` and at the top of `report.md`. If one of these paths has uncommitted changes, the run has no code key, and its report cannot pass the check.
+
+### 9.2 Report comment and results branch
+
+`evals post <run folder>` does these steps:
+
+1. It posts `report.md` as a comment on the pull request of the current branch. The comment starts with the hidden line `<!-- evals-report code-key=<key> suite=<suite> profile=<profile> -->`.
+2. It pushes the run folder to `results/<run-id>/` on the `eval-results` branch (section 9.4).
+3. It runs the newest `evals.yml` run of the branch again.
+
+On `main`, `evals post` does only step 2, because there is no pull request.
+
+The check accepts a report from the `ci` suite or the `full` suite, with any profile. It accepts only a comment whose author is the owner or a collaborator of the repo.
+
+A merge of `main` into the branch that changes a watched path also changes the code key. The developer must then run the evals again.
+
+### 9.3 Baselines
+
+The developer makes the baselines on `main`, and posts each run with `evals post`:
+
+1. After each merge that changes a watched path: `evals run --suite ci --baseline`.
+2. Each week: the `full` suite with `--baseline` for each model profile, and `judge-check --split test --baseline` for each judge whose key is different from the key of its newest judge baseline.
+
+If the developer forgets a baseline, a pull request gets an older baseline or "no baseline" (section 8.1).
+
+### 9.4 Results branch
+
+The `eval-results` branch keeps the raw results of each posted run, with no time limit (ADR 0009). It is an orphan branch: it shares no commits with `main`, and nothing merges it into `main`. `evals post` pushes to it directly. It is the only branch that gets pushes but no pull request. A `ci` run folder is about 40 KB compressed.
 
 Rules for these workflows:
 
 1. The pull request that adds `evals` adds it to the ruff commands, to `[tool.pyright] include`, and adds `--group evals` to the install of `tests.yml`.
-2. `evals.yml` and `baseline.yml` check out the full history (`fetch-depth: 0`) for the baseline choice.
-3. Upload each run folder with `retention-days: 90`, also when an earlier step fails.
-4. The secrets are `ANTHROPIC_API_KEY` and `LANGSMITH_API_KEY`. `baseline.yml` also needs `OPENAI_API_KEY`.
-5. A new push cancels the `evals.yml` run in progress. Only one `baseline.yml` run is active at a time, and a new run waits, so the baselines keep the order of the commits.
+2. `evals.yml` reads only the trees of the head commit, so it does not need the full history. The runner on the developer's machine chooses the baseline from the merge base with `origin/main` (section 8.1, ADR 0007).
+3. `evals.yml` uses no secrets. It uses only `GITHUB_TOKEN`, with `pull-requests: read`.
+4. A new push cancels the `evals.yml` run in progress.
 
-M2b changes `evals.yml` so that a metric below its target or outside its margin fails the job.
+In M2b, `evals.yml` also fails when the report shows a metric below its target or outside its margin (section 16, item 11).
 
 ## 10. Two providers
 
@@ -281,7 +314,7 @@ Migration `002_tool_calls.sql`:
 
 ```
 evals/
-    __main__.py          # evals run | judge-check | compare
+    __main__.py          # evals run | post | judge-check | compare
     runner.py            # the target function and aevaluate
     learners.py          # scripted and AI learners
     seed.py              # seeded history
@@ -289,6 +322,7 @@ evals/
     judges.py            # the three judges
     report.py            # report.md and the raw results
     cost.py              # prices and cost
+    ci.py                # the code key and evals post
     personas.yaml, scenarios.yaml, model_profiles.toml, judge.toml
     histories/, labels/
     prompts/             # learner.md, judge_lesson.md, judge_tool_call.md, judge_topics.md
@@ -296,7 +330,7 @@ evals/
 config/prices.toml
 migrations/002_tool_calls.sql
 scripts/create_eval_db.sql
-.github/workflows/evals.yml, baseline.yml
+.github/workflows/evals.yml
 ```
 
 The app does not import `evals`. Its dependency (`langsmith`) is in an `evals` dependency group.
@@ -312,18 +346,20 @@ None of these tests makes an AI call or uses LangSmith.
 5. The target function on a 5-turn scenario with the fake chat model of `tests/fakes.py`, then the evaluators and the raw result files on its output.
 6. The `tools` column, also for a tool call that the tool limit blocked.
 7. The repeated topic test of `DESIGN-M1.md` §18.1.
-8. The baseline choice: on the merge base, only on an ancestor, a newer baseline that is not an ancestor, and no baseline.
+8. The baseline choice: on the merge base, only on an ancestor, a newer baseline that is not an ancestor, no baseline, and a local `main` that is older than `origin/main`.
 9. `provider_model`, and the "model changed" warning.
 10. The judge key changes when the model, a setting, the prompt, or a label changes.
+11. The code key: the same key for the same trees, a new key for a change in each watched path, and no key with uncommitted changes.
+12. The report comment check: a key that matches, the newest comment wins, and a comment from an author who is not a collaborator fails.
 
 ## 15. Done criteria for M2a
 
 1. `evals run --suite ci` plays all scripted scenarios and writes a report with all metrics of section 4, the cost, and the latency.
 2. Each run is a LangSmith experiment with the metadata of section 6, and writes the raw results of section 7.1.
-3. `evals.yml` runs on a pull request that changes a prompt, posts the report, and uploads the run folder.
+3. On a pull request that changes a prompt, `evals post` posts the report and pushes the run folder to `eval-results`. `evals.yml` passes only when a report has the code key of the head commit.
 4. Each judge has a labeled set with both splits. `evals judge-check` shows its agreement, the confidence interval, and each disagreement.
 5. The `full` suite runs with both profiles, and `evals compare` shows the two experiments.
-6. `baseline.yml` made a baseline on `main` for each suite, each profile, and each judge.
+6. The developer made a baseline on `main` for each suite, each profile, and each judge.
 7. Each of issues #6, #8, #9, and #11 has the result of the first `full` baseline, or a note that the report does not measure it yet.
 8. The SPEC §11 targets for evaluations 5 to 9 are reviewed with the M2a results. Proposed changes go to the SPEC after approval.
 9. The repeated topic check works.
@@ -331,7 +367,7 @@ None of these tests makes an AI call or uses LangSmith.
 
 ### 15.1 Changes to the tutor after M2a
 
-M2a does not change the tutor (ADR 0008). After M2a, make one pull request for each of issues #6, #8, #9, and #11. Let `evals.yml` compare it with the baseline, and copy the result to the issue.
+M2a does not change the tutor (ADR 0008). After M2a, make one pull request for each of issues #6, #8, #9, and #11. Run the evals, post the report, and copy the comparison with the baseline to the issue.
 
 ## 16. Open design questions
 
@@ -341,14 +377,14 @@ M2a does not change the tutor (ADR 0008). After M2a, make one pull request for e
 4. Cost: the estimate (2026-12-04) is $1.55 for a `ci` run and $8.40 for a `full` run with one profile. The judges are about 90% of the cost. Appendix A shows the calls, the token counts, and which counts are measured. Measure the cost of the first `ci` and `full` runs. If it is too high, change these items, in this order:
     1. Cache the judge prompts (item 8).
     2. Run `full` with one profile each week, and with both profiles each month.
-    3. Run `evals.yml` only on changes to `prompts/**`, `config/models.toml`, and `tutor.py`.
-    4. Run fewer turns in CI.
-5. Retention: find the retention of experiments and traces on the LangSmith plan. Decide if a baseline needs a longer record than the 90-day CI artifacts.
+    3. Run fewer turns in the `ci` suite.
+5. Retention: find the retention of experiments and traces on the LangSmith plan. The raw results stay on the `eval-results` branch (section 9.4). Decide if a baseline also needs a longer LangSmith record.
 6. OpenAI model: choose it and write its dated snapshot ID in section 10 before done criterion 5.
 7. Teacher labels (M2b): a teacher who does not use git cannot label in YAML. Compare a LangSmith annotation queue with an export to git, and a simple labeling page.
 8. Caching: M2a does not cache prompts. After the first `ci` run, compare the measured judge cost with Appendix A. Decide whether to cache the judge prompts, and write an ADR for the decision.
 9. Judge state for blocking (M2b): SPEC §10 item 13 lets a judge block a change only when it meets its target. Decide if that needs `tested`, or `tested, small set` on a `test` split of a minimum size. The answer sets the size of the teacher's `test` splits. Decide before the teacher labels.
 10. Target for the duplicate topics judge: with done criterion 8, check if 90% is the correct target for this agreement, from the `judge-check` results. Propose a change to the SPEC only if the results show a need.
+11. Blocking in M2b: the report comes from the developer's machine, and CI checks only its code key. Decide if that is enough to block a change, or if M2b needs a CI run with API keys.
 
 ## Appendix A. Cost estimate
 

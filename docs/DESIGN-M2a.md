@@ -212,7 +212,7 @@ A baseline is an experiment with the metadata `baseline=true`. The runner accept
 
 ### 8.1 Which baseline a run uses
 
-The runner uses the newest baseline with the same suite and model profile on the merge base of the run commit and `main`, or on an ancestor of it (ADR 0007). If no baseline fits, the report shows "no baseline". To show the comparison in the LangSmith UI, set the newest `full` baseline as the baseline of the dataset.
+The runner uses the newest baseline with the same suite and model profile on the merge base of the run commit and `origin/main`, or on an ancestor of it (ADR 0007). The runner fetches `origin/main` before it finds the merge base, so an old local `main` does not give an old baseline. If the fetch fails, the run stops and shows the cause. If no baseline fits, the report shows "no baseline". To show the comparison in the LangSmith UI, set the newest `full` baseline as the baseline of the dataset.
 
 ### 8.2 Model versions
 
@@ -233,11 +233,13 @@ The evals run on the developer's machine, not in CI. CI makes no AI call and has
 | Workflow | Runs on | Does | Fails when |
 |---|---|---|---|
 | `tests.yml` | Each pull request, each push to `main` | Lint, format, pyright, and pytest, with Postgres 16 | A check fails |
-| `evals.yml` | A pull request that changes `prompts/**`, `config/models.toml`, `src/german_practice/**`, or `evals/**` | Computes the code key of the head commit. Finds the newest report comment on the pull request and compares the keys. Writes the result and a link to the comment in the job summary. | No valid report comment has the code key of the head commit |
+| `evals.yml` | A pull request that changes `prompts/**`, `config/**`, `src/german_practice/**`, `evals/**`, `data/**`, `migrations/**`, or `uv.lock` | Computes the code key of the head commit. Finds the newest report comment on the pull request and compares the keys. Writes the result and a link to the comment in the job summary. | No valid report comment has the code key of the head commit |
+
+In M2a, `evals.yml` is not a required check in the branch protection of `main`. A failed check shows that the report is missing or old, but it does not block a merge. M2b decides if it becomes a required check (section 16, item 11).
 
 ### 9.1 Code key
 
-The code key is the SHA-256 of the git tree IDs of the four paths that `evals.yml` watches, in the order of the table. `evals run` writes the code key to `run.json` and at the top of `report.md`. If one of these paths has uncommitted changes, the run has no code key, and its report cannot pass the check.
+The code key is the SHA-256 of the git object IDs of the seven paths that `evals.yml` watches, in the order of the table. These paths contain all the inputs that change a report: the prompts, the models and the prices, the tutor, the evals, the starter questions, the database schema, and the locked dependency versions. `evals run` writes the code key to `run.json` and at the top of `report.md`. If one of these paths has uncommitted changes, the run has no code key, and its report cannot pass the check.
 
 ### 9.2 Report comment and results branch
 
@@ -264,12 +266,12 @@ If the developer forgets a baseline, a pull request gets an older baseline or "n
 
 ### 9.4 Results branch
 
-The `eval-results` branch keeps the raw results of each posted run, with no time limit (ADR 0009). It is an orphan branch: it shares no commits with `main`, and nothing merges it into `main`. `evals post` pushes to it directly, with no pull request. This is the only branch that gets direct pushes. A `ci` run folder is about 40 KB compressed.
+The `eval-results` branch keeps the raw results of each posted run, with no time limit (ADR 0009). It is an orphan branch: it shares no commits with `main`, and nothing merges it into `main`. `evals post` pushes to it directly. It is the only branch that gets pushes but no pull request. A `ci` run folder is about 40 KB compressed.
 
 Rules for these workflows:
 
 1. The pull request that adds `evals` adds it to the ruff commands, to `[tool.pyright] include`, and adds `--group evals` to the install of `tests.yml`.
-2. `evals.yml` reads only the trees of the head commit. The runner on the developer's machine chooses the baseline from the merge base (ADR 0007).
+2. `evals.yml` reads only the trees of the head commit, so it does not need the full history. The runner on the developer's machine chooses the baseline from the merge base with `origin/main` (section 8.1, ADR 0007).
 3. `evals.yml` uses no secrets. It uses only `GITHUB_TOKEN`, with `pull-requests: read`.
 4. A new push cancels the `evals.yml` run in progress.
 
@@ -344,7 +346,7 @@ None of these tests makes an AI call or uses LangSmith.
 5. The target function on a 5-turn scenario with the fake chat model of `tests/fakes.py`, then the evaluators and the raw result files on its output.
 6. The `tools` column, also for a tool call that the tool limit blocked.
 7. The repeated topic test of `DESIGN-M1.md` §18.1.
-8. The baseline choice: on the merge base, only on an ancestor, a newer baseline that is not an ancestor, and no baseline.
+8. The baseline choice: on the merge base, only on an ancestor, a newer baseline that is not an ancestor, no baseline, and a local `main` that is older than `origin/main`.
 9. `provider_model`, and the "model changed" warning.
 10. The judge key changes when the model, a setting, the prompt, or a label changes.
 11. The code key: the same key for the same trees, a new key for a change in each watched path, and no key with uncommitted changes.

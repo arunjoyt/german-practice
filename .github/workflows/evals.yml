@@ -1,0 +1,44 @@
+# Checks that the pull request has an eval report for its head commit (DESIGN-M2a §9, ADR 0010).
+# The developer runs the evals. This workflow makes no AI call and uses no secrets.
+name: evals
+
+on:
+  pull_request:
+    # The same paths, in the same order, as WATCHED_PATHS in evals/ci.py.
+    paths:
+      - "prompts/**"
+      - "config/**"
+      - "src/german_practice/**"
+      - "evals/**"
+      - "data/**"
+      - "migrations/**"
+      - "uv.lock"
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: evals-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      # The head commit, not the merge commit: the report is for the code of the branch.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check the eval report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m evals.ci check --pr ${{ github.event.pull_request.number }} --repo ${{ github.repository }}

@@ -1,4 +1,4 @@
-"""`python -m evals run --suite ci` and `python -m evals report <run folder>` (DESIGN-M2a §2, §7, §13).
+"""`python -m evals run | report | post` (DESIGN-M2a §2, §7, §9.2, §13).
 
 judge-check and compare come in later slices.
 """
@@ -14,6 +14,7 @@ from pathlib import Path
 
 from langsmith import Client
 
+from evals.ci import Post, run_key
 from evals.report import write_report
 from evals.results import RESULTS_DIR, RunInfo, load_results, write_results
 from evals.runner import SUITE_SPLITS, Run, eval_database_url
@@ -31,9 +32,14 @@ def main() -> None:
     run.add_argument("--suite", choices=sorted(SUITE_SPLITS), default="ci")
     remake = commands.add_parser("report", help="make report.md again from the raw results of a run, with no AI call")
     remake.add_argument("folder", type=Path, help="a run folder in evals/results/")
+    post = commands.add_parser("post", help="post the report on the pull request and push the raw results")
+    post.add_argument("folder", type=Path, help="a run folder in evals/results/")
     args = parser.parse_args()
     if args.command == "report":
         raise SystemExit(remake_report(args.folder))
+    if args.command == "post":
+        Post(args.folder).post()
+        return
     raise SystemExit(asyncio.run(run_suite(args.suite)))
 
 
@@ -83,6 +89,9 @@ def _langsmith() -> Client:
 
 def _run_info(suite: str, settings: Settings) -> RunInfo:
     commit = _git("rev-parse", "HEAD")
+    key = run_key()
+    if key is None:
+        print("A watched path has uncommitted changes, so the report has no code key and cannot pass the check.")
     started = datetime.now(UTC)
     prompts = Prompts.load(settings.prompts_dir)
     return RunInfo(
@@ -94,6 +103,7 @@ def _run_info(suite: str, settings: Settings) -> RunInfo:
         started_at=started.isoformat(),
         models={k: getattr(settings, k).model for k in KINDS},
         prompt_versions={k: prompts[k].version for k in KINDS},
+        code_key=key or "",
     )
 
 

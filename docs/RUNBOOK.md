@@ -108,7 +108,7 @@ The traces go to the project in `LANGSMITH_PROJECT`.
 
 ## Run the evals
 
-The eval harness plays the scenarios of `evals/scenarios.yaml` and records an experiment in LangSmith (DESIGN-M2a §2). A `ci` run makes real AI calls. It costs about $0.15.
+The eval harness plays the scenarios of `evals/scenarios.yaml` and records an experiment in LangSmith (DESIGN-M2a §2). A `ci` run makes real AI calls. It costs about $0.17.
 
 1. Make sure that the database is running.
 2. Set `ANTHROPIC_API_KEY` and `LANGSMITH_API_KEY` in `.env`.
@@ -143,6 +143,44 @@ To make the report again after a change to the metrics or the prices, run the `r
 ```sh
 uv run python -m evals report evals/results/<run-id>
 ```
+
+## Post the eval report
+
+CI does not run the evals. It makes no AI call and has no API keys. On a pull request that changes a watched path, the `evals` check passes only when the pull request has a report for its head commit (DESIGN-M2a §9).
+
+The watched paths are `prompts/`, `config/`, `src/german_practice/`, `evals/`, `data/`, `migrations/`, and `uv.lock`. The code key is a hash of their contents in a commit. `evals run` writes the code key to `run.json` and to the top of `report.md`.
+
+1. Commit all changes in the watched paths. If a watched path has uncommitted changes, the report has no code key and cannot pass the check.
+2. Push the branch and open the pull request.
+3. Run the evals:
+
+   ```sh
+   uv run --env-file .env python -m evals run --suite ci
+   ```
+
+4. Post the run. You must be logged in to the `gh` CLI:
+
+   ```sh
+   uv run python -m evals post evals/results/<run-id>
+   ```
+
+`evals post` does these steps:
+
+1. It posts `report.md` as a comment on the pull request.
+2. It pushes the run folder to `results/<run-id>/` on the `eval-results` branch. Nothing merges this branch into `main`.
+3. It starts the newest `evals` check of the branch again.
+
+On `main`, `evals post` does only step 2.
+
+If you push a new commit that changes a watched path, the code key changes. Run the evals and post again. A merge of `main` into the branch can also change the code key.
+
+The check reads only the newest report comment from the owner or a collaborator of the repo. In M2a the check does not block a merge.
+
+### `evals post` stops with an error
+
+- "The run has no code key": a watched path had uncommitted changes during the run. Commit them and run again.
+- "The code changed after the run": the watched paths now differ from the run. Run again.
+- "The branch has no pull request": open the pull request, then post again.
 
 ## Troubleshooting
 

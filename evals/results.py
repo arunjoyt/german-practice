@@ -21,6 +21,8 @@ class RunInfo:
     started_at: str
     models: dict[str, str]  # call kind -> provider:model
     prompt_versions: dict[str, str]  # call kind -> version
+    code_key: str = ""  # empty when a watched path had uncommitted changes (§9.1)
+    profile: str = "anthropic"  # the model profiles come in slice 7 (§10)
     provider_models: list[str] = field(default_factory=list)  # model IDs from the provider responses
     experiment_name: str = ""
     experiment_url: str = ""
@@ -30,6 +32,8 @@ class RunInfo:
         return {
             "run_id": self.run_id,
             "suite": self.suite,
+            "profile": self.profile,
+            "code_key": self.code_key,
             "models": self.models,
             "prompt_versions": self.prompt_versions,
             "provider_models": self.provider_models,

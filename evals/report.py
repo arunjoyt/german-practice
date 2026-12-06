@@ -33,6 +33,7 @@ def _header(info: RunInfo, prices: Prices) -> list[str]:
         f"# Eval run {info.run_id}",
         "",
         f"- Commit: `{info.commit}` ({info.branch})",
+        f"- Code key: `{info.code_key}`" if info.code_key else "- Code key: none (uncommitted changes)",
         f"- Suite: `{info.suite}`",
         f"- Models: {_pairs(info.models)}",
         f"- Provider model IDs: {', '.join(info.provider_models) or 'none'}",

@@ -2,7 +2,7 @@
 
 A metric reads the turns of one scenario: the seeded history, then the played turns. An event
 counts only when the question that the metric judges is a played turn, because the tutor did not
-write the seeded turns. The judge metrics come in slice 6.
+write the seeded turns. The judge metrics come in a later slice.
 """
 
 import re

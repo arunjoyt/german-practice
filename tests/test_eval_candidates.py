@@ -5,7 +5,7 @@ import random
 import pytest
 import yaml
 
-from evals.candidates import LabelFile, add_candidates, tool_call_candidates
+from evals.candidates import LabelFile, LabelFileError, add_candidates, tool_call_candidates
 from evals.judges import SPECS
 from evals.results import RowResult, RunInfo, write_results
 
@@ -121,3 +121,9 @@ def test_each_tool_of_a_call_is_one_candidate():
     rows = [RowResult("a1", "learner", [], [question_call(1, "c1", tools)], scores=[])]
     candidates = tool_call_candidates("run1", rows, {"c1": ("input", QUESTION)})
     assert [c.item.model_dump()["tool"] for c in candidates] == ["list_topics", "search_turn_log"]
+
+
+async def test_a_bad_label_file_stops_before_the_runs_are_read(tmp_path):
+    (tmp_path / "lesson.yaml").write_text("- todo\n")
+    with pytest.raises(LabelFileError, match="entry 1: not a mapping: 'todo'"):
+        await add_candidates("lesson", [tmp_path / "no-run"], no_calls, random.Random(0), tmp_path)

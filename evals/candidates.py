@@ -77,6 +77,14 @@ class Candidate:
         return hashlib.sha256(self.item.model_dump_json().encode()).hexdigest()[:12]
 
 
+class LabelFileError(Exception):
+    """The label file has entries that the code cannot read. Fix them by hand first."""
+
+    def __init__(self, problems: list[str]):
+        super().__init__("\n".join(problems))
+        self.problems = problems
+
+
 @dataclass
 class Added:
     found: int  # candidates in the runs that are not in the file yet
@@ -88,16 +96,33 @@ class LabelFile:
     def __init__(self, judge: str, labels_dir: Path = LABELS_DIR):
         self.judge = judge
         self.path = labels_dir / f"{judge}.yaml"
-        self.entries: list[dict] = (yaml.safe_load(self.path.read_text()) or []) if self.path.exists() else []
+        self.entries: list[dict] = []
+        self.problems: list[str] = []  # entries with a problem are left out of `entries`
+        try:
+            loaded = (yaml.safe_load(self.path.read_text()) or []) if self.path.exists() else []
+        except yaml.YAMLError as e:
+            self.problems.append(f"{self.path.name}: not valid YAML: {e}")
+            return
+        if not isinstance(loaded, list):
+            self.problems.append(f"{self.path.name}: must be a list of entries, not {type(loaded).__name__}")
+            return
+        for n, e in enumerate(loaded, 1):
+            if not isinstance(e, dict):
+                self.problems.append(f"entry {n}: not a mapping: {e!r}")
+            elif wrong := [f for f in ("id", "split") if isinstance(e.get(f), (list, dict, set))]:
+                # The code counts and compares the IDs and the splits, so they must be single values.
+                self.problems += [f"entry {n}: {f} must be one value, not {e[f]!r}" for f in wrong]
+            else:
+                self.entries.append(e)
 
     def missing(self) -> dict[str, int]:
         """Items that each split needs to reach its target. Skipped items do not count."""
-        have = Counter(e["split"] for e in self.entries if not e.get("skip"))
+        have = Counter(e.get("split") for e in self.entries if not e.get("skip"))
         return {s: max(0, TARGETS[self.judge][s] - have[s]) for s in SPLITS}
 
     def add(self, candidates: list[Candidate], rng: random.Random) -> Added:
         """Add random candidates in random splits. Append only, so the comments of the developer stay."""
-        known = {e["id"] for e in self.entries}
+        known = {e.get("id") for e in self.entries}
         new = list({c.id: c for c in candidates if c.id not in known}.values())
         missing = self.missing()
         picked = rng.sample(new, min(len(new), sum(missing.values())))
@@ -130,6 +155,9 @@ async def add_candidates(
 ) -> Added:
     if judge not in SPECS:
         raise ValueError(f"no judge {judge!r}")
+    labels = LabelFile(judge, labels_dir)
+    if labels.problems:  # before the trace fetch, which is slow
+        raise LabelFileError(labels.problems)
     candidates: list[Candidate] = []
     for folder in folders:
         info, rows = load_results(folder)
@@ -141,7 +169,7 @@ async def add_candidates(
             print(f"{folder.name}: no experiment name in run.json, so no tool calls from this run")
         else:
             candidates += tool_call_candidates(info.run_id, rows, await fetch(info.experiment_name))
-    return LabelFile(judge, labels_dir).add(candidates, rng)
+    return labels.add(candidates, rng)
 
 
 async def fetch_question_calls(experiment_name: str) -> QuestionCalls:

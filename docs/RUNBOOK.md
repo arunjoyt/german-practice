@@ -144,6 +144,48 @@ To make the report again after a change to the metrics or the prices, run the `r
 uv run python -m evals report evals/results/<run-id>
 ```
 
+## Check the judges
+
+Each judge has a labeled set in `evals/labels/<judge>.yaml`, with a `dev` split and a `test` split (DESIGN-M2a §5.1). The judges are `lesson`, `tool_call`, and `duplicate_topics`.
+
+1. Add items from the runs in `evals/results/` to a labeled set. This command makes no AI call:
+
+   ```sh
+   uv run --env-file .env python -m evals candidates lesson
+   ```
+
+   The `tool_call` judge reads the traces of the runs from LangSmith. The other judges use only the run folders.
+
+2. Fill in each `label` field. The top of each file has the rules. Do not change `split`.
+3. Compare the judges with the labels of the `dev` split:
+
+   ```sh
+   uv run --env-file .env python -m evals judge-check
+   ```
+
+   To check one judge, give its name, for example `judge-check lesson`. The command makes one AI call for each labeled item. Items with a `null` label are not used, so a set with no labels makes no AI call.
+
+4. Change a judge prompt only with the `dev` split. When the prompt is finished, measure it on the `test` split:
+
+   ```sh
+   uv run --env-file .env python -m evals judge-check --split test
+   ```
+
+`judge-check` copies each labeled set to the LangSmith dataset `german-practice-judge-<judge>`, and records an experiment for each judge. It shows the agreement, its 95% interval, and each item where the judge and the label do not agree. On the `test` split, it also shows the state of the judge: `tested`, `tested, small set`, or `not tested`.
+
+The report shows each failed judge call with the disagreements. For the `lesson` and `tool_call` judges, a failed call counts as a disagreement. The `duplicate_topics` agreement does not use a failed list. A `test` check with a failed call has the state `not tested`. Run the check again. It writes `report.md` and `items.jsonl` to `evals/results/judge-<time>-<judge>-<split>/`.
+
+The judge model is the `model` in `evals/judge.toml`. `JUDGE_MODEL` overrides it. Write it as `provider:model`, with the provider `anthropic`, `openai`, or `google_genai`. Before it reads the labels, the command stops if the model has no provider, if the provider is not one of these, or if the provider key or `LANGSMITH_API_KEY` is not set.
+
+After it copies the labeled set to LangSmith, the command waits up to 15 seconds until the split in LangSmith has the same items as the labels. If it does not, the command stops before any AI call. Run it again.
+
+Before it makes an AI call, the command checks the labeled items. It stops and shows the `id` of each item that has one of these problems:
+
+- No `id`, or an `id` that another item also has.
+- A `split` that is not `dev` or `test`.
+- An `item` with a missing or wrong field, for example `difficulty: a1`.
+- A `duplicate_topics` group with only one label, with a label that is not in `item.labels`, or with a label that is also in another group.
+
 ## Post the eval report
 
 CI does not run the evals. It makes no AI call and has no API keys. On a pull request that changes a watched path, the `evals` check passes only when the pull request has a report for its head commit (DESIGN-M2a §9).

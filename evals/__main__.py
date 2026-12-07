@@ -1,6 +1,6 @@
-"""`python -m evals run | report | post | candidates` (DESIGN-M2a §2, §5.1, §7, §9.2, §13).
+"""`python -m evals run | report | post | candidates | judge-check` (DESIGN-M2a §2, §5.1, §7, §9.2, §13).
 
-judge-check and compare come in later slices.
+compare comes in a later slice.
 """
 
 import argparse
@@ -15,14 +15,17 @@ from pathlib import Path
 
 from langsmith import Client
 
-from evals.candidates import add_candidates, fetch_question_calls
+from evals.candidates import SPLITS, LabelFileError, add_candidates, fetch_question_calls
 from evals.ci import Post, run_key
-from evals.judges import SPECS
+from evals.cost import Prices
+from evals.judge_check import DatasetNotReady, JudgeCheck, LabeledSet, write_check
+from evals.judge_report import JudgeReport
+from evals.judges import SPECS, JudgeConfig, load_judges
 from evals.report import write_report
 from evals.results import RESULTS_DIR, RunInfo, load_results, write_results
 from evals.runner import SUITE_SPLITS, Run, eval_database_url
 from german_practice.cli import open_practice
-from german_practice.config import ROOT, Settings
+from german_practice.config import PROVIDER_KEYS, ROOT, Settings
 from german_practice.prompts import Prompts
 
 KINDS = ("check", "question", "why")
@@ -40,7 +43,13 @@ def main() -> None:
     pick = commands.add_parser("candidates", help="add items from runs to a labeled set, with no AI call")
     pick.add_argument("judge", choices=sorted(SPECS))
     pick.add_argument("folders", type=Path, nargs="*", help="run folders; default: all in evals/results/")
+    check = commands.add_parser("judge-check", help="compare the judges with the labels of one split")
+    check.add_argument("judges", choices=sorted(SPECS), nargs="*", help="default: all judges")
+    check.add_argument("--split", choices=SPLITS, default="dev", help="use test only for a finished prompt")
     args = parser.parse_args()
+    if args.command == "judge-check":
+        names = list(dict.fromkeys(args.judges or sorted(SPECS)))  # a name given twice runs once
+        raise SystemExit(asyncio.run(check_judges(names, args.split)))
     if args.command == "candidates":
         raise SystemExit(asyncio.run(add_labels(args.judge, args.folders)))
     if args.command == "report":
@@ -84,13 +93,62 @@ async def add_labels(judge: str, folders: list[Path]) -> int:
     if not folders:
         print(f"No run folders in {RESULTS_DIR}")
         return 1
-    added = await add_candidates(judge, folders, fetch_question_calls, random.Random())
+    if judge == "tool_call" and not os.environ.get("LANGSMITH_API_KEY"):
+        # The tool call items need the traces of the runs (candidates.fetch_question_calls).
+        print("Not set: LANGSMITH_API_KEY. See .env.example.")
+        return 1
+    try:
+        added = await add_candidates(judge, folders, fetch_question_calls, random.Random())
+    except LabelFileError as e:
+        print("Fix these labels first:\n" + "\n".join(e.problems))
+        return 1
     print(
         f"{judge}: {added.found} new candidates in {len(folders)} runs. "
         f"Added dev {added.added['dev']}, test {added.added['test']}. "
         f"Still missing: dev {added.missing['dev']}, test {added.missing['test']}."
     )
     return 0
+
+
+async def check_judges(names: list[str], split: str) -> int:
+    """Return the exit code: 1 when a label is wrong or a judge call failed."""
+    _check_judge_keys(JudgeConfig.load().model)
+    sets = {name: LabeledSet(name) for name in names}
+    if problems := [p for s in sets.values() for p in s.problems]:
+        print("Fix these labels first:\n" + "\n".join(problems))
+        return 1
+    for name, labeled in sets.items():
+        print(f"{name}: {len(labeled.split(split))} labeled {split} items")
+    names = [n for n in names if sets[n].split(split)]
+    if not names:
+        print("No labeled items to check. Fill in the labels in evals/labels/.")
+        return 0
+    judges = load_judges()
+    client, prices, failed = _langsmith(), Prices.load(), False
+    for name in names:
+        started = datetime.now(UTC)
+        try:
+            result, url = await JudgeCheck(judges[name], split, client).run(sets[name])
+        except DatasetNotReady as e:
+            print(f"The dataset does not match the labels: {e}")
+            return 1
+        judge = judges[name]
+        report = JudgeReport(result, judge.config.model, judge.prompt.version, url, result.cost(prices)).text()
+        print(f"\n{report}Report: {write_check(result, report, started)}")
+        failed = failed or bool(result.failed)
+    return 1 if failed else 0
+
+
+def _check_judge_keys(model: str) -> None:
+    """Stop before any AI call when the judge model has no known provider or its key is missing.
+    The model must be "provider:model", with a provider from PROVIDER_KEYS. No provider is guessed."""
+    provider, sep, _ = model.partition(":")
+    if not sep:
+        raise SystemExit(f"The judge model {model!r} has no provider. Write it as provider:model.")
+    if provider not in PROVIDER_KEYS:
+        raise SystemExit(f"Unknown provider {provider!r} in the judge model. Use one of: {', '.join(PROVIDER_KEYS)}.")
+    if missing := [k for k in (PROVIDER_KEYS[provider], "LANGSMITH_API_KEY") if not os.environ.get(k)]:
+        raise SystemExit(f"Not set: {', '.join(missing)}. See .env.example.")
 
 
 def _check_keys(settings: Settings) -> None:

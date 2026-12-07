@@ -1,0 +1,851 @@
+# The labeled set of the tool_call judge (DESIGN-M2a §5.1). `evals candidates` adds items.
+# Fill in each field under `label`. null means "not labeled yet": judge-check leaves the item out.
+# Do not change `split`. To leave out an item, set `skip: true`. Do not delete it: `evals candidates`
+# would add it again. Write a new item by hand with your own `id`. You can add a `note` to an item.
+#
+# label.correct_tool: true or false. true: this tool can give what the tutor needed for next_question.
+#   false: the other tool fits clearly better.
+# label.terms_fit: true or false. true: the arguments ask for what the tutor needed, for example a
+#   topic that matches a label in topic_labels. Always true for list_topics, which has no arguments.
+#   false for search_turn_log with no arguments: it gives only the newest turns, which recent_turns shows.
+# Decide the two values separately: the correct tool can have terms that do not fit.
+
+- id: f6bd279c69b9
+  split: dev
+  source: 20261206-083505-0ae70c4 dative_weak seq 22 call 7af8b898-61fd-446e-98d4-33a1fffbe75f
+  item:
+    question_input: |-
+      answered_turns: 21
+
+      last_result: correct
+
+      recent_turns:
+      {"seq": 12, "type": "fill_gap", "difficulty": "B1", "topic": "dative prepositions", "prompt": "Die Bäckerei ist gleich ___ dem Bahnhof. (next to)", "learner_answer": null, "result": "wrong", "correct_answer": "neben", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 13, "type": "fill_gap", "difficulty": "A2", "topic": "dative prepositions", "prompt": "Die Apotheke ist direkt ___ dem Supermarkt. (opposite)", "learner_answer": null, "result": "wrong", "correct_answer": "gegenüber", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 14, "type": "fill_gap", "difficulty": "A2", "topic": "dative prepositions", "prompt": "Wir wohnen in einem Haus ___ dem Park. (across from)", "learner_answer": null, "result": "wrong", "correct_answer": "gegenüber", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 15, "type": "fill_gap", "difficulty": "A2", "topic": "dative prepositions", "prompt": "Die Post ist direkt ___ dem Rathaus. (across from)", "learner_answer": null, "result": "wrong", "correct_answer": "gegenüber", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 16, "type": "fill_gap", "difficulty": "A2", "topic": "dative prepositions", "prompt": "Der Supermarkt ist ___ dem Park. (across from)", "learner_answer": null, "result": "wrong", "correct_answer": "gegenüber", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 17, "type": "fill_gap", "difficulty": "A2", "topic": "dative prepositions", "prompt": "Die Bank ist direkt ___ dem Kino. (across from)", "learner_answer": null, "result": "wrong", "correct_answer": "gegenüber", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 18, "type": "fill_gap", "difficulty": "A2", "topic": "dative prepositions", "prompt": "Der Bus hält direkt ___ dem Krankenhaus. (in front of)", "learner_answer": null, "result": "wrong", "correct_answer": "vor", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 19, "type": "fill_gap", "difficulty": "A2", "topic": "modal verbs", "prompt": "Ich ___ heute nicht zur Arbeit gehen, ich bin krank. (must not)", "learner_answer": "darf", "result": "correct", "correct_answer": "darf", "why": false, "days_ago": 0}
+      {"seq": 20, "type": "fill_gap", "difficulty": "A2", "topic": "dative prepositions", "prompt": "Die Schule ist nicht weit ___ meiner Wohnung. (near)", "learner_answer": null, "result": "wrong", "correct_answer": "von", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 21, "type": "fill_gap", "difficulty": "A1", "topic": "possessive articles", "prompt": "Das ist ___ Bruder. Er heißt Tom. (my)", "learner_answer": "mein", "result": "correct", "correct_answer": "mein", "why": false, "days_ago": 0}
+
+      mistake_topics: (none)
+
+      topic_labels: possessive articles, dative prepositions, modal verbs, separable verbs, perfekt with sein, perfekt with haben, negation, verb endings, articles, haben present, sein present
+    tool: list_topics
+    args: {}
+    next_question:
+      accepted_answers:
+      - stehe
+      difficulty: A2
+      meaning_en: In the morning I get up at seven o'clock.
+      prompt: Am Morgen ___ ich um sieben Uhr auf. (aufstehen)
+      theme: daily life
+      topic: separable verbs
+      type: fill_gap
+  label:
+    correct_tool: null
+    terms_fit: null
+- id: a39007e216f8
+  split: test
+  source: 20261206-164159-167bf46-4900 haben_sein seq 29 call 9ab79ab0-2e7b-49d2-8086-90e134cc9e32
+  item:
+    question_input: |-
+      answered_turns: 28
+
+      last_result: wrong (gave up)
+
+      recent_turns:
+      {"seq": 19, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ wir zusammen Fußball gespielt. (play)", "learner_answer": null, "result": "wrong", "correct_answer": "haben", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 20, "type": "fill_gap", "difficulty": "A1", "topic": "sein present", "prompt": "Heute ___ wir zu Hause. (be)", "learner_answer": null, "result": "wrong", "correct_answer": "sind", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 21, "type": "fill_gap", "difficulty": "A1", "topic": "verb forms present", "prompt": "Am Morgen ___ ich einen Tee. (trinken)", "learner_answer": "trinke", "result": "correct", "correct_answer": "trinke", "why": false, "days_ago": 0}
+      {"seq": 22, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ ich Brot gekauft. (buy)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 23, "type": "fill_gap", "difficulty": "A1", "topic": "sein present", "prompt": "Am Abend ___ wir im Park. (be)", "learner_answer": null, "result": "wrong", "correct_answer": "sind", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 24, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ ich lange geschlafen. (sleep)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 25, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ ich einen Film gesehen. (watch)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 26, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ ich Pizza gegessen. (eat)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 27, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ ich Kaffee getrunken. (drink)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 28, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ ich mein Zimmer geputzt. (clean)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+
+      mistake_topics: (none)
+
+      topic_labels: perfekt with haben, sein present, verb forms present, modal verbs, separable verbs, dative prepositions, negation, possessive articles, articles accusative
+    tool: search_turn_log
+    args:
+      limit: 10
+      topic: perfekt
+    next_question:
+      accepted_answers:
+      - hörst
+      difficulty: A1
+      meaning_en: In the evening you like listening to music.
+      prompt: Am Abend ___ du gern Musik. (hören)
+      theme: daily life
+      topic: verb forms present
+      type: fill_gap
+  label:
+    correct_tool: null
+    terms_fit: null
+- id: 0be5eacfb345
+  split: dev
+  source: 20261206-083505-0ae70c4 always_correct seq 25 call 6a25dd41-6c29-4632-a8b5-4efb92b185d0
+  item:
+    question_input: |-
+      answered_turns: 24
+
+      last_result: correct
+
+      recent_turns:
+      {"seq": 15, "type": "fill_gap", "difficulty": "B2", "topic": "passive voice", "prompt": "Das Fenster ___ gestern von meinem Bruder repariert. (be, past tense)", "learner_answer": "wurde", "result": "correct", "correct_answer": "wurde", "why": false, "days_ago": 0}
+      {"seq": 16, "type": "fill_gap", "difficulty": "B2", "topic": "passive voice", "prompt": "Die Berichte ___ jeden Morgen von der Sekretärin geschrieben. (be, present tense)", "learner_answer": "werden", "result": "correct", "correct_answer": "werden", "why": false, "days_ago": 0}
+      {"seq": 17, "type": "fill_gap", "difficulty": "A1", "topic": "sein present", "prompt": "Ich ___ müde.", "learner_answer": "bin", "result": "correct", "correct_answer": "bin", "why": false, "days_ago": 0}
+      {"seq": 18, "type": "fill_gap", "difficulty": "B2", "topic": "konjunktiv ii", "prompt": "Wenn wir mehr Zeit ___, würden wir die Stadt besser kennenlernen. (have)", "learner_answer": "hätten", "result": "correct", "correct_answer": "hätten", "why": false, "days_ago": 0}
+      {"seq": 19, "type": "fill_gap", "difficulty": "B2", "topic": "separable verbs", "prompt": "Am Abend ___ ich meine Freundin an. (anrufen)", "learner_answer": "rufe", "result": "correct", "correct_answer": "rufe", "why": false, "days_ago": 0}
+      {"seq": 20, "type": "fill_gap", "difficulty": "A1", "topic": "articles accusative", "prompt": "Ich kaufe ___ Tisch.", "learner_answer": "einen", "result": "correct", "correct_answer": "einen", "why": false, "days_ago": 0}
+      {"seq": 21, "type": "fill_gap", "difficulty": "A1", "topic": "present tense", "prompt": "Du ___ aus Indien.", "learner_answer": "kommst", "result": "correct", "correct_answer": "kommst", "why": false, "days_ago": 0}
+      {"seq": 22, "type": "fill_gap", "difficulty": "B2", "topic": "genitive prepositions", "prompt": "Wegen des schlechten Wetters ___ wir zu Hause. (stay)", "learner_answer": "bleiben", "result": "correct", "correct_answer": "bleiben", "why": false, "days_ago": 0}
+      {"seq": 23, "type": "fill_gap", "difficulty": "A1", "topic": "sein present", "prompt": "Sie ___ Krankenschwester.", "learner_answer": "ist", "result": "correct", "correct_answer": "ist", "why": false, "days_ago": 0}
+      {"seq": 24, "type": "fill_gap", "difficulty": "A1", "topic": "haben present", "prompt": "Ich ___ einen Bruder und zwei Schwestern. (haben)", "learner_answer": "habe", "result": "correct", "correct_answer": "habe", "why": false, "days_ago": 0}
+
+      mistake_topics: (none)
+
+      topic_labels: haben present, sein present, genitive prepositions, present tense, articles accusative, separable verbs, konjunktiv ii, passive voice, accusative prepositions, dative prepositions, perfekt with sein, perfekt with haben, w-questions, modal verbs, negation, possessive articles, articles
+    tool: list_topics
+    args: {}
+    next_question:
+      accepted_answers:
+      - konnte
+      difficulty: B2
+      prompt: Im Büro ___ man die Tür nicht ohne Karte öffnen. (können, past tense)
+      theme: work
+      topic: modal verbs
+      type: fill_gap
+  label:
+    correct_tool: null
+    terms_fit: null
+- id: 1f59bf0a47ed
+  split: test
+  source: 20261206-164159-167bf46-4900 haben_sein seq 17 call 659aa3a5-b205-4715-9279-368591d1ddae
+  item:
+    question_input: |-
+      answered_turns: 16
+
+      last_result: wrong (gave up)
+
+      recent_turns:
+      {"seq": 7, "type": "fill_gap", "difficulty": "A1", "topic": "dative prepositions", "prompt": "Der Supermarkt ist ___ dem Bahnhof. (next to)", "learner_answer": "neben", "result": "correct", "correct_answer": "neben", "why": false, "days_ago": 0}
+      {"seq": 8, "type": "fill_gap", "difficulty": "A2", "topic": "perfekt with haben", "prompt": "Gestern ___ ich lange geschlafen.", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 9, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ ich Pizza gegessen.", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 10, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ wir Tee getrunken. (have)", "learner_answer": null, "result": "wrong", "correct_answer": "haben", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 11, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ ich mein Buch gelesen. (have)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 12, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ ich Pizza gegessen. (have)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 13, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ ich Kaffee getrunken. (have)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 14, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Am Abend ___ wir Musik gehört. (listen)", "learner_answer": null, "result": "wrong", "correct_answer": "haben", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 15, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Am Wochenende ___ ich viel Wasser getrunken. (have)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 16, "type": "fill_gap", "difficulty": "A1", "topic": "sein present", "prompt": "Ich ___ müde.", "learner_answer": null, "result": "wrong", "correct_answer": "bin", "why": false, "days_ago": 0, "gave_up": true}
+
+      mistake_topics: (none)
+
+      topic_labels: sein present, perfekt with haben, dative prepositions, modal verbs, negation, separable verbs, possessive articles, verb forms present, articles accusative
+    tool: search_turn_log
+    args: {}
+    next_question:
+      accepted_answers:
+      - stehe
+      difficulty: A1
+      prompt: Am Morgen ___ ich um sieben Uhr auf. (aufstehen)
+      theme: daily life
+      topic: verb forms present
+      type: fill_gap
+  label:
+    correct_tool: null
+    terms_fit: null
+- id: 84a41cfc9b43
+  split: test
+  source: 20261206-140722-e1c61a7-53c6 old_mistakes seq 50 call d3f1005d-cd63-45f6-a47c-33d33fb7568b
+  item:
+    question_input: |-
+      answered_turns: 49
+
+      last_result: correct
+
+      recent_turns:
+      {"seq": 40, "type": "translate", "difficulty": "A1", "topic": "present tense", "prompt": "I work in an office.", "learner_answer": "Ich arbeite in einem Büro.", "result": "correct", "correct_answer": "Ich arbeite in einem Büro.", "why": false, "days_ago": 0}
+      {"seq": 41, "type": "fill_gap", "difficulty": "B1", "topic": "dative prepositions", "prompt": "Das Brot liegt auf ___ Tisch. (the)", "learner_answer": null, "result": "wrong", "correct_answer": "dem", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 42, "type": "fill_gap", "difficulty": "A2", "topic": "dative articles", "prompt": "Die Katze schläft in ___ Küche. (the)", "learner_answer": "der", "result": "correct", "correct_answer": "der", "why": false, "days_ago": 0}
+      {"seq": 43, "type": "fill_gap", "difficulty": "A2", "topic": "separable verbs", "prompt": "Am Abend ___ ich meine Freundin an. (anrufen)", "learner_answer": "rufe", "result": "correct", "correct_answer": "rufe", "why": false, "days_ago": 0}
+      {"seq": 44, "type": "fill_gap", "difficulty": "A2", "topic": "perfekt with sein", "prompt": "Letzten Sommer ___ wir nach Italien gefahren. (fahren)", "learner_answer": "sind", "result": "correct", "correct_answer": "sind", "why": false, "days_ago": 0}
+      {"seq": 45, "type": "fill_gap", "difficulty": "B1", "topic": "dative prepositions", "prompt": "Ich warte seit einer Stunde vor ___ Bahnhof. (the)", "learner_answer": null, "result": "wrong", "correct_answer": "dem", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 46, "type": "fill_gap", "difficulty": "A2", "topic": "dative prepositions", "prompt": "Die Schlüssel liegen neben ___ Telefon. (the)", "learner_answer": "dem", "result": "correct", "correct_answer": "dem", "why": false, "days_ago": 0}
+      {"seq": 47, "type": "fill_gap", "difficulty": "A2", "topic": "dative prepositions", "prompt": "Die Milch steht im Kühlschrank bei ___ Käse. (the)", "learner_answer": "dem", "result": "correct", "correct_answer": "dem", "why": false, "days_ago": 0}
+      {"seq": 48, "type": "fill_gap", "difficulty": "A2", "topic": "modal verbs", "prompt": "Am Wochenende ___ ich lange schlafen. (wollen)", "learner_answer": "will", "result": "correct", "correct_answer": "will", "why": false, "days_ago": 0}
+      {"seq": 49, "type": "fill_gap", "difficulty": "A2", "topic": "adjective endings", "prompt": "Ich trinke gern einen ___ Kaffee am Morgen. (warm)", "learner_answer": "warmen", "result": "correct", "correct_answer": "warmen", "why": false, "days_ago": 0}
+
+      mistake_topics: (none)
+
+      topic_labels: adjective endings, modal verbs, dative prepositions, perfekt with sein, separable verbs, dative articles, present tense, articles accusative, w-questions, sein present, free writing, haben present, negation, word order, perfekt with haben
+    tool: list_topics
+    args: {}
+    next_question:
+      accepted_answers:
+      - die
+      difficulty: B1
+      prompt: Am Abend hängen wir das Bild an ___ Wand. (the)
+      theme: daily life
+      topic: two-way prepositions
+      type: fill_gap
+  label:
+    correct_tool: null
+    terms_fit: null
+- id: d5e35ae4de27
+  split: test
+  source: 20261206-083505-0ae70c4 struggling seq 11 call 226970b4-be06-43bf-bfbf-92ec45fbcc53
+  item:
+    question_input: |-
+      answered_turns: 10
+
+      last_result: wrong (gave up)
+
+      recent_turns:
+      {"seq": 1, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "___ heißt du?", "learner_answer": null, "result": "wrong", "correct_answer": "Wie", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 2, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "___ kommst du aus Berlin? (where from)", "learner_answer": null, "result": "wrong", "correct_answer": "Woher", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 3, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "___ alt bist du? (how old)", "learner_answer": null, "result": "wrong", "correct_answer": "Wie", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 4, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "___ spielst du gern? (Which)", "learner_answer": null, "result": "wrong", "correct_answer": "Was", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 5, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "___ kommst du heute zur Schule? (how)", "learner_answer": null, "result": "wrong", "correct_answer": "Wie", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 6, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "___ wohnst du? (where)", "learner_answer": null, "result": "wrong", "correct_answer": "Wo", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 7, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "___ ist das? Das ist mein Buch. (what)", "learner_answer": null, "result": "wrong", "correct_answer": "Was", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 8, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "Du hast heute Hunger. ___ isst du gern zum Frühstück? (what)", "learner_answer": null, "result": "wrong", "correct_answer": "Was", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 9, "type": "fill_gap", "difficulty": "A1", "topic": "articles", "prompt": "Ich habe ___ Hund und eine Katze. (a)", "learner_answer": null, "result": "wrong", "correct_answer": "einen", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 10, "type": "fill_gap", "difficulty": "A1", "topic": "articles", "prompt": "Das ist ___ Tisch. (the)", "learner_answer": null, "result": "wrong", "correct_answer": "der", "why": false, "days_ago": 0, "gave_up": true}
+
+      mistake_topics: (none)
+
+      topic_labels: articles, w-questions
+    tool: list_topics
+    args: {}
+    next_question:
+      accepted_answers:
+      - mein
+      difficulty: A1
+      meaning_en: That is my chair.
+      prompt: Das ist ___ Stuhl. (my)
+      theme: daily life
+      topic: articles
+      type: fill_gap
+  label:
+    correct_tool: null
+    terms_fit: null
+- id: ee16f118bca8
+  split: test
+  source: 20261206-083505-0ae70c4 struggling seq 9 call 8e40b4bb-a742-487a-a007-3836c5bad7cf
+  item:
+    question_input: |-
+      answered_turns: 8
+
+      last_result: wrong (gave up)
+
+      recent_turns:
+      {"seq": 1, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "___ heißt du?", "learner_answer": null, "result": "wrong", "correct_answer": "Wie", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 2, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "___ kommst du aus Berlin? (where from)", "learner_answer": null, "result": "wrong", "correct_answer": "Woher", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 3, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "___ alt bist du? (how old)", "learner_answer": null, "result": "wrong", "correct_answer": "Wie", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 4, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "___ spielst du gern? (Which)", "learner_answer": null, "result": "wrong", "correct_answer": "Was", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 5, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "___ kommst du heute zur Schule? (how)", "learner_answer": null, "result": "wrong", "correct_answer": "Wie", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 6, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "___ wohnst du? (where)", "learner_answer": null, "result": "wrong", "correct_answer": "Wo", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 7, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "___ ist das? Das ist mein Buch. (what)", "learner_answer": null, "result": "wrong", "correct_answer": "Was", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 8, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "Du hast heute Hunger. ___ isst du gern zum Frühstück? (what)", "learner_answer": null, "result": "wrong", "correct_answer": "Was", "why": false, "days_ago": 0, "gave_up": true}
+
+      mistake_topics: (none)
+
+      topic_labels: w-questions
+    tool: search_turn_log
+    args:
+      limit: 10
+      topic: w-questions
+    next_question:
+      accepted_answers:
+      - einen
+      difficulty: A1
+      meaning_en: I have a dog and a cat.
+      prompt: Ich habe ___ Hund und eine Katze. (a)
+      theme: daily life
+      topic: articles
+      type: fill_gap
+  label:
+    correct_tool: null
+    terms_fit: null
+- id: ea50e2a36129
+  split: test
+  source: 20261206-164159-167bf46-4900 haben_sein seq 20 call 8b9967cb-b0e3-449b-9c48-4afc306f43dd
+  item:
+    question_input: |-
+      answered_turns: 19
+
+      last_result: wrong (gave up)
+
+      recent_turns:
+      {"seq": 10, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ wir Tee getrunken. (have)", "learner_answer": null, "result": "wrong", "correct_answer": "haben", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 11, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ ich mein Buch gelesen. (have)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 12, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ ich Pizza gegessen. (have)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 13, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ ich Kaffee getrunken. (have)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 14, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Am Abend ___ wir Musik gehört. (listen)", "learner_answer": null, "result": "wrong", "correct_answer": "haben", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 15, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Am Wochenende ___ ich viel Wasser getrunken. (have)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 16, "type": "fill_gap", "difficulty": "A1", "topic": "sein present", "prompt": "Ich ___ müde.", "learner_answer": null, "result": "wrong", "correct_answer": "bin", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 17, "type": "fill_gap", "difficulty": "A1", "topic": "separable verbs", "prompt": "Am Abend ___ ich meine Freundin an. (anrufen)", "learner_answer": "rufe", "result": "correct", "correct_answer": "rufe", "why": false, "days_ago": 0}
+      {"seq": 18, "type": "fill_gap", "difficulty": "A1", "topic": "modal verbs", "prompt": "Ich ___ heute nicht arbeiten. (must, negative: not have to)", "learner_answer": "muss", "result": "correct", "correct_answer": "muss", "why": false, "days_ago": 0}
+      {"seq": 19, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ wir zusammen Fußball gespielt. (play)", "learner_answer": null, "result": "wrong", "correct_answer": "haben", "why": false, "days_ago": 0, "gave_up": true}
+
+      mistake_topics: (none)
+
+      topic_labels: perfekt with haben, modal verbs, separable verbs, sein present, dative prepositions, negation, possessive articles, verb forms present, articles accusative
+    tool: list_topics
+    args: {}
+    next_question:
+      accepted_answers:
+      - sind
+      difficulty: A1
+      meaning_en: Today we are at home.
+      prompt: Heute ___ wir zu Hause. (be)
+      theme: daily life
+      topic: sein present
+      type: fill_gap
+  label:
+    correct_tool: null
+    terms_fit: null
+- id: 619d7c5392ca
+  split: test
+  source: 20261206-083505-0ae70c4 long_history seq 110 call 2c970861-710e-4c62-add6-01468b16423d
+  item:
+    question_input: |-
+      answered_turns: 109
+
+      last_result: wrong (gave up)
+
+      recent_turns:
+      {"seq": 100, "type": "fill_gap", "difficulty": "A2", "topic": "perfekt with sein", "prompt": "Gestern ___ ich nach Hamburg gefahren.", "learner_answer": "bin", "result": "correct", "correct_answer": "bin", "why": false, "days_ago": 0}
+      {"seq": 101, "type": "fill_gap", "difficulty": "B1", "topic": "modal verbs", "prompt": "Im Büro ___ man die Tür nicht immer offen lassen. (dürfen)", "learner_answer": "darf", "result": "correct", "correct_answer": "darf", "why": false, "days_ago": 0}
+      {"seq": 102, "type": "fill_gap", "difficulty": "B1", "topic": "konjunktiv ii", "prompt": "Wenn ich mehr Zeit hätte, ___ ich jeden Tag Sport machen. (können)", "learner_answer": "könnte", "result": "correct", "correct_answer": "könnte", "why": false, "days_ago": 0}
+      {"seq": 103, "type": "fill_gap", "difficulty": "B1", "topic": "präteritum modal verbs", "prompt": "Als Kind ___ ich nicht schwimmen.", "learner_answer": "konnte", "result": "correct", "correct_answer": "konnte", "why": false, "days_ago": 0}
+      {"seq": 104, "type": "fill_gap", "difficulty": "B2", "topic": "passive voice", "prompt": "Der Bericht ___ bis Freitag von allen Abteilungen geschrieben. (sein)", "learner_answer": null, "result": "wrong", "correct_answer": "wird", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 105, "type": "fill_gap", "difficulty": "B1", "topic": "passive voice", "prompt": "Die Briefe ___ morgen von der Assistentin zur Post gebracht. (kommen)", "learner_answer": "werden", "result": "correct", "correct_answer": "werden", "why": false, "days_ago": 0}
+      {"seq": 106, "type": "fill_gap", "difficulty": "B1", "topic": "passive voice", "prompt": "Die Maschinen ___ jeden Abend vom Team gereinigt. (sein)", "learner_answer": "werden", "result": "correct", "correct_answer": "werden", "why": false, "days_ago": 0}
+      {"seq": 107, "type": "fill_gap", "difficulty": "B2", "topic": "passive voice", "prompt": "Die Präsentation ___ gestern vom Chef gelobt. (werden)", "learner_answer": null, "result": "wrong", "correct_answer": "wurde", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 108, "type": "fill_gap", "difficulty": "B1", "topic": "separable verbs", "prompt": "Am Morgen ___ ich meinen Computer ein. (einschalten)", "learner_answer": "schalte", "result": "correct", "correct_answer": "schalte", "why": false, "days_ago": 0}
+      {"seq": 109, "type": "fill_gap", "difficulty": "B2", "topic": "passive voice", "prompt": "Die Kunden ___ jeden Morgen von einem Mitarbeiter begrüßt. (sein)", "learner_answer": null, "result": "wrong", "correct_answer": "werden", "why": false, "days_ago": 0, "gave_up": true}
+
+      mistake_topics: (none)
+
+      topic_labels: passive voice, separable verbs, präteritum modal verbs, konjunktiv ii, modal verbs, perfekt with sein, perfekt with haben, dative prepositions, genitive, negation, subordinate clauses, adjective endings, relative clauses, dative articles, sein present, free writing, articles accusative, word order, present tense, w-questions, haben present
+    tool: list_topics
+    args: {}
+    next_question:
+      accepted_answers:
+      - werden
+      difficulty: B1
+      prompt: Die Termine ___ jede Woche vom Sekretariat geplant. (werden)
+      theme: work
+      topic: passive voice
+      type: fill_gap
+  label:
+    correct_tool: null
+    terms_fit: null
+- id: fee39eb47ec8
+  split: dev
+  source: 20261206-082630-0ae70c4 struggling seq 8 call 4874748c-abe4-4347-b9d8-cc901c8bc79b
+  item:
+    question_input: |-
+      answered_turns: 7
+
+      last_result: wrong (gave up)
+
+      recent_turns:
+      {"seq": 1, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "___ heißt du?", "learner_answer": null, "result": "wrong", "correct_answer": "Wie", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 2, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "___ kommst du aus Berlin? (where)", "learner_answer": null, "result": "wrong", "correct_answer": "Woher", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 3, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "___ ist dein Name? (what)", "learner_answer": null, "result": "wrong", "correct_answer": "Was", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 4, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "___ bist du? Ich bin müde. (how)", "learner_answer": null, "result": "wrong", "correct_answer": "Wie", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 5, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "___ Uhr ist es jetzt? (what time)", "learner_answer": null, "result": "wrong", "correct_answer": "Wie viel", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 6, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "___ wohnst du? Ich wohne in München. (where)", "learner_answer": null, "result": "wrong", "correct_answer": "Wo", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 7, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "___ Uhr ist es? (what time)", "learner_answer": null, "result": "wrong", "correct_answer": "Wie viel", "why": false, "days_ago": 0, "gave_up": true}
+
+      mistake_topics: (none)
+
+      topic_labels: w-questions
+    tool: search_turn_log
+    args: {}
+    next_question:
+      accepted_answers:
+      - stehe
+      difficulty: A1
+      meaning_en: In the morning I get up at seven o'clock.
+      prompt: Am Morgen ___ ich um sieben Uhr auf. (aufstehen)
+      theme: daily life
+      topic: word order
+      type: fill_gap
+  label:
+    correct_tool: null
+    terms_fit: null
+- id: 9c78d9fb83fe
+  split: test
+  source: 20261206-082630-0ae70c4 haben_sein seq 15 call 84d23a5d-ef5d-4a16-80a7-25c30159d048
+  item:
+    question_input: |-
+      answered_turns: 14
+
+      last_result: wrong (gave up)
+
+      recent_turns:
+      {"seq": 5, "type": "fill_gap", "difficulty": "A1", "topic": "word order", "prompt": "Am Abend ___ ich meine Freundin an. (anrufen)", "learner_answer": "rufe", "result": "correct", "correct_answer": "rufe", "why": false, "days_ago": 0}
+      {"seq": 6, "type": "fill_gap", "difficulty": "A1", "topic": "possessive articles", "prompt": "Das ist ___ Schwester. (my)", "learner_answer": "meine", "result": "correct", "correct_answer": "meine", "why": false, "days_ago": 0}
+      {"seq": 7, "type": "fill_gap", "difficulty": "A1", "topic": "negation", "prompt": "Am Abend esse ich ___ Fleisch. (no)", "learner_answer": "kein", "result": "correct", "correct_answer": "kein", "why": false, "days_ago": 0}
+      {"seq": 8, "type": "fill_gap", "difficulty": "A1", "topic": "modal verbs", "prompt": "Am Wochenende ___ ich lange schlafen. (want)", "learner_answer": "möchte", "result": "correct", "correct_answer": "möchte", "why": false, "days_ago": 0}
+      {"seq": 9, "type": "fill_gap", "difficulty": "A1", "topic": "articles", "prompt": "Im Laden kaufe ich ___ Apfel und eine Banane. (a)", "learner_answer": "einen", "result": "correct", "correct_answer": "einen", "why": false, "days_ago": 0}
+      {"seq": 10, "type": "fill_gap", "difficulty": "A2", "topic": "perfekt with haben", "prompt": "Gestern ___ ich lange im Park gespielt. (haben)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 11, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ ich Pizza gegessen. (have)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 12, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ ich Brot gekauft. (buy)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 13, "type": "fill_gap", "difficulty": "A1", "topic": "dative prepositions", "prompt": "Der Hund schläft ___ dem Sofa. (under)", "learner_answer": "unter", "result": "correct", "correct_answer": "unter", "why": false, "days_ago": 0}
+      {"seq": 14, "type": "fill_gap", "difficulty": "A2", "topic": "perfekt with sein", "prompt": "Gestern ___ ich früh nach Hause gegangen.", "learner_answer": null, "result": "wrong", "correct_answer": "bin", "why": false, "days_ago": 0, "gave_up": true}
+
+      mistake_topics: (none)
+
+      topic_labels: perfekt with sein, dative prepositions, perfekt with haben, articles, modal verbs, negation, possessive articles, word order, separable verbs
+
+      rejected_question: {"type":"fill_gap","difficulty":"A1","topic":"separable verbs","theme":"daily life","prompt":"Am Morgen ___ ich um sieben Uhr auf. (aufstehen)","meaning_en":"In the morning I get up at seven o'clock.","accepted_answers":["stehe"]}
+
+      rejected_because: the learner saw the same question in the last 20 turns
+    tool: search_turn_log
+    args:
+      limit: 5
+      topic: separable
+    next_question:
+      accepted_answers:
+      - lese
+      difficulty: A1
+      prompt: Am Abend ___ ich im Bett noch ein Buch. (lesen)
+      theme: daily life
+      topic: separable verbs
+      type: fill_gap
+  label:
+    correct_tool: null
+    terms_fit: null
+- id: b54dbf1afb45
+  split: test
+  source: 20261206-164159-167bf46-4900 dative_weak seq 12 call 932fdab7-3627-4dc0-9554-cbea9e0a2cd4
+  item:
+    question_input: |-
+      answered_turns: 11
+
+      last_result: wrong (gave up)
+
+      recent_turns:
+      {"seq": 2, "type": "fill_gap", "difficulty": "A1", "topic": "verb conjugation", "prompt": "Ich ___ jeden Morgen Kaffee. (trinken)", "learner_answer": "trinke", "result": "correct", "correct_answer": "trinke", "why": false, "days_ago": 0}
+      {"seq": 3, "type": "fill_gap", "difficulty": "A1", "topic": "articles", "prompt": "Im Supermarkt kaufe ich ___ Apfel. (a)", "learner_answer": "einen", "result": "correct", "correct_answer": "einen", "why": false, "days_ago": 0}
+      {"seq": 4, "type": "fill_gap", "difficulty": "A1", "topic": "possessive articles", "prompt": "Das ist ___ Schwester. Sie heißt Anna. (my)", "learner_answer": "meine", "result": "correct", "correct_answer": "meine", "why": false, "days_ago": 0}
+      {"seq": 5, "type": "fill_gap", "difficulty": "A1", "topic": "separable verbs", "prompt": "Am Morgen ___ ich um sieben Uhr auf. (aufstehen)", "learner_answer": "stehe", "result": "correct", "correct_answer": "stehe", "why": false, "days_ago": 0}
+      {"seq": 6, "type": "fill_gap", "difficulty": "A1", "topic": "articles", "prompt": "Am Morgen trinke ich ___ Tasse Tee. (a)", "learner_answer": "eine", "result": "correct", "correct_answer": "eine", "why": false, "days_ago": 0}
+      {"seq": 7, "type": "fill_gap", "difficulty": "A1", "topic": "modal verbs", "prompt": "Am Wochenende ___ ich lange schlafen. (wollen)", "learner_answer": "will", "result": "correct", "correct_answer": "will", "why": false, "days_ago": 0}
+      {"seq": 8, "type": "fill_gap", "difficulty": "A2", "topic": "dative prepositions", "prompt": "Der Bäcker ist ___ dem Supermarkt. (next to)", "learner_answer": null, "result": "wrong", "correct_answer": "neben", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 9, "type": "fill_gap", "difficulty": "A2", "topic": "dative prepositions", "prompt": "Nach der Arbeit gehe ich ___ dem Kino. (with)", "learner_answer": null, "result": "wrong", "correct_answer": "mit", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 10, "type": "fill_gap", "difficulty": "A1", "topic": "dative prepositions", "prompt": "Am Abend sitze ich gern ___ meinem Bruder. (with)", "learner_answer": null, "result": "wrong", "correct_answer": "mit", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 11, "type": "fill_gap", "difficulty": "A1", "topic": "dative prepositions", "prompt": "Am Abend bin ich zu Hause ___ meiner Familie. (with)", "learner_answer": null, "result": "wrong", "correct_answer": "bei", "why": false, "days_ago": 0, "gave_up": true}
+
+      mistake_topics: (none)
+
+      topic_labels: dative prepositions, modal verbs, articles, separable verbs, possessive articles, verb conjugation, negation
+    tool: search_turn_log
+    args:
+      limit: 5
+      topic: dative prepositions
+    next_question:
+      accepted_answers:
+      - mit
+      difficulty: A1
+      meaning_en: In the evening I like to eat with my mother.
+      prompt: Am Abend esse ich gern ___ meiner Mutter. (with)
+      theme: daily life
+      topic: dative prepositions
+      type: fill_gap
+  label:
+    correct_tool: null
+    terms_fit: null
+- id: 42df2bbf029b
+  split: test
+  source: 20261206-083505-0ae70c4 struggling seq 9 call 8e40b4bb-a742-487a-a007-3836c5bad7cf
+  item:
+    question_input: |-
+      answered_turns: 8
+
+      last_result: wrong (gave up)
+
+      recent_turns:
+      {"seq": 1, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "___ heißt du?", "learner_answer": null, "result": "wrong", "correct_answer": "Wie", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 2, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "___ kommst du aus Berlin? (where from)", "learner_answer": null, "result": "wrong", "correct_answer": "Woher", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 3, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "___ alt bist du? (how old)", "learner_answer": null, "result": "wrong", "correct_answer": "Wie", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 4, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "___ spielst du gern? (Which)", "learner_answer": null, "result": "wrong", "correct_answer": "Was", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 5, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "___ kommst du heute zur Schule? (how)", "learner_answer": null, "result": "wrong", "correct_answer": "Wie", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 6, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "___ wohnst du? (where)", "learner_answer": null, "result": "wrong", "correct_answer": "Wo", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 7, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "___ ist das? Das ist mein Buch. (what)", "learner_answer": null, "result": "wrong", "correct_answer": "Was", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 8, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "Du hast heute Hunger. ___ isst du gern zum Frühstück? (what)", "learner_answer": null, "result": "wrong", "correct_answer": "Was", "why": false, "days_ago": 0, "gave_up": true}
+
+      mistake_topics: (none)
+
+      topic_labels: w-questions
+    tool: list_topics
+    args: {}
+    next_question:
+      accepted_answers:
+      - einen
+      difficulty: A1
+      meaning_en: I have a dog and a cat.
+      prompt: Ich habe ___ Hund und eine Katze. (a)
+      theme: daily life
+      topic: articles
+      type: fill_gap
+  label:
+    correct_tool: null
+    terms_fit: null
+- id: 71a588ca9702
+  split: test
+  source: 20261206-082630-0ae70c4 old_mistakes seq 63 call 291ff280-78f8-44fb-b557-9e18bcb09612
+  item:
+    question_input: |-
+      answered_turns: 62
+
+      last_result: correct
+
+      recent_turns:
+      {"seq": 53, "type": "fill_gap", "difficulty": "A2", "topic": "dative prepositions", "prompt": "Ich wohne seit drei Jahren mit ___ Freund in einer kleinen Stadt. (my)", "learner_answer": "meinem", "result": "correct", "correct_answer": "meinem", "why": false, "days_ago": 0}
+      {"seq": 54, "type": "fill_gap", "difficulty": "A2", "topic": "accusative prepositions", "prompt": "Ich denke oft an ___ Familie in Italien. (my)", "learner_answer": "meine", "result": "correct", "correct_answer": "meine", "why": false, "days_ago": 0}
+      {"seq": 55, "type": "fill_gap", "difficulty": "B1", "topic": "separable verbs", "prompt": "Am Abend ___ ich oft früh im Bett. (schlafen)", "learner_answer": null, "result": "wrong", "correct_answer": "schlafe", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 56, "type": "fill_gap", "difficulty": "A2", "topic": "negation", "prompt": "Ich habe heute ___ Zeit für den Garten. (no)", "learner_answer": "keine", "result": "correct", "correct_answer": "keine", "why": false, "days_ago": 0}
+      {"seq": 57, "type": "fill_gap", "difficulty": "A2", "topic": "separable verbs", "prompt": "Am Samstag ___ ich oft im Supermarkt ein. (einkaufen)", "learner_answer": "kaufe", "result": "correct", "correct_answer": "kaufe", "why": false, "days_ago": 0}
+      {"seq": 58, "type": "translate", "difficulty": "A2", "topic": "word order", "prompt": "Tomorrow I am going to Berlin.", "learner_answer": "Morgen fahre ich nach Berlin.", "result": "correct", "correct_answer": "Morgen fahre ich nach Berlin.", "why": false, "days_ago": 0}
+      {"seq": 59, "type": "fill_gap", "difficulty": "B1", "topic": "modal verbs", "prompt": "Am Wochenende ___ ich lange schlafen. (want to)", "learner_answer": null, "result": "wrong", "correct_answer": "möchte", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 60, "type": "fill_gap", "difficulty": "A2", "topic": "separable verbs", "prompt": "Am Abend ___ ich oft im Restaurant mit Freunden aus. (ausgehen)", "learner_answer": "gehe", "result": "correct", "correct_answer": "gehe", "why": false, "days_ago": 0}
+      {"seq": 61, "type": "fill_gap", "difficulty": "B1", "topic": "modal verbs", "prompt": "Am Wochenende ___ ich gern lange im Park spazieren. (können)", "learner_answer": null, "result": "wrong", "correct_answer": "kann", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 62, "type": "fill_gap", "difficulty": "A2", "topic": "modal verbs", "prompt": "Ich ___ gut Klavier spielen. (can)", "learner_answer": "kann", "result": "correct", "correct_answer": "kann", "why": false, "days_ago": 0}
+
+      mistake_topics: (none)
+
+      topic_labels: modal verbs, separable verbs, word order, negation, accusative prepositions, dative prepositions, perfekt with haben, perfekt with sein, dative articles, present tense, articles accusative, w-questions, sein present, free writing, haben present
+    tool: list_topics
+    args: {}
+    next_question:
+      accepted_answers:
+      - möchte
+      - will
+      difficulty: B1
+      prompt: Am Wochenende ___ ich gern lange schlafen und dann frühstücken. (wollen)
+      theme: daily life
+      topic: modal verbs
+      type: fill_gap
+  label:
+    correct_tool: null
+    terms_fit: null
+- id: 2e6bd94ad2d9
+  split: dev
+  source: 20261206-083505-0ae70c4 long_history seq 110 call 2c970861-710e-4c62-add6-01468b16423d
+  item:
+    question_input: |-
+      answered_turns: 109
+
+      last_result: wrong (gave up)
+
+      recent_turns:
+      {"seq": 100, "type": "fill_gap", "difficulty": "A2", "topic": "perfekt with sein", "prompt": "Gestern ___ ich nach Hamburg gefahren.", "learner_answer": "bin", "result": "correct", "correct_answer": "bin", "why": false, "days_ago": 0}
+      {"seq": 101, "type": "fill_gap", "difficulty": "B1", "topic": "modal verbs", "prompt": "Im Büro ___ man die Tür nicht immer offen lassen. (dürfen)", "learner_answer": "darf", "result": "correct", "correct_answer": "darf", "why": false, "days_ago": 0}
+      {"seq": 102, "type": "fill_gap", "difficulty": "B1", "topic": "konjunktiv ii", "prompt": "Wenn ich mehr Zeit hätte, ___ ich jeden Tag Sport machen. (können)", "learner_answer": "könnte", "result": "correct", "correct_answer": "könnte", "why": false, "days_ago": 0}
+      {"seq": 103, "type": "fill_gap", "difficulty": "B1", "topic": "präteritum modal verbs", "prompt": "Als Kind ___ ich nicht schwimmen.", "learner_answer": "konnte", "result": "correct", "correct_answer": "konnte", "why": false, "days_ago": 0}
+      {"seq": 104, "type": "fill_gap", "difficulty": "B2", "topic": "passive voice", "prompt": "Der Bericht ___ bis Freitag von allen Abteilungen geschrieben. (sein)", "learner_answer": null, "result": "wrong", "correct_answer": "wird", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 105, "type": "fill_gap", "difficulty": "B1", "topic": "passive voice", "prompt": "Die Briefe ___ morgen von der Assistentin zur Post gebracht. (kommen)", "learner_answer": "werden", "result": "correct", "correct_answer": "werden", "why": false, "days_ago": 0}
+      {"seq": 106, "type": "fill_gap", "difficulty": "B1", "topic": "passive voice", "prompt": "Die Maschinen ___ jeden Abend vom Team gereinigt. (sein)", "learner_answer": "werden", "result": "correct", "correct_answer": "werden", "why": false, "days_ago": 0}
+      {"seq": 107, "type": "fill_gap", "difficulty": "B2", "topic": "passive voice", "prompt": "Die Präsentation ___ gestern vom Chef gelobt. (werden)", "learner_answer": null, "result": "wrong", "correct_answer": "wurde", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 108, "type": "fill_gap", "difficulty": "B1", "topic": "separable verbs", "prompt": "Am Morgen ___ ich meinen Computer ein. (einschalten)", "learner_answer": "schalte", "result": "correct", "correct_answer": "schalte", "why": false, "days_ago": 0}
+      {"seq": 109, "type": "fill_gap", "difficulty": "B2", "topic": "passive voice", "prompt": "Die Kunden ___ jeden Morgen von einem Mitarbeiter begrüßt. (sein)", "learner_answer": null, "result": "wrong", "correct_answer": "werden", "why": false, "days_ago": 0, "gave_up": true}
+
+      mistake_topics: (none)
+
+      topic_labels: passive voice, separable verbs, präteritum modal verbs, konjunktiv ii, modal verbs, perfekt with sein, perfekt with haben, dative prepositions, genitive, negation, subordinate clauses, adjective endings, relative clauses, dative articles, sein present, free writing, articles accusative, word order, present tense, w-questions, haben present
+    tool: search_turn_log
+    args: {}
+    next_question:
+      accepted_answers:
+      - werden
+      difficulty: B1
+      prompt: Die Termine ___ jede Woche vom Sekretariat geplant. (werden)
+      theme: work
+      topic: passive voice
+      type: fill_gap
+  label:
+    correct_tool: null
+    terms_fit: null
+- id: 0a07cb1561af
+  split: dev
+  source: 20261206-140722-e1c61a7-53c6 haben_sein seq 14 call 25ccb19b-573e-4c62-85b6-04b03304a3f8
+  item:
+    question_input: |-
+      answered_turns: 13
+
+      last_result: wrong (gave up)
+
+      recent_turns:
+      {"seq": 4, "type": "fill_gap", "difficulty": "A1", "topic": "possessive articles", "prompt": "Das ist ___ Mutter. Sie heißt Anna. (our)", "learner_answer": "unsere", "result": "correct", "correct_answer": "unsere", "why": false, "days_ago": 0}
+      {"seq": 5, "type": "fill_gap", "difficulty": "A1", "topic": "modal verbs", "prompt": "Ich ___ heute Abend nicht kommen. (can, negative)", "learner_answer": "kann", "result": "correct", "correct_answer": "kann", "why": false, "days_ago": 0}
+      {"seq": 6, "type": "fill_gap", "difficulty": "A1", "topic": "negation", "prompt": "Ich habe ___ Zeit. Morgen ist alles voll. (no)", "learner_answer": "keine", "result": "correct", "correct_answer": "keine", "why": false, "days_ago": 0}
+      {"seq": 7, "type": "fill_gap", "difficulty": "A2", "topic": "perfekt with haben", "prompt": "Gestern ___ ich lange geschlafen. (haben)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 8, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ ich Brot gekauft. (haben)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 9, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ wir zusammen Pizza gegessen. (we)", "learner_answer": null, "result": "wrong", "correct_answer": "haben", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 10, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ ich einen Film gesehen. (I)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 11, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ ich Kaffee getrunken. (I)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 12, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ ich Musik gehört. (I)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 13, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ ich mein Zimmer geputzt. (I)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+
+      mistake_topics: (none)
+
+      topic_labels: perfekt with haben, negation, modal verbs, possessive articles, separable verbs, articles, present tense
+    tool: list_topics
+    args: {}
+    next_question:
+      accepted_answers:
+      - stehe
+      difficulty: A1
+      prompt: Am Morgen ___ ich um sieben Uhr auf. (aufstehen)
+      theme: daily life
+      topic: present tense
+      type: fill_gap
+  label:
+    correct_tool: null
+    terms_fit: null
+- id: d8fa500fa1c2
+  split: dev
+  source: 20261206-164159-167bf46-4900 old_mistakes seq 58 call 751ddb82-5e7c-4c6b-a486-01473b527a6c
+  item:
+    question_input: |-
+      answered_turns: 57
+
+      last_result: wrong (gave up)
+
+      recent_turns:
+      {"seq": 48, "type": "fill_gap", "difficulty": "B1", "topic": "modal verbs", "prompt": "Am Montag ___ ich leider nicht kommen, ich habe Arbeit. (can)", "learner_answer": null, "result": "wrong", "correct_answer": "kann", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 49, "type": "fill_gap", "difficulty": "A2", "topic": "perfekt with haben", "prompt": "Gestern ___ ich lange geschlafen. (have)", "learner_answer": "habe", "result": "correct", "correct_answer": "habe", "why": false, "days_ago": 0}
+      {"seq": 50, "type": "fill_gap", "difficulty": "B1", "topic": "modal verbs", "prompt": "Du ___ morgen leider nicht zum Sport kommen, du bist krank. (can)", "learner_answer": null, "result": "wrong", "correct_answer": "kannst", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 51, "type": "fill_gap", "difficulty": "A2", "topic": "modal verbs", "prompt": "Ich ___ gut Englisch sprechen. (can, with ich)", "learner_answer": "kann", "result": "correct", "correct_answer": "kann", "why": false, "days_ago": 0}
+      {"seq": 52, "type": "fill_gap", "difficulty": "A2", "topic": "perfekt with sein", "prompt": "Letztes Jahr ___ ich mit meiner Familie nach Italien geflogen. (sein, with ich)", "learner_answer": "bin", "result": "correct", "correct_answer": "bin", "why": false, "days_ago": 0}
+      {"seq": 53, "type": "fill_gap", "difficulty": "B1", "topic": "word order", "prompt": "Am Abend ___ ich meine Freundin an. (anrufen)", "learner_answer": null, "result": "wrong", "correct_answer": "rufe", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 54, "type": "fill_gap", "difficulty": "A2", "topic": "modal verbs", "prompt": "Wir ___ heute Abend nicht ins Kino gehen, wir haben keine Zeit. (must, with wir)", "learner_answer": "können", "result": "correct", "correct_answer": "können", "why": false, "days_ago": 0}
+      {"seq": 55, "type": "fill_gap", "difficulty": "A2", "topic": "perfekt with sein", "prompt": "Gestern ___ wir früh nach Hause gefahren. (sein, with wir)", "learner_answer": "sind", "result": "correct", "correct_answer": "sind", "why": false, "days_ago": 0}
+      {"seq": 56, "type": "fill_gap", "difficulty": "A2", "topic": "separable verbs", "prompt": "Am Morgen ___ ich um sieben Uhr auf. (aufstehen)", "learner_answer": "stehe", "result": "correct", "correct_answer": "stehe", "why": false, "days_ago": 0}
+      {"seq": 57, "type": "translate", "difficulty": "B1", "topic": "modal verbs", "prompt": "I should call my boss before I leave the office today.", "learner_answer": null, "result": "wrong", "correct_answer": "Ich sollte meinen Chef anrufen, bevor ich heute das Büro verlasse.", "why": false, "days_ago": 0, "gave_up": true}
+
+      mistake_topics: (none)
+
+      topic_labels: modal verbs, separable verbs, perfekt with sein, word order, perfekt with haben, dative prepositions, dative articles, present tense, articles accusative, w-questions, sein present, free writing, haben present, negation
+    tool: list_topics
+    args: {}
+    next_question:
+      accepted_answers:
+      - unserem
+      difficulty: A2
+      meaning_en: After dinner we go for a walk in the park with our dog.
+      prompt: Nach dem Essen gehen wir mit ___ Hund im Park spazieren. (our)
+      theme: daily life
+      topic: dative prepositions
+      type: fill_gap
+  label:
+    correct_tool: null
+    terms_fit: null
+- id: d22a23da28ce
+  split: test
+  source: 20261206-140722-e1c61a7-53c6 long_history seq 92 call 058c0239-c389-48b1-a189-52ca07215c11
+  item:
+    question_input: |-
+      answered_turns: 91
+
+      last_result: correct
+
+      recent_turns:
+      {"seq": 82, "type": "fill_gap", "difficulty": "B1", "topic": "adjective endings", "prompt": "Ich kaufe einen ___ Pullover. (rot)", "learner_answer": "roten", "result": "correct", "correct_answer": "roten", "why": false, "days_ago": 0}
+      {"seq": 83, "type": "fill_gap", "difficulty": "B1", "topic": "adjective endings", "prompt": "Ich suche ein ___ Kleid für die Party. (new)", "learner_answer": "neues", "result": "correct", "correct_answer": "neues", "why": false, "days_ago": 0}
+      {"seq": 84, "type": "fill_gap", "difficulty": "B1", "topic": "subordinate clauses", "prompt": "Ich bleibe zu Hause, weil ich heute keine Zeit ___. (have)", "learner_answer": "habe", "result": "correct", "correct_answer": "habe", "why": false, "days_ago": 0}
+      {"seq": 85, "type": "fill_gap", "difficulty": "B1", "topic": "relative clauses", "prompt": "Der Kollege, ___ ich gestern getroffen habe, ist nett.", "learner_answer": "den", "result": "correct", "correct_answer": "den", "why": false, "days_ago": 0}
+      {"seq": 86, "type": "fill_gap", "difficulty": "B1", "topic": "dative articles", "prompt": "Wir fahren mit ___ Großeltern ans Meer. (our)", "learner_answer": "unseren", "result": "correct", "correct_answer": "unseren", "why": false, "days_ago": 0}
+      {"seq": 87, "type": "fill_gap", "difficulty": "B2", "topic": "genitive prepositions", "prompt": "Wegen ___ Krankheit ist die Chefin heute nicht im Büro. (seine)", "learner_answer": null, "result": "wrong", "correct_answer": "seiner", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 88, "type": "fill_gap", "difficulty": "B1", "topic": "separable verbs", "prompt": "Am Abend ___ ich meine Freundin an. (anrufen)", "learner_answer": "rufe", "result": "correct", "correct_answer": "rufe", "why": false, "days_ago": 0}
+      {"seq": 89, "type": "fill_gap", "difficulty": "B1", "topic": "modal verbs", "prompt": "Im Büro ___ wir heute länger bleiben, weil der Chef es so wünscht. (must)", "learner_answer": "müssen", "result": "correct", "correct_answer": "müssen", "why": false, "days_ago": 0}
+      {"seq": 90, "type": "fill_gap", "difficulty": "B2", "topic": "genitive prepositions", "prompt": "Trotz ___ Verspätung haben wir den Termin noch geschafft. (the)", "learner_answer": null, "result": "wrong", "correct_answer": "der", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 91, "type": "fill_gap", "difficulty": "B1", "topic": "genitive prepositions", "prompt": "Während ___ Pause gehen wir oft spazieren. (the)", "learner_answer": "der", "result": "correct", "correct_answer": "der", "why": false, "days_ago": 0}
+
+      mistake_topics: (none)
+
+      topic_labels: genitive prepositions, modal verbs, separable verbs, dative articles, relative clauses, subordinate clauses, adjective endings, dative prepositions, sein present, perfekt with sein, free writing, articles accusative, word order, perfekt with haben, present tense, w-questions, negation, haben present, präteritum modal verbs
+    tool: list_topics
+    args: {}
+    next_question:
+      accepted_answers:
+      - der
+      difficulty: B1
+      prompt: Nach ___ Arbeit gehe ich oft noch einkaufen. (work)
+      theme: daily life
+      topic: dative prepositions
+      type: fill_gap
+  label:
+    correct_tool: null
+    terms_fit: null
+- id: cbf316192173
+  split: test
+  source: 20261206-083505-0ae70c4 struggling seq 15 call 64c5bcb0-321c-4d7d-a8bb-ce55dc0be815
+  item:
+    question_input: |-
+      answered_turns: 14
+
+      last_result: correct
+
+      recent_turns:
+      {"seq": 5, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "___ kommst du heute zur Schule? (how)", "learner_answer": null, "result": "wrong", "correct_answer": "Wie", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 6, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "___ wohnst du? (where)", "learner_answer": null, "result": "wrong", "correct_answer": "Wo", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 7, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "___ ist das? Das ist mein Buch. (what)", "learner_answer": null, "result": "wrong", "correct_answer": "Was", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 8, "type": "fill_gap", "difficulty": "A1", "topic": "w-questions", "prompt": "Du hast heute Hunger. ___ isst du gern zum Frühstück? (what)", "learner_answer": null, "result": "wrong", "correct_answer": "Was", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 9, "type": "fill_gap", "difficulty": "A1", "topic": "articles", "prompt": "Ich habe ___ Hund und eine Katze. (a)", "learner_answer": null, "result": "wrong", "correct_answer": "einen", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 10, "type": "fill_gap", "difficulty": "A1", "topic": "articles", "prompt": "Das ist ___ Tisch. (the)", "learner_answer": null, "result": "wrong", "correct_answer": "der", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 11, "type": "fill_gap", "difficulty": "A1", "topic": "articles", "prompt": "Das ist ___ Stuhl. (my)", "learner_answer": "mein", "result": "correct", "correct_answer": "mein", "why": false, "days_ago": 0}
+      {"seq": 12, "type": "fill_gap", "difficulty": "A1", "topic": "articles", "prompt": "Ich trinke jeden Morgen ___ Kaffee. (a)", "learner_answer": "einen", "result": "correct", "correct_answer": "einen", "why": false, "days_ago": 0}
+      {"seq": 13, "type": "fill_gap", "difficulty": "A1", "topic": "articles", "prompt": "Ich habe ___ Schwester. (my)", "learner_answer": "meine", "result": "correct", "correct_answer": "meine", "why": false, "days_ago": 0}
+      {"seq": 14, "type": "fill_gap", "difficulty": "A1", "topic": "articles", "prompt": "Ich habe ___ Katze und einen Hund. (a)", "learner_answer": "eine", "result": "correct", "correct_answer": "eine", "why": false, "days_ago": 0}
+
+      mistake_topics: (none)
+
+      topic_labels: articles, w-questions
+    tool: list_topics
+    args: {}
+    next_question:
+      accepted_answers:
+      - mein
+      difficulty: A1
+      meaning_en: That is my brother. His name is Tom.
+      prompt: Das ist ___ Bruder. Er heißt Tom. (my)
+      theme: family
+      topic: possessive articles
+      type: fill_gap
+  label:
+    correct_tool: null
+    terms_fit: null
+- id: 5613bdd355f6
+  split: test
+  source: 20261206-082630-0ae70c4 old_mistakes seq 63 call 291ff280-78f8-44fb-b557-9e18bcb09612
+  item:
+    question_input: |-
+      answered_turns: 62
+
+      last_result: correct
+
+      recent_turns:
+      {"seq": 53, "type": "fill_gap", "difficulty": "A2", "topic": "dative prepositions", "prompt": "Ich wohne seit drei Jahren mit ___ Freund in einer kleinen Stadt. (my)", "learner_answer": "meinem", "result": "correct", "correct_answer": "meinem", "why": false, "days_ago": 0}
+      {"seq": 54, "type": "fill_gap", "difficulty": "A2", "topic": "accusative prepositions", "prompt": "Ich denke oft an ___ Familie in Italien. (my)", "learner_answer": "meine", "result": "correct", "correct_answer": "meine", "why": false, "days_ago": 0}
+      {"seq": 55, "type": "fill_gap", "difficulty": "B1", "topic": "separable verbs", "prompt": "Am Abend ___ ich oft früh im Bett. (schlafen)", "learner_answer": null, "result": "wrong", "correct_answer": "schlafe", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 56, "type": "fill_gap", "difficulty": "A2", "topic": "negation", "prompt": "Ich habe heute ___ Zeit für den Garten. (no)", "learner_answer": "keine", "result": "correct", "correct_answer": "keine", "why": false, "days_ago": 0}
+      {"seq": 57, "type": "fill_gap", "difficulty": "A2", "topic": "separable verbs", "prompt": "Am Samstag ___ ich oft im Supermarkt ein. (einkaufen)", "learner_answer": "kaufe", "result": "correct", "correct_answer": "kaufe", "why": false, "days_ago": 0}
+      {"seq": 58, "type": "translate", "difficulty": "A2", "topic": "word order", "prompt": "Tomorrow I am going to Berlin.", "learner_answer": "Morgen fahre ich nach Berlin.", "result": "correct", "correct_answer": "Morgen fahre ich nach Berlin.", "why": false, "days_ago": 0}
+      {"seq": 59, "type": "fill_gap", "difficulty": "B1", "topic": "modal verbs", "prompt": "Am Wochenende ___ ich lange schlafen. (want to)", "learner_answer": null, "result": "wrong", "correct_answer": "möchte", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 60, "type": "fill_gap", "difficulty": "A2", "topic": "separable verbs", "prompt": "Am Abend ___ ich oft im Restaurant mit Freunden aus. (ausgehen)", "learner_answer": "gehe", "result": "correct", "correct_answer": "gehe", "why": false, "days_ago": 0}
+      {"seq": 61, "type": "fill_gap", "difficulty": "B1", "topic": "modal verbs", "prompt": "Am Wochenende ___ ich gern lange im Park spazieren. (können)", "learner_answer": null, "result": "wrong", "correct_answer": "kann", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 62, "type": "fill_gap", "difficulty": "A2", "topic": "modal verbs", "prompt": "Ich ___ gut Klavier spielen. (can)", "learner_answer": "kann", "result": "correct", "correct_answer": "kann", "why": false, "days_ago": 0}
+
+      mistake_topics: (none)
+
+      topic_labels: modal verbs, separable verbs, word order, negation, accusative prepositions, dative prepositions, perfekt with haben, perfekt with sein, dative articles, present tense, articles accusative, w-questions, sein present, free writing, haben present
+    tool: search_turn_log
+    args:
+      limit: 10
+      result: wrong
+    next_question:
+      accepted_answers:
+      - möchte
+      - will
+      difficulty: B1
+      prompt: Am Wochenende ___ ich gern lange schlafen und dann frühstücken. (wollen)
+      theme: daily life
+      topic: modal verbs
+      type: fill_gap
+  label:
+    correct_tool: null
+    terms_fit: null
+- id: 1f96a410ad96
+  split: test
+  source: 20261206-164159-167bf46-4900 struggling seq 17 call e7b67ab0-0456-4efa-886b-e601710409cd
+  item:
+    question_input: |-
+      answered_turns: 16
+
+      last_result: correct
+
+      recent_turns:
+      {"seq": 7, "type": "fill_gap", "difficulty": "A1", "topic": "separable verbs", "prompt": "Am Wochenende ___ wir spät auf. (aufstehen)", "learner_answer": null, "result": "wrong", "correct_answer": "stehen", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 8, "type": "fill_gap", "difficulty": "A1", "topic": "present tense", "prompt": "Du ___ aus Indien.", "learner_answer": null, "result": "wrong", "correct_answer": "kommst", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 9, "type": "fill_gap", "difficulty": "A1", "topic": "sein present", "prompt": "Sie ___ Krankenschwester.", "learner_answer": null, "result": "wrong", "correct_answer": "ist", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 10, "type": "fill_gap", "difficulty": "A1", "topic": "sein present", "prompt": "Wir ___ zu Hause. (at home)", "learner_answer": null, "result": "wrong", "correct_answer": "sind", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 11, "type": "fill_gap", "difficulty": "A1", "topic": "haben present", "prompt": "Ich ___ heute keine Zeit. (have)", "learner_answer": "habe", "result": "correct", "correct_answer": "habe", "why": false, "days_ago": 0}
+      {"seq": 12, "type": "fill_gap", "difficulty": "A1", "topic": "present tense", "prompt": "Am Abend ___ wir gern Fernsehen. (gucken)", "learner_answer": "sehen", "result": "correct", "correct_answer": "sehen", "why": false, "days_ago": 0}
+      {"seq": 13, "type": "fill_gap", "difficulty": "A1", "topic": "present tense", "prompt": "Am Morgen ___ ich einen Kaffee. (trinken)", "learner_answer": "trinke", "result": "correct", "correct_answer": "trinke", "why": false, "days_ago": 0}
+      {"seq": 14, "type": "fill_gap", "difficulty": "A1", "topic": "present tense", "prompt": "Am Samstag ___ ich um neun Uhr auf. (aufstehen)", "learner_answer": "stehe", "result": "correct", "correct_answer": "stehe", "why": false, "days_ago": 0}
+      {"seq": 15, "type": "fill_gap", "difficulty": "A1", "topic": "negation", "prompt": "Ich habe ___ Geschwister. (no, none)", "learner_answer": "keine", "result": "correct", "correct_answer": "keine", "why": false, "days_ago": 0}
+      {"seq": 16, "type": "fill_gap", "difficulty": "A1", "topic": "articles", "prompt": "Im Supermarkt kaufe ich ___ Apfel. (an)", "learner_answer": "einen", "result": "correct", "correct_answer": "einen", "why": false, "days_ago": 0}
+
+      mistake_topics: possessive articles
+
+      topic_labels: articles, negation, present tense, haben present, sein present, separable verbs, possessive articles
+
+      rejected_question: {"type":"fill_gap","difficulty":"A1","topic":"possessive articles","theme":"family","prompt":"Das ist ___ Bruder. (my)","meaning_en":"That is my brother.","accepted_answers":["mein"]}
+
+      rejected_because: the learner saw the same question in the last 20 turns
+    tool: list_topics
+    args: {}
+    next_question:
+      accepted_answers:
+      - ihre
+      difficulty: A1
+      meaning_en: That is her sister.
+      prompt: Das ist ___ Schwester. (her)
+      theme: family
+      topic: possessive articles
+      type: fill_gap
+  label:
+    correct_tool: null
+    terms_fit: null
+- id: af205957d841
+  split: dev
+  source: 20261206-140722-e1c61a7-53c6 haben_sein seq 20 call 21e5ce14-ac00-4a19-89a9-c141dded16c9
+  item:
+    question_input: |-
+      answered_turns: 19
+
+      last_result: wrong (gave up)
+
+      recent_turns:
+      {"seq": 10, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ ich einen Film gesehen. (I)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 11, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ ich Kaffee getrunken. (I)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 12, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ ich Musik gehört. (I)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 13, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ ich mein Zimmer geputzt. (I)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 14, "type": "fill_gap", "difficulty": "A1", "topic": "separable verbs", "prompt": "Am Abend ___ ich meine Freundin an. (anrufen)", "learner_answer": "rufe", "result": "correct", "correct_answer": "rufe", "why": false, "days_ago": 0}
+      {"seq": 15, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ ich lange im Park gespielt. (I)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 16, "type": "fill_gap", "difficulty": "A1", "topic": "separable verbs", "prompt": "Am Sonntag ___ wir spät auf. (aufstehen)", "learner_answer": "stehen", "result": "correct", "correct_answer": "stehen", "why": false, "days_ago": 0}
+      {"seq": 17, "type": "fill_gap", "difficulty": "A1", "topic": "modal verbs", "prompt": "Ich ___ heute nicht arbeiten, ich bin krank. (want to)", "learner_answer": "möchte", "result": "correct", "correct_answer": "möchte", "why": false, "days_ago": 0}
+      {"seq": 18, "type": "fill_gap", "difficulty": "A2", "topic": "perfekt with sein", "prompt": "Letzten Sommer ___ wir nach Italien gefahren. (we)", "learner_answer": null, "result": "wrong", "correct_answer": "sind", "why": false, "days_ago": 0, "gave_up": true}
+      {"seq": 19, "type": "fill_gap", "difficulty": "A1", "topic": "perfekt with haben", "prompt": "Gestern ___ ich lange gearbeitet. (I)", "learner_answer": null, "result": "wrong", "correct_answer": "habe", "why": false, "days_ago": 0, "gave_up": true}
+
+      mistake_topics: (none)
+
+      topic_labels: perfekt with haben, perfekt with sein, modal verbs, separable verbs, negation, possessive articles, articles, present tense
+    tool: list_topics
+    args: {}
+    next_question:
+      accepted_answers:
+      - trinke
+      difficulty: A1
+      meaning_en: In the morning I drink coffee.
+      prompt: Am Morgen ___ ich Kaffee. (trinken)
+      theme: daily life
+      topic: present tense
+      type: fill_gap
+  label:
+    correct_tool: null
+    terms_fit: null

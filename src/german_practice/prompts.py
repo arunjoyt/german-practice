@@ -15,10 +15,11 @@ class Prompt:
 class Prompts(dict[str, Prompt]):
     @classmethod
     def load(cls, directory: Path) -> "Prompts":
-        return cls({name: _read(directory / f"{name}.md") for name in CALLS})
+        return cls({name: read_prompt(directory / f"{name}.md") for name in CALLS})
 
 
-def _read(path: Path) -> Prompt:
+def read_prompt(path: Path) -> Prompt:
+    """Read one prompt file. The evals also read their judge prompts with it."""
     first, _, rest = path.read_text(encoding="utf-8").partition("\n")
     key, _, version = first.partition(":")
     if key.strip() != "version" or not version.strip():

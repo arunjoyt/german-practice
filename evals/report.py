@@ -47,7 +47,7 @@ def _metrics(transcripts: list[Transcript]) -> list[str]:
     lines = [
         "## Metrics",
         "",
-        "Code metrics of SPEC §11. The judge metrics come in slice 6.",
+        "Code metrics of SPEC §11. The judge metrics come in a later slice.",
         "",
         "| Metric | Value | Std dev | Target | Data |",
         "|---|---|---|---|---|",

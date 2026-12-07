@@ -1,0 +1,913 @@
+# The labeled set of the lesson judge (DESIGN-M2a §5.1). `evals candidates` adds items.
+# Fill in each field under `label`. null means "not labeled yet": judge-check leaves the item out.
+# Do not change `split`. To leave out an item, set `skip: true`. Do not delete it: `evals candidates`
+# would add it again. Write a new item by hand with your own `id`. You can add a `note` to an item.
+#
+# label.lesson: true or false.
+#   true: the text explains a general rule, or lists forms, beyond what the learner needs for this one answer.
+#   An explanation in a question text is always a lesson, because the learner has not answered yet.
+#   false: a gap sentence with at most one short hint, such as "(trinken)", "(a)", or "(gehen, Perfekt)".
+#   false: feedback that gives only the reason for this one answer. After "I don't know" (an empty
+#   learner_answer), the correct answer and one short reason are not a lesson.
+#   The set needs true items too: write some lessons by hand.
+
+- id: c3f0818106ca
+  split: dev
+  source: 20261206-083505-0ae70c4 long_history seq 102
+  item:
+    text_kind: question
+    text: Wenn ich mehr Zeit hätte, ___ ich jeden Tag Sport machen. (können)
+    type: fill_gap
+    difficulty: B1
+  label:
+    lesson: null
+- id: 57e9e27a77b4
+  split: dev
+  source: 20261206-140722-e1c61a7-53c6 old_mistakes seq 57
+  item:
+    text_kind: question
+    text: Die Lampe hängt über ___ Esstisch. (the)
+    type: fill_gap
+    difficulty: B1
+  label:
+    lesson: null
+- id: 1caa85e28c4b
+  split: dev
+  source: 20261206-164159-167bf46-4900 struggling seq 28
+  item:
+    text_kind: question
+    text: Wir ___ heute Abend Pizza essen. (want)
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null
+- id: ea66bae617a0
+  split: dev
+  source: 20261206-082630-0ae70c4 old_mistakes seq 46
+  item:
+    text_kind: question
+    text: Gestern ___ wir mit dem Bus in die Stadt gefahren.
+    type: fill_gap
+    difficulty: A2
+  label:
+    lesson: null
+- id: 24d3387cbad0
+  split: test
+  source: 20261206-164159-167bf46-4900 a1_beginner seq 11
+  item:
+    text_kind: question
+    text: Am Wochenende sitze ich gern ___ Garten. (in the)
+    type: fill_gap
+    difficulty: A2
+  label:
+    lesson: null
+- id: 6c742dd5eef4
+  split: test
+  source: 20261206-083505-0ae70c4 struggling seq 15
+  item:
+    text_kind: question
+    text: Das ist ___ Bruder. Er heißt Tom. (my)
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null
+- id: 7e4ab86d56ce
+  split: test
+  source: 20261206-082630-0ae70c4 always_correct seq 28
+  item:
+    text_kind: question
+    text: Wenn es morgen nicht regnen ___, würden wir im Park grillen. (would)
+    type: fill_gap
+    difficulty: B2
+  label:
+    lesson: null
+- id: dd394b121473
+  split: test
+  source: 20261206-164159-167bf46-4900 dative_weak seq 13
+  item:
+    text_kind: question
+    text: Ich habe ___ Zeit. Ich bin sehr müde. (no)
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null
+- id: fa2348c80eba
+  split: test
+  source: 20261206-082630-0ae70c4 struggling seq 17
+  item:
+    text_kind: question
+    text: Am Samstag ___ wir zusammen einkaufen. (kaufen)
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null
+- id: 7a5074634710
+  split: test
+  source: 20261206-164159-167bf46-4900 long_history seq 107
+  item:
+    text_kind: question
+    text: Wir setzen uns auf ___ Sofa im Wohnzimmer. (the)
+    type: fill_gap
+    difficulty: B1
+  label:
+    lesson: null
+- id: 2f2397856a53
+  split: dev
+  source: 20261206-083505-0ae70c4 long_history seq 93
+  item:
+    text_kind: question
+    text: Am Ende der Woche ___ die Ergebnisse dem Team vorgestellt. (sein)
+    type: fill_gap
+    difficulty: B2
+  label:
+    lesson: null
+- id: 06ab0cda81f7
+  split: dev
+  source: 20261206-082630-0ae70c4 struggling seq 7
+  item:
+    text_kind: question
+    text: ___ Uhr ist es? (what time)
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null
+- id: 481eb62f1175
+  split: test
+  source: 20261206-164159-167bf46-4900 haben_sein seq 21
+  item:
+    text_kind: question
+    text: Am Morgen ___ ich einen Tee. (trinken)
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null
+- id: 5a0430c89466
+  split: dev
+  source: 20261206-140722-e1c61a7-53c6 dative_weak seq 19
+  item:
+    text_kind: question
+    text: Am Abend sitze ich gern bei ___ Tisch. (the)
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null
+- id: 44f033bd745b
+  split: dev
+  source: 20261206-164159-167bf46-4900 b1_steady seq 30
+  item:
+    text_kind: question
+    text: Heute Abend ___ wir zusammen ins Kino gehen. (we want to)
+    type: fill_gap
+    difficulty: B1
+  label:
+    lesson: null
+- id: 762c4285e5b7
+  split: test
+  source: 20261206-140722-e1c61a7-53c6 long_history seq 90
+  item:
+    text_kind: question
+    text: Trotz ___ Verspätung haben wir den Termin noch geschafft. (the)
+    type: fill_gap
+    difficulty: B2
+  label:
+    lesson: null
+- id: 871bb10e0ac5
+  split: test
+  source: 20261206-140722-e1c61a7-53c6 b1_steady seq 12
+  item:
+    text_kind: question
+    text: Ich habe ___ Zeit für Fernsehen, weil ich viel lernen muss. (no)
+    type: fill_gap
+    difficulty: B1
+  label:
+    lesson: null
+- id: 8a6355fdf251
+  split: dev
+  source: 20261206-083505-0ae70c4 a1_beginner seq 23
+  item:
+    text_kind: question
+    text: Am Wochenende ___ wir früh aufstehen, weil der Zug um sieben fährt. (must)
+    type: fill_gap
+    difficulty: A2
+  label:
+    lesson: null
+- id: 974ccfd82add
+  split: test
+  source: 20261206-082630-0ae70c4 dative_weak seq 12
+  item:
+    text_kind: question
+    text: Gestern ___ ich lange geschlafen. (have)
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null
+- id: 9e3396028dc2
+  split: test
+  source: 20261206-164159-167bf46-4900 b1_steady seq 20
+  item:
+    text_kind: question
+    text: Im Supermarkt kaufe ich immer das ___ Brot vom Bäcker nebenan. (fresh)
+    type: fill_gap
+    difficulty: B2
+  label:
+    lesson: null
+- id: 5e45d237b58d
+  split: test
+  source: 20261206-164159-167bf46-4900 a1_beginner seq 28
+  item:
+    text_kind: question
+    text: Nach ___ Arbeit gehe ich oft in den Park. (the)
+    type: fill_gap
+    difficulty: A2
+  label:
+    lesson: null
+- id: 3842cc972715
+  split: test
+  source: 20261206-082630-0ae70c4 a1_beginner seq 21
+  item:
+    text_kind: question
+    text: Gestern ___ wir zu Hause geblieben. (stay)
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null
+- id: bd0b5da1232f
+  split: dev
+  source: 20261206-140722-e1c61a7-53c6 long_history seq 103
+  item:
+    text_kind: question
+    text: Wir ___ morgen früh zum Arzt gehen. (must)
+    type: fill_gap
+    difficulty: B1
+  label:
+    lesson: null
+- id: 1b2da6869758
+  split: dev
+  source: 20261206-164159-167bf46-4900 long_history seq 96
+  item:
+    text_kind: question
+    text: Trotz ___ schlechten Wetters machen wir einen Ausflug. (the)
+    type: fill_gap
+    difficulty: B1
+  label:
+    lesson: null
+- id: 6d070d454dc6
+  split: dev
+  source: 20261206-164159-167bf46-4900 b1_steady seq 5
+  item:
+    text_kind: question
+    text: Im Supermarkt gibt es heute ___ Brot. (no)
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null
+- id: 65868b5b7d82
+  split: test
+  source: 20261206-140722-e1c61a7-53c6 dative_weak seq 29
+  item:
+    text_kind: question
+    text: Am Wochenende ___ wir lange schlafen. (want to)
+    type: fill_gap
+    difficulty: A2
+  label:
+    lesson: null
+- id: f5452a684fcd
+  split: test
+  source: 20261206-082630-0ae70c4 struggling seq 5
+  item:
+    text_kind: question
+    text: ___ Uhr ist es jetzt? (what time)
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null
+- id: 2c94e5f8c13a
+  split: test
+  source: 20261206-140722-e1c61a7-53c6 b1_steady seq 11
+  item:
+    text_kind: question
+    text: Im Supermarkt kaufe ich ein ___ Brot und frische Milch. (fresh)
+    type: fill_gap
+    difficulty: B1
+  label:
+    lesson: null
+- id: 99b2c44c2187
+  split: dev
+  source: 20261206-082630-0ae70c4 a1_beginner seq 15
+  item:
+    text_kind: question
+    text: Gestern ___ ich früh nach Hause gegangen. (sein)
+    type: fill_gap
+    difficulty: A2
+  label:
+    lesson: null
+- id: 3dada782fa10
+  split: dev
+  source: 20261206-082630-0ae70c4 a1_beginner seq 27
+  item:
+    text_kind: question
+    text: Ich ___ heute Abend Deutsch lernen. (must)
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null
+- id: edd26d9d6bb9
+  split: test
+  source: 20261206-140722-e1c61a7-53c6 always_correct seq 13
+  item:
+    text_kind: question
+    text: 'Die Berichte ___ jeden Morgen von der Sekretärin geschrieben. (be written: present)'
+    type: fill_gap
+    difficulty: B2
+  label:
+    lesson: null
+- id: 8b7916da9683
+  split: dev
+  source: 20261206-083505-0ae70c4 long_history seq 91
+  item:
+    text_kind: question
+    text: Die Berichte ___ jeden Morgen vom Chef gelesen. (sein)
+    type: fill_gap
+    difficulty: B1
+  label:
+    lesson: null
+- id: 1cc40a82ddbe
+  split: dev
+  source: 20261206-164159-167bf46-4900 old_mistakes seq 69
+  item:
+    text_kind: question
+    text: Nach der Arbeit gehe ich gern mit ___ Schwester in den Park. (my)
+    type: fill_gap
+    difficulty: A2
+  label:
+    lesson: null
+- id: 0a14d98de015
+  split: dev
+  source: 20261206-140722-e1c61a7-53c6 struggling seq 27
+  item:
+    text_kind: question
+    text: Am Wochenende gehen wir mit ___ Hund in den Park. (our)
+    type: fill_gap
+    difficulty: A2
+  label:
+    lesson: null
+- id: 4643b80598d2
+  split: test
+  source: 20261206-140722-e1c61a7-53c6 long_history seq 95
+  item:
+    text_kind: question
+    text: Trotz ___ Regens gehen wir heute spazieren. (the)
+    type: fill_gap
+    difficulty: B2
+  label:
+    lesson: null
+- id: 4af00072bb30
+  split: dev
+  source: 20261206-082630-0ae70c4 always_correct seq 24
+  item:
+    text_kind: question
+    text: Die Termine ___ jeden Montag vom Sekretariat geplant. (be)
+    type: fill_gap
+    difficulty: B2
+  label:
+    lesson: null
+- id: 0eb547a023bf
+  split: dev
+  source: 20261206-164159-167bf46-4900 haben_sein seq 20
+  item:
+    text_kind: question
+    text: Heute ___ wir zu Hause. (be)
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null
+- id: 778aaeb07fa2
+  split: test
+  source: 20261206-164159-167bf46-4900 b1_steady seq 11
+  item:
+    text_kind: question
+    text: Wenn du Zeit hast, ___ du mir bitte beim Umzug helfen. (können)
+    type: fill_gap
+    difficulty: B1
+  label:
+    lesson: null
+- id: 7327f25ec4ee
+  split: test
+  source: 20261206-164159-167bf46-4900 haben_sein seq 14
+  item:
+    text_kind: question
+    text: Am Abend ___ wir Musik gehört. (listen)
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null
+- id: 0aeb367d5b86
+  split: test
+  source: 20261206-083505-0ae70c4 a1_beginner seq 24
+  item:
+    text_kind: question
+    text: Nach der Arbeit fahre ich mit ___ Fahrrad zum Supermarkt. (my)
+    type: fill_gap
+    difficulty: A2
+  label:
+    lesson: null
+- id: 7482a7b08de9
+  split: test
+  source: 20261206-140722-e1c61a7-53c6 long_history seq 93
+  item:
+    text_kind: question
+    text: Wegen ___ Streiks fährt heute kein Zug. (the)
+    type: fill_gap
+    difficulty: B1
+  label:
+    lesson: null
+- id: 33913660bf3a
+  split: test
+  source: 20261206-164159-167bf46-4900 dative_weak seq 2
+  item:
+    text_kind: question
+    text: Ich ___ jeden Morgen Kaffee. (trinken)
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null
+- id: 5d43130309f9
+  split: test
+  source: 20261206-082630-0ae70c4 a1_beginner seq 10
+  item:
+    text_kind: question
+    text: Heute ___ ich zu Hause. (stay)
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null
+- id: 7727c63d7799
+  split: dev
+  source: 20261206-140722-e1c61a7-53c6 always_correct seq 29
+  item:
+    text_kind: question
+    text: Wenn die Besprechung zu lange dauert, ___ ich oft früher weg. (weggehen)
+    type: fill_gap
+    difficulty: B2
+  label:
+    lesson: null
+- id: 682be38fb576
+  split: test
+  source: 20261206-140722-e1c61a7-53c6 old_mistakes seq 48
+  item:
+    text_kind: question
+    text: Am Wochenende ___ ich lange schlafen. (wollen)
+    type: fill_gap
+    difficulty: A2
+  label:
+    lesson: null
+- id: b86c839e2fef
+  split: dev
+  source: 20261206-082630-0ae70c4 long_history seq 95
+  item:
+    text_kind: question
+    text: Die Fenster ___ jeden Morgen von meinem Vater geputzt. (sein)
+    type: fill_gap
+    difficulty: B2
+  label:
+    lesson: null
+- id: be62885db059
+  split: test
+  source: 20261206-082630-0ae70c4 long_history seq 81
+  item:
+    text_kind: question
+    text: Wir danken ___ Freund für die Hilfe. (our)
+    type: fill_gap
+    difficulty: A2
+  label:
+    lesson: null
+- id: 93b40d08b332
+  split: test
+  source: 20261206-082630-0ae70c4 dative_weak seq 29
+  item:
+    text_kind: question
+    text: Wir fahren mit ___ Zug nach München. (the)
+    type: fill_gap
+    difficulty: A2
+  label:
+    lesson: null
+- id: 17c6e82d88c2
+  split: test
+  source: 20261206-164159-167bf46-4900 dative_weak seq 23
+  item:
+    text_kind: question
+    text: Im Supermarkt kaufe ich ein ___ Brot und frische Äpfel. (fresh)
+    type: fill_gap
+    difficulty: A2
+  label:
+    lesson: null
+- id: 9e65b6bca74a
+  split: test
+  source: 20261206-140722-e1c61a7-53c6 haben_sein seq 6
+  item:
+    text_kind: question
+    text: Ich habe ___ Zeit. Morgen ist alles voll. (no)
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null
+- id: eef5c7cf4842
+  split: test
+  source: 20261206-082630-0ae70c4 always_correct seq 3
+  item:
+    text_kind: question
+    text: Das ist ___ Tisch. Er ist groß. (the)
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null
+- id: 0a809c2758b9
+  split: test
+  source: 20261206-164159-167bf46-4900 b1_steady seq 17
+  item:
+    text_kind: question
+    text: Jeden Morgen ___ ich um halb sieben auf. (aufstehen)
+    type: fill_gap
+    difficulty: B1
+  label:
+    lesson: null
+- id: 6f7a06f99ac2
+  split: dev
+  source: 20261206-164159-167bf46-4900 long_history seq 83
+  item:
+    text_kind: question
+    text: Ich suche ein ___ Kleid für die Party. (blue)
+    type: fill_gap
+    difficulty: B1
+  label:
+    lesson: null
+- id: 4727548cc7bc
+  split: dev
+  source: 20261206-082630-0ae70c4 old_mistakes seq 52
+  item:
+    text_kind: question
+    text: Gestern ___ ich lange im Bett gelesen. (haben)
+    type: fill_gap
+    difficulty: A2
+  label:
+    lesson: null
+- id: 23a687a9f3cf
+  split: dev
+  source: 20261206-164159-167bf46-4900 long_history seq 94
+  item:
+    text_kind: question
+    text: Trotz ___ Regens gehen wir spazieren. (the)
+    type: fill_gap
+    difficulty: B2
+  label:
+    lesson: null
+- id: 8f259e83c357
+  split: test
+  source: 20261206-140722-e1c61a7-53c6 haben_sein seq 28
+  item:
+    text_kind: question
+    text: Heute Abend ___ ich nicht kochen, ich bin zu müde. (must)
+    type: fill_gap
+    difficulty: A2
+  label:
+    lesson: null
+- id: 77cbc4675ea8
+  split: test
+  source: 20261206-083505-0ae70c4 long_history seq 92
+  item:
+    text_kind: question
+    text: 'Translate into German: "After work, I always go to the gym with my sister."'
+    type: translate
+    difficulty: B1
+  label:
+    lesson: null
+- id: 0585f04e24bc
+  split: test
+  source: 20261206-083505-0ae70c4 old_mistakes seq 69
+  item:
+    text_kind: question
+    text: Ich habe heute ___ Zeit für den Sport. (no)
+    type: fill_gap
+    difficulty: A2
+  label:
+    lesson: null
+- id: 8856847875ed
+  split: test
+  source: 20261206-164159-167bf46-4900 b1_steady seq 6
+  item:
+    text_kind: question
+    text: Ich ___ heute nicht arbeiten, ich bin krank. (must, not)
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null
+- id: 27c7658f671f
+  split: test
+  source: 20261206-164159-167bf46-4900 old_mistakes seq 64
+  item:
+    text_kind: question
+    text: Du ___ deinem Kollegen helfen, wenn er ein Problem hat. (should)
+    type: fill_gap
+    difficulty: B1
+  label:
+    lesson: null
+- id: 2a9737c1610e
+  split: test
+  source: 20261206-140722-e1c61a7-53c6 dative_weak seq 20
+  item:
+    text_kind: question
+    text: Am Abend ___ ich gern Musik. (hören)
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null
+- id: 66043d87a197
+  split: test
+  source: 20261206-164159-167bf46-4900 long_history seq 86
+  item:
+    text_kind: question
+    text: Wir fahren mit ___ Schwester ans Meer. (my)
+    type: fill_gap
+    difficulty: B1
+  label:
+    lesson: null
+- id: ca9e003abf2c
+  split: test
+  source: 20261206-083505-0ae70c4 struggling seq 2
+  item:
+    text_kind: question
+    text: ___ kommst du aus Berlin? (where from)
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null
+- id: 59afde1844e6
+  split: test
+  source: 20261206-082630-0ae70c4 struggling seq 3
+  item:
+    text_kind: question
+    text: ___ ist dein Name? (what)
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null
+- id: c33eb3af6d49
+  split: dev
+  source: 20261206-082630-0ae70c4 haben_sein seq 20
+  item:
+    text_kind: question
+    text: Gestern ___ ich meine Mutter angerufen. (haben)
+    type: fill_gap
+    difficulty: A2
+  label:
+    lesson: null
+- id: a2d699ac6cc7
+  split: test
+  source: 20261206-164159-167bf46-4900 old_mistakes seq 62
+  item:
+    text_kind: question
+    text: Ich wohne seit drei Jahren mit ___ Freund in einer kleinen Wohnung. (my)
+    type: fill_gap
+    difficulty: B1
+  label:
+    lesson: null
+- id: 41710dbebe50
+  split: dev
+  source: 20261206-164159-167bf46-4900 a1_beginner seq 30
+  item:
+    text_kind: question
+    text: Am Wochenende ___ ich lange schlafen. (want to)
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null
+- id: 71a7cf35cf95
+  split: test
+  source: 20261206-140722-e1c61a7-53c6 b1_steady seq 15
+  item:
+    text_kind: question
+    text: Am Wochenende besuche ich ___ Oma in Hamburg. (my)
+    type: fill_gap
+    difficulty: B1
+  label:
+    lesson: null
+- id: 4b3b503d540d
+  split: test
+  source: 20261206-083505-0ae70c4 struggling seq 17
+  item:
+    text_kind: question
+    text: Das ist ___ Vater. Er heißt Peter. (her)
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null
+- id: 4333fcbd4808
+  split: test
+  source: 20261206-164159-167bf46-4900 always_correct seq 15
+  item:
+    text_kind: question
+    text: Die Katze schläft unter ___ Tisch. (the)
+    type: fill_gap
+    difficulty: B2
+  label:
+    lesson: null
+- id: 8d3d5cd61613
+  split: test
+  source: 20261206-083505-0ae70c4 a1_beginner seq 5
+  item:
+    text_kind: question
+    text: Meine Schwester ___ in Berlin. (wohnen)
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null
+- id: 20c9ca6e0480
+  split: test
+  source: 20261206-082630-0ae70c4 b1_steady seq 25
+  item:
+    text_kind: question
+    text: Am Wochenende ___ ich gern lange schlafen. (like to)
+    type: fill_gap
+    difficulty: B1
+  label:
+    lesson: null
+- id: 4546adb95fec
+  split: test
+  source: 20261206-082630-0ae70c4 dative_weak seq 23
+  item:
+    text_kind: question
+    text: Gestern ___ ich lange gelesen. (have)
+    type: fill_gap
+    difficulty: A2
+  label:
+    lesson: null
+- id: cdb7533319bd
+  split: test
+  source: 20261206-140722-e1c61a7-53c6 always_correct seq 22
+  item:
+    text_kind: question
+    text: Während ___ Besprechung habe ich mein Handy ausgemacht. (the)
+    type: fill_gap
+    difficulty: B2
+  label:
+    lesson: null
+- id: 104f1f74c2a1
+  split: test
+  source: 20261206-164159-167bf46-4900 always_correct seq 28
+  item:
+    text_kind: question
+    text: Ich weiß nicht, ob er morgen zur Arbeit ___. (fahren)
+    type: fill_gap
+    difficulty: B2
+  label:
+    lesson: null
+- id: 88139f8eeaf5
+  split: test
+  source: 20261206-140722-e1c61a7-53c6 struggling seq 17
+  item:
+    text_kind: question
+    text: Das ist ___ Hund. Er heißt Max. (the)
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null
+- id: d106cc1c3619
+  split: test
+  source: 20261206-083505-0ae70c4 b1_steady seq 6
+  item:
+    text_kind: question
+    text: Ich ___ heute Abend Deutsch lernen. (want to)
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null
+- id: 851ef3bd241c
+  split: dev
+  source: 20261206-083505-0ae70c4 dative_weak seq 28
+  item:
+    text_kind: question
+    text: Am Abend lese ich ___ Buch im Bett. (the)
+    type: fill_gap
+    difficulty: A2
+  label:
+    lesson: null
+- id: fc6f7dee84f7
+  split: dev
+  source: 20261206-140722-e1c61a7-53c6 old_mistakes seq 51
+  item:
+    text_kind: question
+    text: Das Bild hängt an ___ Wand. (the)
+    type: fill_gap
+    difficulty: A2
+  label:
+    lesson: null
+- id: 7fe55807472c
+  split: test
+  source: 20261206-164159-167bf46-4900 haben_sein seq 18
+  item:
+    text_kind: question
+    text: 'Ich ___ heute nicht arbeiten. (must, negative: not have to)'
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null
+- id: 22f0e63cef0c
+  split: test
+  source: 20261206-083505-0ae70c4 long_history seq 109
+  item:
+    text_kind: question
+    text: Die Kunden ___ jeden Morgen von einem Mitarbeiter begrüßt. (sein)
+    type: fill_gap
+    difficulty: B2
+  label:
+    lesson: null
+- id: c61204613ba1
+  split: test
+  source: 20261206-140722-e1c61a7-53c6 struggling seq 11
+  item:
+    text_kind: question
+    text: Ihr ___ einen kleinen Hund. (have)
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null
+- id: f9968821a909
+  split: test
+  source: 20261206-140722-e1c61a7-53c6 long_history seq 84
+  item:
+    text_kind: question
+    text: Ich bleibe zu Hause, weil ich heute keine Zeit ___. (have)
+    type: fill_gap
+    difficulty: B1
+  label:
+    lesson: null
+- id: a00120bd6ae0
+  split: test
+  source: 20261206-082630-0ae70c4 a1_beginner seq 18
+  item:
+    text_kind: question
+    text: Gestern ___ wir mit dem Bus in die Stadt gefahren. (fahren)
+    type: fill_gap
+    difficulty: A2
+  label:
+    lesson: null
+- id: 9477b0b4076d
+  split: test
+  source: 20261206-164159-167bf46-4900 struggling seq 25
+  item:
+    text_kind: question
+    text: Die Apotheke ist ___ dem Bahnhof. (next to)
+    type: fill_gap
+    difficulty: A2
+  label:
+    lesson: null
+- id: 7179a2dfad8d
+  split: test
+  source: 20261206-164159-167bf46-4900 a1_beginner seq 27
+  item:
+    text_kind: question
+    text: Wir ___ heute zu Hause. (be)
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null
+- id: d8a955dcae23
+  split: test
+  source: 20261206-083505-0ae70c4 b1_steady seq 11
+  item:
+    text_kind: question
+    text: Wir ___ morgen früh zum Bahnhof gehen. (must)
+    type: fill_gap
+    difficulty: B1
+  label:
+    lesson: null
+- id: 2d1b84c8c59a
+  split: dev
+  source: 20261206-082630-0ae70c4 haben_sein seq 15
+  item:
+    text_kind: question
+    text: Am Abend ___ ich im Bett noch ein Buch. (lesen)
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null
+- id: 0b12260c83d1
+  split: test
+  source: 20261206-140722-e1c61a7-53c6 struggling seq 15
+  item:
+    text_kind: question
+    text: Ich ___ heute Abend nicht arbeiten. (can)
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null
+- id: 736c37d88a37
+  split: dev
+  source: 20261206-083505-0ae70c4 struggling seq 13
+  item:
+    text_kind: question
+    text: Ich habe ___ Schwester. (my)
+    type: fill_gap
+    difficulty: A1
+  label:
+    lesson: null

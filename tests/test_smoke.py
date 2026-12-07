@@ -1,13 +1,18 @@
-"""Smoke test: 5 real turns with the configured model (design §15, item 6).
+"""Smoke tests: 5 real turns with the configured model (design §15, item 6), and one call of each judge
+(DESIGN-M2a §5).
 
-Runs only when ANTHROPIC_API_KEY is set. It makes real AI calls and costs a little.
+Run only when ANTHROPIC_API_KEY is set. They make real AI calls and cost a little.
 """
 
 import os
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
+import yaml
 
+from evals.cost import Prices
+from evals.judges import SPECS, load_judges
 from german_practice.cli import open_practice
 from german_practice.config import Settings
 from tests.conftest import TEST_DB
@@ -16,6 +21,7 @@ pytestmark = pytest.mark.skipif(not os.environ.get("ANTHROPIC_API_KEY"), reason=
 
 # Wrong on purpose and not an accepted answer, so that each turn runs the check call.
 ANSWER = "Ich habe gestern zu Hause gegessen."
+JUDGE_ITEMS = Path(__file__).parent / "judge_items.yaml"
 
 
 async def test_five_real_turns(db):
@@ -34,3 +40,18 @@ async def test_five_real_turns(db):
     for row in ok:
         assert row["input_tokens"] > 0 and row["output_tokens"] > 0 and row["usage_complete"]
         assert row["provider_model"], f"{row['kind']} call has no provider_model"  # DESIGN-M2a §12
+
+
+@pytest.mark.parametrize("name", sorted(SPECS))
+async def test_one_judge_call(name):
+    item = SPECS[name].item.model_validate(yaml.safe_load(JUDGE_ITEMS.read_text())[name])
+    result = await load_judges()[name].score(item)
+
+    assert isinstance(result.verdict, SPECS[name].verdict)
+    assert result.input_tokens > 0 and result.output_tokens > 0
+    cost = Prices.load().cost(vars(result))
+    # Shown with pytest -s: the measured tokens for Appendix A of DESIGN-M2a.
+    print(
+        f"\n{name}: {result.provider_model}, in {result.input_tokens}, out {result.output_tokens} "
+        f"(thinking {result.thinking_tokens}), {result.latency_ms} ms, ${cost or 0:.4f}\n{result.verdict!r}"
+    )

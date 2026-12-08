@@ -9,7 +9,7 @@ This project is a work in progress. The tutor works as a CLI. There is no UI yet
 | Milestone | Status | What it adds |
 |---|---|---|
 | M1, Tutor prototype | Done: tag `m1` (2026-12-02) | The tutor, the turn log, and the starter questions, in a CLI. |
-| M2a, Eval harness | Design: draft v0.8 ([DESIGN-M2a](docs/DESIGN-M2a.md)). Build: planned in 8 pull requests; slices 1, 2a, 2b, 3, 4, 6, and 7 done; slice 5 comes at the end of M2a ([#31](https://github.com/arunjoyt/german-practice/issues/31)). | Simulated learners, AI judges for tool calls, and the cost and latency of each run. |
+| M2a, Eval harness | Design: draft v0.9 ([DESIGN-M2a](docs/DESIGN-M2a.md)). Build: planned in 8 pull requests; slices 1, 2a, 2b, 3, 4, 6, and 7 done; slice 5 comes at the end of M2a ([#31](https://github.com/arunjoyt/german-practice/issues/31)). | Simulated learners, AI judges for tool calls, and the cost and latency of each run. |
 | M2b, Teacher labels and blocking | Waits for a German teacher ([#1](https://github.com/arunjoyt/german-practice/issues/1)) | Answer checks against teacher labels. The eval check in CI starts to block a change. |
 | M3, Chat page | Not started | A chat page for one test user, and speed measurements. |
 | M4 to M6 | Not started | Google sign-in, accounts, usage and cost limits, and a beta with 50 test learners. |

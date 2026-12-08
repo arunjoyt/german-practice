@@ -1,6 +1,6 @@
 # German Practice: M2a Technical Design (Eval harness)
 
-Status: Draft v0.8 (2026-12-08)
+Status: Draft v0.9 (2026-12-08)
 
 This document describes how M2a works. `SPEC.md` (v1.20) describes what the product does. `DESIGN-M1.md` describes the tutor. If this document and `SPEC.md` do not agree, `SPEC.md` is correct. The ADRs in `adr/` record the reasons for the main decisions.
 
@@ -207,11 +207,22 @@ Each run also writes `run.json` (the metadata and the experiment link), `turns.j
 
 ## 8. Baseline
 
-A baseline is an experiment with the metadata `baseline=true`. The runner accepts `--baseline` only on `main`, with no uncommitted changes. The developer makes the baselines (section 9.3).
+A baseline is an experiment with the metadata `baseline=true` and `baseline_commit`. `baseline_commit` is a commit on the first-parent history of `main`. The developer makes a baseline in one of two ways (section 9.3):
+
+1. `evals run --baseline` runs a suite on `main`. The runner accepts `--baseline` only on `main`, with no uncommitted changes. `baseline_commit` is the run commit.
+2. `evals post <run folder> --baseline` marks the run of a merged pull request as a baseline. It does not run the suite again. It accepts the run only when all these conditions are true:
+    1. The current branch is `main`, with no uncommitted changes.
+    2. The code key of the run is the code key of `HEAD` (section 9.1).
+    3. The run commit is an ancestor of `HEAD`.
+    4. The experiment of the run is not a baseline already.
+
+    `baseline_commit` is `HEAD`. If a condition is false, the command stops and tells the developer to use `evals run --baseline`.
+
+Two runs with the same code key have the same inputs. A new run on `main` gives only one more sample of the same code, so item 2 saves the cost and the time of that run.
 
 ### 8.1 Which baseline a run uses
 
-The runner uses the newest baseline with the same suite on the merge base of the run commit and `origin/main`, or on an ancestor of it (ADR 0007). The runner fetches `origin/main` before it finds the merge base, so an old local `main` does not give an old baseline. If the fetch fails, the run stops and shows the cause. If no baseline fits, the report shows "no baseline". To show the comparison in the LangSmith UI, set the newest `full` baseline as the baseline of the dataset.
+The runner finds the merge base of the run commit and `origin/main` (ADR 0007). From the merge base, it goes back along the first-parent history of `main`. It uses the first commit that is the `baseline_commit` of a baseline with the same suite. If that commit has more than one such baseline, the runner uses the newest. The order of the commits, not the time of the runs, selects the baseline: a pull request run that is older than another baseline can still be the correct baseline after its merge. The runner fetches `origin/main` before it finds the merge base, so an old local `main` does not give an old baseline. If the fetch fails, the run stops and shows the cause. If no baseline fits, the report shows "no baseline". To show the comparison in the LangSmith UI, set the newest `full` baseline as the baseline of the dataset.
 
 ### 8.2 Model versions
 
@@ -258,7 +269,9 @@ A merge of `main` into the branch that changes a watched path also changes the c
 
 The developer makes the baselines on `main`, and posts each run with `evals post`:
 
-1. After each merge that changes a watched path: `evals run --suite ci --baseline`.
+1. After each merge that changes a watched path, make a `ci` baseline:
+    1. If the newest report on the pull request has the code key of `HEAD`, mark its run: `evals post <run folder> --baseline`.
+    2. If not, run `evals run --suite ci --baseline`, and post the run with `evals post`.
 2. Each week: the `full` suite with `--baseline`, and `judge-check --split test --baseline` for each judge whose key is different from the key of its newest judge baseline.
 
 If the developer forgets a baseline, a pull request gets an older baseline or "no baseline" (section 8.1).
@@ -331,7 +344,7 @@ None of these tests makes an AI call or uses LangSmith.
 5. The target function on a 5-turn scenario with the fake chat model of `tests/fakes.py`, then the evaluators and the raw result files on its output.
 6. The `tools` column, also for a tool call that the tool limit blocked.
 7. The repeated topic test of `DESIGN-M1.md` §18.1.
-8. The baseline choice: on the merge base, only on an ancestor, a newer baseline that is not an ancestor, no baseline, and a local `main` that is older than `origin/main`.
+8. The baseline choice: on the merge base, only on an ancestor, a newer baseline that is not an ancestor, no baseline, a local `main` that is older than `origin/main`, the first-parent order when two baselines are on different commits, and `evals post --baseline` with each of its four conditions.
 9. `provider_model`, and the "model changed" warning.
 10. The judge key changes when the model, a setting, the prompt, or a label changes.
 11. The code key: the same key for the same trees, a new key for a change in each watched path, and no key with uncommitted changes.

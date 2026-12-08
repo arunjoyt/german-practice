@@ -22,5 +22,6 @@
   ],
   "experiment_name": "full-07a36c3-9acb9086",
   "experiment_url": "https://aws.smith.langchain.com/o/3b6552f7-e6be-428d-a038-69643758b071/projects/p/b338a267-ace4-4755-ac58-5aa2c8d4c6d3",
-  "errors": []
+  "errors": [],
+  "baseline_commit": "1ca25ccee7fe0838a1261c7e67c049d0799b60a2"
 }

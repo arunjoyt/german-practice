@@ -1,0 +1,29 @@
+{
+  "run_id": "20261208-093530-f0c08c2-6ffa",
+  "suite": "ci",
+  "commit": "f0c08c29d18fb8880e61127afeefd019b03864b9",
+  "branch": "m2a-baselines",
+  "started_at": "2026-12-08T09:35:30.593630+00:00",
+  "models": {
+    "check": "anthropic:claude-haiku-5-5",
+    "question": "anthropic:claude-haiku-5-5",
+    "why": "anthropic:claude-haiku-5-5"
+  },
+  "prompt_versions": {
+    "check": "check-v1",
+    "question": "question-v5",
+    "why": "why-v1"
+  },
+  "code_key": "8914f7b2fa914a03fbce5220e3189488d37f7688b8b048543ba889913fdcd25b",
+  "learner_model": "",
+  "provider_models": [
+    "claude-haiku-5-5"
+  ],
+  "experiment_name": "ci-f0c08c2-788b608c",
+  "experiment_url": "https://aws.smith.langchain.com/o/3b6552f7-e6be-428d-a038-69643758b071/projects/p/a41c27c8-7570-4c3e-bcfa-c38d1b80e232",
+  "experiment_id": "a41c27c8-7570-4c3e-bcfa-c38d1b80e232",
+  "dataset_id": "baaf960d-bc53-4d27-b2e4-3d54ca647d6f",
+  "baseline_commit": "",
+  "baseline": null,
+  "errors": []
+}

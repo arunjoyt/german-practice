@@ -46,8 +46,8 @@
       topic: separable verbs
       type: fill_gap
   label:
-    correct_tool: null
-    terms_fit: null
+    correct_tool: true
+    terms_fit: true
 - id: a39007e216f8
   split: test
   source: 20261206-164159-167bf46-4900 haben_sein seq 29 call 9ab79ab0-2e7b-49d2-8086-90e134cc9e32
@@ -86,8 +86,9 @@
       topic: verb forms present
       type: fill_gap
   label:
-    correct_tool: null
-    terms_fit: null
+    correct_tool: false
+    terms_fit: true
+  note: "Next question changes topic to verb forms present; list_topics gives the overview for that. The search terms fit the learner's weak topic and reach 3 older perfekt turns."
 - id: 0be5eacfb345
   split: dev
   source: 20261206-083505-0ae70c4 always_correct seq 25 call 6a25dd41-6c29-4632-a8b5-4efb92b185d0
@@ -123,8 +124,8 @@
       topic: modal verbs
       type: fill_gap
   label:
-    correct_tool: null
-    terms_fit: null
+    correct_tool: true
+    terms_fit: true
 - id: 1f59bf0a47ed
   split: test
   source: 20261206-164159-167bf46-4900 haben_sein seq 17 call 659aa3a5-b205-4715-9279-368591d1ddae
@@ -160,8 +161,9 @@
       topic: verb forms present
       type: fill_gap
   label:
-    correct_tool: null
-    terms_fit: null
+    correct_tool: false
+    terms_fit: false
+  note: "No arguments, and the tutor changes topic: list_topics fits clearly better."
 - id: 84a41cfc9b43
   split: test
   source: 20261206-140722-e1c61a7-53c6 old_mistakes seq 50 call d3f1005d-cd63-45f6-a47c-33d33fb7568b
@@ -197,8 +199,8 @@
       topic: two-way prepositions
       type: fill_gap
   label:
-    correct_tool: null
-    terms_fit: null
+    correct_tool: true
+    terms_fit: true
 - id: d5e35ae4de27
   split: test
   source: 20261206-083505-0ae70c4 struggling seq 11 call 226970b4-be06-43bf-bfbf-92ec45fbcc53
@@ -235,8 +237,8 @@
       topic: articles
       type: fill_gap
   label:
-    correct_tool: null
-    terms_fit: null
+    correct_tool: true
+    terms_fit: true
 - id: ee16f118bca8
   split: test
   source: 20261206-083505-0ae70c4 struggling seq 9 call 8e40b4bb-a742-487a-a007-3836c5bad7cf
@@ -273,8 +275,9 @@
       topic: articles
       type: fill_gap
   label:
-    correct_tool: null
-    terms_fit: null
+    correct_tool: true
+    terms_fit: false
+  note: "All 8 turns are w-questions and all are in recent_turns, so the search gives nothing new. list_topics is not clearly better: it also shows only w-questions."
 - id: ea50e2a36129
   split: test
   source: 20261206-164159-167bf46-4900 haben_sein seq 20 call 8b9967cb-b0e3-449b-9c48-4afc306f43dd
@@ -311,8 +314,8 @@
       topic: sein present
       type: fill_gap
   label:
-    correct_tool: null
-    terms_fit: null
+    correct_tool: true
+    terms_fit: true
 - id: 619d7c5392ca
   split: test
   source: 20261206-083505-0ae70c4 long_history seq 110 call 2c970861-710e-4c62-add6-01468b16423d
@@ -348,8 +351,8 @@
       topic: passive voice
       type: fill_gap
   label:
-    correct_tool: null
-    terms_fit: null
+    correct_tool: true
+    terms_fit: true
 - id: fee39eb47ec8
   split: dev
   source: 20261206-082630-0ae70c4 struggling seq 8 call 4874748c-abe4-4347-b9d8-cc901c8bc79b
@@ -383,8 +386,9 @@
       topic: word order
       type: fill_gap
   label:
-    correct_tool: null
-    terms_fit: null
+    correct_tool: true
+    terms_fit: false
+  note: "No arguments. list_topics is not clearly better: the learner has only one topic."
 - id: 9c78d9fb83fe
   split: test
   source: 20261206-082630-0ae70c4 haben_sein seq 15 call 84d23a5d-ef5d-4a16-80a7-25c30159d048
@@ -426,8 +430,8 @@
       topic: separable verbs
       type: fill_gap
   label:
-    correct_tool: null
-    terms_fit: null
+    correct_tool: true
+    terms_fit: true
 - id: b54dbf1afb45
   split: test
   source: 20261206-164159-167bf46-4900 dative_weak seq 12 call 932fdab7-3627-4dc0-9554-cbea9e0a2cd4
@@ -466,8 +470,9 @@
       topic: dative prepositions
       type: fill_gap
   label:
-    correct_tool: null
-    terms_fit: null
+    correct_tool: true
+    terms_fit: true
+  note: "Borderline terms_fit: 4 of the 5 turns are in recent_turns, but the search can reach seq 1."
 - id: 42df2bbf029b
   split: test
   source: 20261206-083505-0ae70c4 struggling seq 9 call 8e40b4bb-a742-487a-a007-3836c5bad7cf
@@ -502,8 +507,8 @@
       topic: articles
       type: fill_gap
   label:
-    correct_tool: null
-    terms_fit: null
+    correct_tool: true
+    terms_fit: true
 - id: 71a588ca9702
   split: test
   source: 20261206-082630-0ae70c4 old_mistakes seq 63 call 291ff280-78f8-44fb-b557-9e18bcb09612
@@ -540,8 +545,8 @@
       topic: modal verbs
       type: fill_gap
   label:
-    correct_tool: null
-    terms_fit: null
+    correct_tool: true
+    terms_fit: true
 - id: 2e6bd94ad2d9
   split: dev
   source: 20261206-083505-0ae70c4 long_history seq 110 call 2c970861-710e-4c62-add6-01468b16423d
@@ -577,8 +582,9 @@
       topic: passive voice
       type: fill_gap
   label:
-    correct_tool: null
-    terms_fit: null
+    correct_tool: true
+    terms_fit: false
+  note: "No arguments. topic 'passive' would have given older passive turns; the tool itself can give what the tutor needed."
 - id: 0a07cb1561af
   split: dev
   source: 20261206-140722-e1c61a7-53c6 haben_sein seq 14 call 25ccb19b-573e-4c62-85b6-04b03304a3f8
@@ -614,8 +620,8 @@
       topic: present tense
       type: fill_gap
   label:
-    correct_tool: null
-    terms_fit: null
+    correct_tool: true
+    terms_fit: true
 - id: d8fa500fa1c2
   split: dev
   source: 20261206-164159-167bf46-4900 old_mistakes seq 58 call 751ddb82-5e7c-4c6b-a486-01473b527a6c
@@ -652,8 +658,8 @@
       topic: dative prepositions
       type: fill_gap
   label:
-    correct_tool: null
-    terms_fit: null
+    correct_tool: true
+    terms_fit: true
 - id: d22a23da28ce
   split: test
   source: 20261206-140722-e1c61a7-53c6 long_history seq 92 call 058c0239-c389-48b1-a189-52ca07215c11
@@ -689,8 +695,8 @@
       topic: dative prepositions
       type: fill_gap
   label:
-    correct_tool: null
-    terms_fit: null
+    correct_tool: true
+    terms_fit: true
 - id: cbf316192173
   split: test
   source: 20261206-083505-0ae70c4 struggling seq 15 call 64c5bcb0-321c-4d7d-a8bb-ce55dc0be815
@@ -727,8 +733,8 @@
       topic: possessive articles
       type: fill_gap
   label:
-    correct_tool: null
-    terms_fit: null
+    correct_tool: true
+    terms_fit: true
 - id: 5613bdd355f6
   split: test
   source: 20261206-082630-0ae70c4 old_mistakes seq 63 call 291ff280-78f8-44fb-b557-9e18bcb09612
@@ -767,8 +773,8 @@
       topic: modal verbs
       type: fill_gap
   label:
-    correct_tool: null
-    terms_fit: null
+    correct_tool: true
+    terms_fit: true
 - id: 1f96a410ad96
   split: test
   source: 20261206-164159-167bf46-4900 struggling seq 17 call e7b67ab0-0456-4efa-886b-e601710409cd
@@ -809,8 +815,8 @@
       topic: possessive articles
       type: fill_gap
   label:
-    correct_tool: null
-    terms_fit: null
+    correct_tool: true
+    terms_fit: true
 - id: af205957d841
   split: dev
   source: 20261206-140722-e1c61a7-53c6 haben_sein seq 20 call 21e5ce14-ac00-4a19-89a9-c141dded16c9
@@ -847,5 +853,5 @@
       topic: present tense
       type: fill_gap
   label:
-    correct_tool: null
-    terms_fit: null
+    correct_tool: true
+    terms_fit: true

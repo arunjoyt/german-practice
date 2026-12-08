@@ -191,9 +191,10 @@ async def fetch_question_calls(experiment_name: str) -> QuestionCalls:
 
 
 def lesson_candidates(run_id: str, rows: list[RowResult]) -> list[Candidate]:
-    """The question texts that the tutor wrote. Starter questions, safe copies, and seeded turns are not
-    the tutor's text in this run. The feedback texts come with the AI learners (slice 7)."""
-    return [
+    """The question texts that the tutor wrote, and the feedback reasons on the answers of AI learners.
+    Starter questions, safe copies, and seeded turns are not the tutor's text in this run. A scripted
+    wrong answer is "I don't know", so only an AI learner gets feedback to judge (§3.1)."""
+    questions = [
         Candidate(
             LessonItem(text_kind="question", text=t["prompt"], type=t["type"], difficulty=t["difficulty"]),
             f"{run_id} {r.scenario} seq {t['seq']}",
@@ -202,6 +203,23 @@ def lesson_candidates(run_id: str, rows: list[RowResult]) -> list[Candidate]:
         for t in r.turns
         if t["source"] == "tutor" and not t.get("seeded")
     ]
+    return questions + [
+        Candidate(_feedback_item(t), f"{run_id} {r.scenario} seq {t['seq']} feedback")
+        for r in rows
+        for t in r.turns
+        if t.get("learner_call") and t.get("reason")
+    ]
+
+
+def _feedback_item(turn: dict) -> LessonItem:
+    return LessonItem(
+        text_kind="feedback",
+        text=turn["reason"],
+        type=turn["type"],
+        difficulty=turn["difficulty"],
+        question=turn["prompt"],
+        learner_answer=turn["answer"] or "",
+    )
 
 
 def topic_list_candidates(run_id: str, rows: list[RowResult]) -> list[Candidate]:

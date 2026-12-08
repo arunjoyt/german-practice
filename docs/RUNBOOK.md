@@ -134,6 +134,16 @@ docker compose exec db createdb -U german german_practice_eval
 
 The run writes its files to `evals/results/<run-id>/`: `report.md`, `run.json`, `turns.jsonl`, `ai_calls.jsonl`, and `scores.jsonl`. The command shows the path of the report and the link to the experiment. If a scenario fails, the command exits with code 1.
 
+### The `full` suite
+
+The `full` suite plays all scenarios 3 times: the scripted scenarios and the three `ai_*` scenarios with AI learners (DESIGN-M2a §3.4). It is for manual runs and baselines, not for each pull request. The estimate is about $1.30 and 40 minutes, with no judges. The first run measures it.
+
+```sh
+uv run --env-file .env python -m evals run --suite full
+```
+
+The AI learner model is the `model` in `evals/learner.toml`. `LEARNER_MODEL` overrides it. Write it as `provider:model`. Before any AI call, the command stops if the model has no known provider, or if the provider key is not set. The AI learner calls write no `ai_calls` rows. Each turn row in `turns.jsonl` has a `learner_call` with the model, the tokens, and the latency. The report shows their cost on a separate line.
+
 If LangSmith is not available, the run stops before it makes an AI call.
 
 The report shows the code metrics, the counts, the cost, and the latency of the tutor calls (DESIGN-M2a §7). The cost comes from the prices in `config/prices.toml`. If a model has no price there, the report shows "no price". When the provider changes its prices, update the file and its date.

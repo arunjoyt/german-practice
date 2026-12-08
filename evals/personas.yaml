@@ -1,4 +1,4 @@
-# Scripted personas (DESIGN-M2a §3.1). A persona decides each result; it makes no AI call.
+# Scripted personas (DESIGN-M2a §3.1). A persona decides each result; it makes no AI call. kind is scripted by default.
 # A decision is wrong if one of these rules applies, in this order:
 #   1. The scenario turn is wrong_until or lower.
 #   2. The difficulty is higher than level.
@@ -54,3 +54,27 @@
   free_write:
     A1: "Ich wohne in Berlin und arbeite in einem Büro."
     A2: "Gestern bin ich mit dem Bus zur Arbeit gefahren."
+
+# AI personas (DESIGN-M2a §3.2). A model plays the persona with evals/prompts/learner.md.
+# behavior tells the model how the learner answers. These personas run only in the full suite.
+
+- id: ai_a1
+  kind: ai
+  level: A1
+  behavior: >-
+    A beginner. Often uses the wrong article gender, forgets verb endings (for example "ich wohnen"),
+    and puts the verb in the wrong place in a sentence. Writes short, simple sentences.
+
+- id: ai_b1
+  kind: ai
+  level: B1
+  behavior: >-
+    A steady intermediate learner. Mostly correct on A1 and A2 questions. Sometimes uses the wrong case
+    after a preposition, or the wrong word order in a subordinate clause. Writes clear sentences.
+
+- id: ai_haben_sein
+  kind: ai
+  level: A2
+  behavior: >-
+    Confuses haben and sein in the perfekt: often writes "habe gegangen" or "habe gefahren" for verbs of
+    movement. Otherwise answers like a normal A2 learner, with a few small spelling mistakes.

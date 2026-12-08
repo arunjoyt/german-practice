@@ -5,7 +5,7 @@ import random
 import pytest
 import yaml
 
-from evals.candidates import LabelFile, LabelFileError, add_candidates, tool_call_candidates
+from evals.candidates import LabelFile, LabelFileError, add_candidates, lesson_candidates, tool_call_candidates
 from evals.judges import SPECS
 from evals.results import RowResult, RunInfo, write_results
 
@@ -127,3 +127,30 @@ async def test_a_bad_label_file_stops_before_the_runs_are_read(tmp_path):
     (tmp_path / "lesson.yaml").write_text("- todo\n")
     with pytest.raises(LabelFileError, match="entry 1: not a mapping: 'todo'"):
         await add_candidates("lesson", [tmp_path / "no-run"], no_calls, random.Random(0), tmp_path)
+
+
+def test_lesson_takes_the_feedback_on_the_answers_of_ai_learners():
+    ai_turn = turn(3, "Ich ___ Anna.", "sein present") | {
+        "answer": "bist",
+        "reason": "With ich, sein is bin.",
+        "learner_call": {"model": "fake"},
+    }
+    # "I don't know" gets the correct answer and no reason from the app, so it has no feedback text.
+    gave_up = turn(4, "Du ___ nett.", "sein present") | {
+        "answer": None,
+        "reason": None,
+        "learner_call": {"model": "fake"},
+    }
+    scripted = turn(5, "Er ___ alt.", "sein present") | {"answer": "sind", "reason": "Er ist."}
+    candidates = lesson_candidates("run1", [RowResult("ai_a1", "l", [ai_turn, gave_up, scripted], [], [])])
+    feedback = [c.item for c in candidates if c.item.text_kind == "feedback"]  # type: ignore[attr-defined]
+    assert [f.model_dump(exclude_none=True) for f in feedback] == [
+        {
+            "text_kind": "feedback",
+            "text": "With ich, sein is bin.",
+            "type": "fill_gap",
+            "difficulty": "A1",
+            "question": "Ich ___ Anna.",
+            "learner_answer": "bist",
+        }
+    ]

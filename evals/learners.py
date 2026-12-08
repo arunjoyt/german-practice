@@ -1,9 +1,9 @@
-"""Scripted learners (DESIGN-M2a §3.1). They make no AI call."""
+"""The personas, and the scripted learners (DESIGN-M2a §3.1). A scripted learner makes no AI call."""
 
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import get_args
+from typing import Literal, get_args
 
 import yaml
 from pydantic import BaseModel, model_validator
@@ -41,6 +41,7 @@ class WeakRule(BaseModel):
 
 class Persona(BaseModel):
     id: str
+    kind: Literal["scripted"] = "scripted"
     level: Level  # the highest difficulty that the learner answers correctly
     weak: list[WeakRule] = []
     wrong_until: int = 0  # wrong on all turns up to this scenario turn
@@ -52,6 +53,18 @@ class Persona(BaseModel):
         if missing:
             raise ValueError(f"persona {self.id!r} has no free_write answer for {', '.join(missing)}")
         return self
+
+
+class AiPersona(BaseModel):
+    """A persona for an AI learner (§3.2)."""
+
+    id: str
+    kind: Literal["ai"]
+    level: Level  # the level that the learner plays
+    behavior: str  # how the learner answers, in plain English, for the learner prompt
+
+
+AnyPersona = Persona | AiPersona
 
 
 @dataclass(frozen=True)
@@ -96,13 +109,17 @@ class ScriptedLearner:
         return turn.accepted_answers[0]  # an exact match, so no AI call
 
 
-def load_personas(path: Path) -> dict[str, Persona]:
+def load_personas(path: Path) -> dict[str, AnyPersona]:
     """Raises a ValueError when a persona is not valid, so the run stops before it starts."""
-    personas = [Persona.model_validate(item) for item in yaml.safe_load(path.read_text())]
+    personas = [_persona(item) for item in yaml.safe_load(path.read_text())]
     by_id = {p.id: p for p in personas}
     if len(by_id) != len(personas):
         raise ValueError("persona ids must be unique")
     return by_id
+
+
+def _persona(item: dict) -> AnyPersona:
+    return AiPersona.model_validate(item) if item.get("kind") == "ai" else Persona.model_validate(item)
 
 
 def _rank(level: Level) -> int:

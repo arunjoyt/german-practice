@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from evals.cost import Prices, kind_stats, total_cost
+from evals.cost import KindStats, Prices, kind_stats, learner_calls, total_cost
 from evals.counts import Counts
 from evals.metrics import METRICS, Ratio, Summary, Transcript
 from evals.results import RowResult, RunInfo
@@ -36,6 +36,7 @@ def _header(info: RunInfo, prices: Prices) -> list[str]:
         f"- Code key: `{info.code_key}`" if info.code_key else "- Code key: none (uncommitted changes)",
         f"- Suite: `{info.suite}`",
         f"- Models: {_pairs(info.models)}",
+        *([f"- AI learner model: `{info.learner_model}`"] if info.learner_model else []),
         f"- Provider model IDs: {', '.join(info.provider_models) or 'none'}",
         f"- Prompt versions: {_pairs(info.prompt_versions)}",
         f"- Experiment: [{info.experiment_name}]({info.experiment_url})",
@@ -111,9 +112,20 @@ def _cost(rows: list[RowResult], transcripts: list[Transcript], prices: Prices) 
     lines.append(f"| Total | {len(calls)} | {tokens_in:,} | {tokens_out:,} | {_money(total)} |")
     per_turn = total / played if total is not None and played else None
     lines += ["", f"Cost for each played turn: {_money(per_turn, 5)}"]
-    unpriced = sorted({m for s in kind_stats(calls, prices) for m in s.unpriced})
+    learners = KindStats.of("AI learner", learner_calls([t for r in rows for t in r.turns]), prices)
+    unpriced = sorted({m for s in [*kind_stats(calls, prices), learners] for m in s.unpriced})
     if unpriced:
         lines.append(f"No price in `config/prices.toml`: {', '.join(unpriced)}")
+    if learners.calls:
+        lines += ["", *_other_calls([learners])]
+    return lines
+
+
+def _other_calls(stats: list[KindStats]) -> list[str]:
+    """Calls that are not the tutor's, on separate lines (§7, item 4)."""
+    lines = ["Other calls:", "", "| Calls of | Calls | Input tokens | Output tokens | Cost |", "|---|---|---|---|---|"]
+    for s in stats:
+        lines.append(f"| {s.kind} | {s.calls} | {s.input_tokens:,} | {s.output_tokens:,} | {_money(s.cost)} |")
     return lines
 
 

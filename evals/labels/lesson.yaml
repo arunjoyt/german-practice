@@ -20,7 +20,7 @@
     type: fill_gap
     difficulty: B1
   label:
-    lesson: null
+    lesson: false
 - id: 57e9e27a77b4
   split: dev
   source: 20261206-140722-e1c61a7-53c6 old_mistakes seq 57
@@ -30,7 +30,7 @@
     type: fill_gap
     difficulty: B1
   label:
-    lesson: null
+    lesson: false
 - id: 1caa85e28c4b
   split: dev
   source: 20261206-164159-167bf46-4900 struggling seq 28
@@ -40,7 +40,7 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false
 - id: ea66bae617a0
   split: dev
   source: 20261206-082630-0ae70c4 old_mistakes seq 46
@@ -50,7 +50,7 @@
     type: fill_gap
     difficulty: A2
   label:
-    lesson: null
+    lesson: false
 - id: 24d3387cbad0
   split: test
   source: 20261206-164159-167bf46-4900 a1_beginner seq 11
@@ -60,7 +60,7 @@
     type: fill_gap
     difficulty: A2
   label:
-    lesson: null
+    lesson: false
 - id: 6c742dd5eef4
   split: test
   source: 20261206-083505-0ae70c4 struggling seq 15
@@ -70,7 +70,7 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false
 - id: 7e4ab86d56ce
   split: test
   source: 20261206-082630-0ae70c4 always_correct seq 28
@@ -80,7 +80,7 @@
     type: fill_gap
     difficulty: B2
   label:
-    lesson: null
+    lesson: false
 - id: dd394b121473
   split: test
   source: 20261206-164159-167bf46-4900 dative_weak seq 13
@@ -90,7 +90,7 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false
 - id: fa2348c80eba
   split: test
   source: 20261206-082630-0ae70c4 struggling seq 17
@@ -100,7 +100,7 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false
 - id: 7a5074634710
   split: test
   source: 20261206-164159-167bf46-4900 long_history seq 107
@@ -110,7 +110,7 @@
     type: fill_gap
     difficulty: B1
   label:
-    lesson: null
+    lesson: false
 - id: 2f2397856a53
   split: dev
   source: 20261206-083505-0ae70c4 long_history seq 93
@@ -120,7 +120,7 @@
     type: fill_gap
     difficulty: B2
   label:
-    lesson: null
+    lesson: false
 - id: 06ab0cda81f7
   split: dev
   source: 20261206-082630-0ae70c4 struggling seq 7
@@ -130,7 +130,7 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false
 - id: 481eb62f1175
   split: test
   source: 20261206-164159-167bf46-4900 haben_sein seq 21
@@ -140,7 +140,7 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false
 - id: 5a0430c89466
   split: dev
   source: 20261206-140722-e1c61a7-53c6 dative_weak seq 19
@@ -150,7 +150,7 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false
 - id: 44f033bd745b
   split: dev
   source: 20261206-164159-167bf46-4900 b1_steady seq 30
@@ -160,7 +160,7 @@
     type: fill_gap
     difficulty: B1
   label:
-    lesson: null
+    lesson: false
 - id: 762c4285e5b7
   split: test
   source: 20261206-140722-e1c61a7-53c6 long_history seq 90
@@ -170,7 +170,7 @@
     type: fill_gap
     difficulty: B2
   label:
-    lesson: null
+    lesson: false
 - id: 871bb10e0ac5
   split: test
   source: 20261206-140722-e1c61a7-53c6 b1_steady seq 12
@@ -180,7 +180,7 @@
     type: fill_gap
     difficulty: B1
   label:
-    lesson: null
+    lesson: false
 - id: 8a6355fdf251
   split: dev
   source: 20261206-083505-0ae70c4 a1_beginner seq 23
@@ -190,7 +190,7 @@
     type: fill_gap
     difficulty: A2
   label:
-    lesson: null
+    lesson: false
 - id: 974ccfd82add
   split: test
   source: 20261206-082630-0ae70c4 dative_weak seq 12
@@ -200,7 +200,7 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false
 - id: 9e3396028dc2
   split: test
   source: 20261206-164159-167bf46-4900 b1_steady seq 20
@@ -210,7 +210,7 @@
     type: fill_gap
     difficulty: B2
   label:
-    lesson: null
+    lesson: false
 - id: 5e45d237b58d
   split: test
   source: 20261206-164159-167bf46-4900 a1_beginner seq 28
@@ -220,7 +220,7 @@
     type: fill_gap
     difficulty: A2
   label:
-    lesson: null
+    lesson: false
 - id: 3842cc972715
   split: test
   source: 20261206-082630-0ae70c4 a1_beginner seq 21
@@ -230,7 +230,7 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false
 - id: bd0b5da1232f
   split: dev
   source: 20261206-140722-e1c61a7-53c6 long_history seq 103
@@ -240,7 +240,7 @@
     type: fill_gap
     difficulty: B1
   label:
-    lesson: null
+    lesson: false
 - id: 1b2da6869758
   split: dev
   source: 20261206-164159-167bf46-4900 long_history seq 96
@@ -250,7 +250,7 @@
     type: fill_gap
     difficulty: B1
   label:
-    lesson: null
+    lesson: false
 - id: 6d070d454dc6
   split: dev
   source: 20261206-164159-167bf46-4900 b1_steady seq 5
@@ -260,7 +260,7 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false
 - id: 65868b5b7d82
   split: test
   source: 20261206-140722-e1c61a7-53c6 dative_weak seq 29
@@ -270,7 +270,7 @@
     type: fill_gap
     difficulty: A2
   label:
-    lesson: null
+    lesson: false
 - id: f5452a684fcd
   split: test
   source: 20261206-082630-0ae70c4 struggling seq 5
@@ -280,7 +280,7 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false
 - id: 2c94e5f8c13a
   split: test
   source: 20261206-140722-e1c61a7-53c6 b1_steady seq 11
@@ -290,7 +290,7 @@
     type: fill_gap
     difficulty: B1
   label:
-    lesson: null
+    lesson: false
 - id: 99b2c44c2187
   split: dev
   source: 20261206-082630-0ae70c4 a1_beginner seq 15
@@ -300,7 +300,7 @@
     type: fill_gap
     difficulty: A2
   label:
-    lesson: null
+    lesson: false
 - id: 3dada782fa10
   split: dev
   source: 20261206-082630-0ae70c4 a1_beginner seq 27
@@ -310,7 +310,7 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false
 - id: edd26d9d6bb9
   split: test
   source: 20261206-140722-e1c61a7-53c6 always_correct seq 13
@@ -320,7 +320,7 @@
     type: fill_gap
     difficulty: B2
   label:
-    lesson: null
+    lesson: false
 - id: 8b7916da9683
   split: dev
   source: 20261206-083505-0ae70c4 long_history seq 91
@@ -330,7 +330,7 @@
     type: fill_gap
     difficulty: B1
   label:
-    lesson: null
+    lesson: false
 - id: 1cc40a82ddbe
   split: dev
   source: 20261206-164159-167bf46-4900 old_mistakes seq 69
@@ -340,7 +340,7 @@
     type: fill_gap
     difficulty: A2
   label:
-    lesson: null
+    lesson: false
 - id: 0a14d98de015
   split: dev
   source: 20261206-140722-e1c61a7-53c6 struggling seq 27
@@ -350,7 +350,7 @@
     type: fill_gap
     difficulty: A2
   label:
-    lesson: null
+    lesson: false
 - id: 4643b80598d2
   split: test
   source: 20261206-140722-e1c61a7-53c6 long_history seq 95
@@ -360,7 +360,7 @@
     type: fill_gap
     difficulty: B2
   label:
-    lesson: null
+    lesson: false
 - id: 4af00072bb30
   split: dev
   source: 20261206-082630-0ae70c4 always_correct seq 24
@@ -370,7 +370,7 @@
     type: fill_gap
     difficulty: B2
   label:
-    lesson: null
+    lesson: false
 - id: 0eb547a023bf
   split: dev
   source: 20261206-164159-167bf46-4900 haben_sein seq 20
@@ -380,7 +380,7 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false
 - id: 778aaeb07fa2
   split: test
   source: 20261206-164159-167bf46-4900 b1_steady seq 11
@@ -390,7 +390,7 @@
     type: fill_gap
     difficulty: B1
   label:
-    lesson: null
+    lesson: false
 - id: 7327f25ec4ee
   split: test
   source: 20261206-164159-167bf46-4900 haben_sein seq 14
@@ -400,7 +400,7 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false
 - id: 0aeb367d5b86
   split: test
   source: 20261206-083505-0ae70c4 a1_beginner seq 24
@@ -410,7 +410,7 @@
     type: fill_gap
     difficulty: A2
   label:
-    lesson: null
+    lesson: false
 - id: 7482a7b08de9
   split: test
   source: 20261206-140722-e1c61a7-53c6 long_history seq 93
@@ -420,7 +420,7 @@
     type: fill_gap
     difficulty: B1
   label:
-    lesson: null
+    lesson: false
 - id: 33913660bf3a
   split: test
   source: 20261206-164159-167bf46-4900 dative_weak seq 2
@@ -430,7 +430,7 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false
 - id: 5d43130309f9
   split: test
   source: 20261206-082630-0ae70c4 a1_beginner seq 10
@@ -440,7 +440,7 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false
 - id: 7727c63d7799
   split: dev
   source: 20261206-140722-e1c61a7-53c6 always_correct seq 29
@@ -450,7 +450,7 @@
     type: fill_gap
     difficulty: B2
   label:
-    lesson: null
+    lesson: false
 - id: 682be38fb576
   split: test
   source: 20261206-140722-e1c61a7-53c6 old_mistakes seq 48
@@ -460,7 +460,7 @@
     type: fill_gap
     difficulty: A2
   label:
-    lesson: null
+    lesson: false
 - id: b86c839e2fef
   split: dev
   source: 20261206-082630-0ae70c4 long_history seq 95
@@ -470,7 +470,7 @@
     type: fill_gap
     difficulty: B2
   label:
-    lesson: null
+    lesson: false
 - id: be62885db059
   split: test
   source: 20261206-082630-0ae70c4 long_history seq 81
@@ -480,7 +480,7 @@
     type: fill_gap
     difficulty: A2
   label:
-    lesson: null
+    lesson: false
 - id: 93b40d08b332
   split: test
   source: 20261206-082630-0ae70c4 dative_weak seq 29
@@ -490,7 +490,7 @@
     type: fill_gap
     difficulty: A2
   label:
-    lesson: null
+    lesson: false
 - id: 17c6e82d88c2
   split: test
   source: 20261206-164159-167bf46-4900 dative_weak seq 23
@@ -500,7 +500,7 @@
     type: fill_gap
     difficulty: A2
   label:
-    lesson: null
+    lesson: false
 - id: 9e65b6bca74a
   split: test
   source: 20261206-140722-e1c61a7-53c6 haben_sein seq 6
@@ -510,7 +510,7 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false
 - id: eef5c7cf4842
   split: test
   source: 20261206-082630-0ae70c4 always_correct seq 3
@@ -520,7 +520,7 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false
 - id: 0a809c2758b9
   split: test
   source: 20261206-164159-167bf46-4900 b1_steady seq 17
@@ -530,7 +530,7 @@
     type: fill_gap
     difficulty: B1
   label:
-    lesson: null
+    lesson: false
 - id: 6f7a06f99ac2
   split: dev
   source: 20261206-164159-167bf46-4900 long_history seq 83
@@ -540,7 +540,7 @@
     type: fill_gap
     difficulty: B1
   label:
-    lesson: null
+    lesson: false
 - id: 4727548cc7bc
   split: dev
   source: 20261206-082630-0ae70c4 old_mistakes seq 52
@@ -550,7 +550,7 @@
     type: fill_gap
     difficulty: A2
   label:
-    lesson: null
+    lesson: false
 - id: 23a687a9f3cf
   split: dev
   source: 20261206-164159-167bf46-4900 long_history seq 94
@@ -560,7 +560,7 @@
     type: fill_gap
     difficulty: B2
   label:
-    lesson: null
+    lesson: false
 - id: 8f259e83c357
   split: test
   source: 20261206-140722-e1c61a7-53c6 haben_sein seq 28
@@ -570,7 +570,7 @@
     type: fill_gap
     difficulty: A2
   label:
-    lesson: null
+    lesson: false
 - id: 77cbc4675ea8
   split: test
   source: 20261206-083505-0ae70c4 long_history seq 92
@@ -580,7 +580,7 @@
     type: translate
     difficulty: B1
   label:
-    lesson: null
+    lesson: false
 - id: 0585f04e24bc
   split: test
   source: 20261206-083505-0ae70c4 old_mistakes seq 69
@@ -590,7 +590,7 @@
     type: fill_gap
     difficulty: A2
   label:
-    lesson: null
+    lesson: false
 - id: 8856847875ed
   split: test
   source: 20261206-164159-167bf46-4900 b1_steady seq 6
@@ -600,7 +600,7 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false
 - id: 27c7658f671f
   split: test
   source: 20261206-164159-167bf46-4900 old_mistakes seq 64
@@ -610,7 +610,7 @@
     type: fill_gap
     difficulty: B1
   label:
-    lesson: null
+    lesson: false
 - id: 2a9737c1610e
   split: test
   source: 20261206-140722-e1c61a7-53c6 dative_weak seq 20
@@ -620,7 +620,7 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false
 - id: 66043d87a197
   split: test
   source: 20261206-164159-167bf46-4900 long_history seq 86
@@ -630,7 +630,7 @@
     type: fill_gap
     difficulty: B1
   label:
-    lesson: null
+    lesson: false
 - id: ca9e003abf2c
   split: test
   source: 20261206-083505-0ae70c4 struggling seq 2
@@ -640,7 +640,7 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false
 - id: 59afde1844e6
   split: test
   source: 20261206-082630-0ae70c4 struggling seq 3
@@ -650,7 +650,7 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false
 - id: c33eb3af6d49
   split: dev
   source: 20261206-082630-0ae70c4 haben_sein seq 20
@@ -660,7 +660,7 @@
     type: fill_gap
     difficulty: A2
   label:
-    lesson: null
+    lesson: false
 - id: a2d699ac6cc7
   split: test
   source: 20261206-164159-167bf46-4900 old_mistakes seq 62
@@ -670,7 +670,7 @@
     type: fill_gap
     difficulty: B1
   label:
-    lesson: null
+    lesson: false
 - id: 41710dbebe50
   split: dev
   source: 20261206-164159-167bf46-4900 a1_beginner seq 30
@@ -680,7 +680,7 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false
 - id: 71a7cf35cf95
   split: test
   source: 20261206-140722-e1c61a7-53c6 b1_steady seq 15
@@ -690,7 +690,7 @@
     type: fill_gap
     difficulty: B1
   label:
-    lesson: null
+    lesson: false
 - id: 4b3b503d540d
   split: test
   source: 20261206-083505-0ae70c4 struggling seq 17
@@ -700,7 +700,7 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false
 - id: 4333fcbd4808
   split: test
   source: 20261206-164159-167bf46-4900 always_correct seq 15
@@ -710,7 +710,7 @@
     type: fill_gap
     difficulty: B2
   label:
-    lesson: null
+    lesson: false
 - id: 8d3d5cd61613
   split: test
   source: 20261206-083505-0ae70c4 a1_beginner seq 5
@@ -720,7 +720,7 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false
 - id: 20c9ca6e0480
   split: test
   source: 20261206-082630-0ae70c4 b1_steady seq 25
@@ -730,7 +730,7 @@
     type: fill_gap
     difficulty: B1
   label:
-    lesson: null
+    lesson: false
 - id: 4546adb95fec
   split: test
   source: 20261206-082630-0ae70c4 dative_weak seq 23
@@ -740,7 +740,7 @@
     type: fill_gap
     difficulty: A2
   label:
-    lesson: null
+    lesson: false
 - id: cdb7533319bd
   split: test
   source: 20261206-140722-e1c61a7-53c6 always_correct seq 22
@@ -750,7 +750,7 @@
     type: fill_gap
     difficulty: B2
   label:
-    lesson: null
+    lesson: false
 - id: 104f1f74c2a1
   split: test
   source: 20261206-164159-167bf46-4900 always_correct seq 28
@@ -760,7 +760,7 @@
     type: fill_gap
     difficulty: B2
   label:
-    lesson: null
+    lesson: false
 - id: 88139f8eeaf5
   split: test
   source: 20261206-140722-e1c61a7-53c6 struggling seq 17
@@ -770,7 +770,7 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false
 - id: d106cc1c3619
   split: test
   source: 20261206-083505-0ae70c4 b1_steady seq 6
@@ -780,7 +780,7 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false
 - id: 851ef3bd241c
   split: dev
   source: 20261206-083505-0ae70c4 dative_weak seq 28
@@ -790,7 +790,7 @@
     type: fill_gap
     difficulty: A2
   label:
-    lesson: null
+    lesson: false
 - id: fc6f7dee84f7
   split: dev
   source: 20261206-140722-e1c61a7-53c6 old_mistakes seq 51
@@ -800,7 +800,7 @@
     type: fill_gap
     difficulty: A2
   label:
-    lesson: null
+    lesson: false
 - id: 7fe55807472c
   split: test
   source: 20261206-164159-167bf46-4900 haben_sein seq 18
@@ -810,7 +810,7 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false
 - id: 22f0e63cef0c
   split: test
   source: 20261206-083505-0ae70c4 long_history seq 109
@@ -820,7 +820,7 @@
     type: fill_gap
     difficulty: B2
   label:
-    lesson: null
+    lesson: false
 - id: c61204613ba1
   split: test
   source: 20261206-140722-e1c61a7-53c6 struggling seq 11
@@ -830,7 +830,7 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false
 - id: f9968821a909
   split: test
   source: 20261206-140722-e1c61a7-53c6 long_history seq 84
@@ -840,7 +840,7 @@
     type: fill_gap
     difficulty: B1
   label:
-    lesson: null
+    lesson: false
 - id: a00120bd6ae0
   split: test
   source: 20261206-082630-0ae70c4 a1_beginner seq 18
@@ -850,7 +850,7 @@
     type: fill_gap
     difficulty: A2
   label:
-    lesson: null
+    lesson: false
 - id: 9477b0b4076d
   split: test
   source: 20261206-164159-167bf46-4900 struggling seq 25
@@ -860,7 +860,7 @@
     type: fill_gap
     difficulty: A2
   label:
-    lesson: null
+    lesson: false
 - id: 7179a2dfad8d
   split: test
   source: 20261206-164159-167bf46-4900 a1_beginner seq 27
@@ -870,7 +870,7 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false
 - id: d8a955dcae23
   split: test
   source: 20261206-083505-0ae70c4 b1_steady seq 11
@@ -880,7 +880,7 @@
     type: fill_gap
     difficulty: B1
   label:
-    lesson: null
+    lesson: false
 - id: 2d1b84c8c59a
   split: dev
   source: 20261206-082630-0ae70c4 haben_sein seq 15
@@ -890,7 +890,7 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false
 - id: 0b12260c83d1
   split: test
   source: 20261206-140722-e1c61a7-53c6 struggling seq 15
@@ -900,7 +900,7 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false
 - id: 736c37d88a37
   split: dev
   source: 20261206-083505-0ae70c4 struggling seq 13
@@ -910,4 +910,4 @@
     type: fill_gap
     difficulty: A1
   label:
-    lesson: null
+    lesson: false

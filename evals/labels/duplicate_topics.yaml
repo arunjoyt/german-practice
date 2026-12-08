@@ -28,7 +28,7 @@
     - perfekt with sein
     - adjective endings
   label:
-    groups: null
+    groups: []
 - id: b9d1cd51fd31
   split: test
   source: 20261206-164159-167bf46-4900 struggling
@@ -46,7 +46,7 @@
     - dative prepositions
     - accusative prepositions
   label:
-    groups: null
+    groups: []
 - id: 31b1d3b9b881
   split: dev
   source: 20261206-140722-e1c61a7-53c6 dative_weak
@@ -61,7 +61,7 @@
     - perfekt with haben
     - perfekt with sein
   label:
-    groups: null
+    groups: []
 - id: 160d6ed220b3
   split: test
   source: 20261206-082630-0ae70c4 always_correct
@@ -85,7 +85,7 @@
     - present tense
     - relative clauses
   label:
-    groups: null
+    groups: []
 - id: 9ddf0d9a4cd6
   split: test
   source: 20261206-164159-167bf46-4900 always_correct
@@ -108,7 +108,7 @@
     - articles nominative
     - genitive case
   label:
-    groups: null
+    groups: []
 - id: 785bc1bcdab3
   split: test
   source: 20261206-083505-0ae70c4 b1_steady
@@ -130,7 +130,7 @@
     - word order
     - present tense
   label:
-    groups: null
+    groups: []
 - id: 98eb9e244470
   split: test
   source: 20261206-164159-167bf46-4900 b1_steady
@@ -151,7 +151,7 @@
     - w-questions
     - word order
   label:
-    groups: null
+    groups: []
 - id: c776acf912ed
   split: dev
   source: 20261206-140722-e1c61a7-53c6 old_mistakes
@@ -175,7 +175,7 @@
     - two-way prepositions
     - possessive articles
   label:
-    groups: null
+    groups: []
 - id: 67bc72b2fe51
   split: test
   source: 20261206-082630-0ae70c4 haben_sein
@@ -191,7 +191,7 @@
     - dative prepositions
     - perfekt with sein
   label:
-    groups: null
+    groups: []
 - id: e33bf878619d
   split: dev
   source: 20261206-082630-0ae70c4 old_mistakes
@@ -214,7 +214,7 @@
     - accusative prepositions
     - possessive articles
   label:
-    groups: null
+    groups: []
 - id: ab4ec193338d
   split: test
   source: 20261206-083505-0ae70c4 long_history
@@ -242,7 +242,7 @@
     - konjunktiv ii
     - passive voice
   label:
-    groups: null
+    groups: []
 - id: c1bbbfa8d794
   split: dev
   source: 20261206-083505-0ae70c4 old_mistakes
@@ -267,7 +267,7 @@
     - accusative prepositions
     - konjunktiv ii
   label:
-    groups: null
+    groups: []
 - id: 98a20ed1c8ce
   split: test
   source: 20261206-140722-e1c61a7-53c6 always_correct
@@ -291,7 +291,7 @@
     - genitive case
     - word order
   label:
-    groups: null
+    groups: []
 - id: fddb9849c38d
   split: test
   source: 20261206-083505-0ae70c4 haben_sein
@@ -307,7 +307,7 @@
     - word order
     - sein present
   label:
-    groups: null
+    groups: []
 - id: bb3bf3a43f27
   split: test
   source: 20261206-164159-167bf46-4900 old_mistakes
@@ -328,7 +328,7 @@
     - word order
     - dative prepositions
   label:
-    groups: null
+    groups: []
 - id: ed67c86ce5b7
   split: dev
   source: 20261206-164159-167bf46-4900 a1_beginner
@@ -347,7 +347,8 @@
     - w-questions
     - articles nominative
   label:
-    groups: null
+    groups:
+    - [verb forms present tense, present tense]
 - id: a9f7035925b3
   split: test
   source: 20261206-140722-e1c61a7-53c6 b1_steady
@@ -368,7 +369,7 @@
     - genitive case
     - sein present
   label:
-    groups: null
+    groups: []
 - id: ec39f59e5967
   split: dev
   source: 20261206-164159-167bf46-4900 dative_weak
@@ -385,7 +386,7 @@
     - perfekt with haben
     - adjective endings
   label:
-    groups: null
+    groups: []
 - id: b7273101657a
   split: test
   source: 20261206-140722-e1c61a7-53c6 a1_beginner
@@ -405,7 +406,7 @@
     - articles accusative
     - w-questions
   label:
-    groups: null
+    groups: []
 - id: 5975d817d9ea
   split: test
   source: 20261206-083505-0ae70c4 dative_weak
@@ -423,7 +424,7 @@
     - separable verbs
     - dative prepositions
   label:
-    groups: null
+    groups: []
 - id: 7b7b646c8c1a
   split: test
   source: 20261206-083505-0ae70c4 always_correct
@@ -448,7 +449,7 @@
     - genitive prepositions
     - relative clauses
   label:
-    groups: null
+    groups: []
 - id: 4f935d8ee424
   split: dev
   source: 20261206-083505-0ae70c4 struggling
@@ -463,7 +464,7 @@
     - negation
     - verb forms
   label:
-    groups: null
+    groups: []
 - id: ddba3445f64a
   split: test
   source: 20261206-140722-e1c61a7-53c6 struggling
@@ -481,7 +482,7 @@
     - modal verbs
     - dative prepositions
   label:
-    groups: null
+    groups: []
 - id: 7272f961544f
   split: test
   source: 20261206-082630-0ae70c4 a1_beginner
@@ -499,7 +500,7 @@
     - word order
     - dative prepositions
   label:
-    groups: null
+    groups: []
 - id: 49b22d1a2939
   split: dev
   source: 20261206-140722-e1c61a7-53c6 long_history
@@ -525,7 +526,7 @@
     - dative prepositions
     - genitive prepositions
   label:
-    groups: null
+    groups: []
 - id: c86b79c1f17a
   split: test
   source: 20261206-140722-e1c61a7-53c6 haben_sein
@@ -541,7 +542,7 @@
     - perfekt with sein
     - dative prepositions
   label:
-    groups: null
+    groups: []
 - id: e801514eca32
   split: dev
   source: 20261206-164159-167bf46-4900 haben_sein
@@ -557,7 +558,7 @@
     - perfekt with haben
     - sein present
   label:
-    groups: null
+    groups: []
 - id: 12680507b78e
   split: dev
   source: 20261206-083505-0ae70c4 a1_beginner
@@ -572,7 +573,7 @@
     - dative prepositions
     - possessive articles
   label:
-    groups: null
+    groups: []
 - id: d7a2bae2c83a
   split: test
   source: 20261206-164159-167bf46-4900 long_history
@@ -599,7 +600,7 @@
     - genitive prepositions
     - two-way prepositions
   label:
-    groups: null
+    groups: []
 - id: f070d09306ed
   split: test
   source: 20261206-082630-0ae70c4 struggling
@@ -616,4 +617,4 @@
     - perfekt with haben
     - perfekt with sein
   label:
-    groups: null
+    groups: []

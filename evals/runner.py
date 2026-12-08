@@ -3,6 +3,7 @@
 import json
 import os
 from collections.abc import Sequence
+from dataclasses import dataclass
 from uuid import UUID
 
 from langsmith import Client, aevaluate
@@ -11,9 +12,10 @@ from langsmith.schemas import Example
 from langsmith.schemas import Run as LangSmithRun
 from psycopg.conninfo import conninfo_to_dict
 
-from evals.cost import tutor_cost
+from evals.ai_learner import AiLearner, LearnerFactory
+from evals.cost import learner_calls, tutor_cost
 from evals.dataset import DATASET, sync_dataset
-from evals.learners import Persona, ScriptedLearner
+from evals.learners import AiPersona, AnyPersona, ScriptedLearner
 from evals.metrics import answered_turns, code_metrics, summary_metrics
 from evals.results import RowResult, RunInfo
 from evals.scenarios import Scenario, load_all
@@ -22,26 +24,46 @@ from german_practice.practice import Practice
 
 EVAL_DB = "postgresql://german:german@127.0.0.1:5433/german_practice_eval"
 MAX_CONCURRENCY = 1  # §2 allows 4; more than 1 goes over the Haiku rate limit of 500k input tokens a minute
-SUITE_SPLITS = {"ci": ["scripted"]}  # the full suite comes with the AI learners in slice 7 (§3.4)
+
+
+@dataclass(frozen=True)
+class Suite:
+    splits: list[str]
+    repetitions: int
+
+    @property
+    def needs_learner_model(self) -> bool:
+        return "ai" in self.splits
+
+
+SUITES = {"ci": Suite(["scripted"], 1), "full": Suite(["scripted", "ai"], 3)}  # §3.4
 ROW_EVALUATORS = [answered_turns, code_metrics, tutor_cost]
 
 
 class ScenarioPlayer:
     """Plays one scenario for aevaluate. Each call makes a new learner, so the runs need no reset (§12)."""
 
-    def __init__(self, practice: Practice, personas: dict[str, Persona]):
+    def __init__(self, practice: Practice, personas: dict[str, AnyPersona], learners: LearnerFactory | None = None):
         self.practice = practice
         self.db = practice.db
         self.personas = personas
+        self.learners = learners  # None when the suite has no AI scenario
 
     async def play_scenario(self, inputs: dict) -> dict:
         """The target. aevaluate needs a coroutine function, not a callable object."""
         scenario = Scenario.model_validate(inputs)
         learner_id = await self.db.create_learner()
         seeded = await self._seed(learner_id, scenario)
-        learner = ScriptedLearner(self.personas[scenario.persona])
-        rules = [await self._play_turn(learner_id, learner, n) for n in range(1, scenario.turns + 1)]
-        return await self._outputs(learner_id, seeded, rules)
+        learner = self._learner(self.personas[scenario.persona])
+        extras = [await self._play_turn(learner_id, learner, n) for n in range(1, scenario.turns + 1)]
+        return await self._outputs(learner_id, seeded, extras)
+
+    def _learner(self, persona: AnyPersona) -> ScriptedLearner | AiLearner:
+        if isinstance(persona, AiPersona):
+            if self.learners is None:
+                raise RuntimeError(f"persona {persona.id!r} needs a learner model")
+            return self.learners.learner(persona)
+        return ScriptedLearner(persona)
 
     async def _seed(self, learner_id: UUID, scenario: Scenario) -> int:
         path = scenario.history_path()
@@ -51,23 +73,29 @@ class ScenarioPlayer:
         await seed_history(self.db, learner_id, history)
         return len(history.turns)
 
-    async def _play_turn(self, learner_id: UUID, learner: ScriptedLearner, turn_no: int) -> int | None:
-        """Play one turn and return its persona_rule. Only the runner reads the accepted answers (§3.1)."""
+    async def _play_turn(self, learner_id: UUID, learner: ScriptedLearner | AiLearner, turn_no: int) -> dict:
+        """Play one turn. Return the fields that the runner adds to its turn row: the persona_rule of a
+        scripted learner, or the learner_call of an AI learner."""
         card = await self.practice.next_question(learner_id)
-        turn = await self.db.get_turn(learner_id, card.turn_id)
-        assert turn is not None
-        action = learner.act(turn_no, turn)
+        if isinstance(learner, AiLearner):
+            action, call = await learner.act(card)  # the AI learner sees only the card (§3.2)
+            extra: dict = {"learner_call": call}
+        else:
+            turn = await self.db.get_turn(learner_id, card.turn_id)  # only the runner reads the accepted answers
+            assert turn is not None
+            action = learner.act(turn_no, turn)
+            extra = {"persona_rule": action.persona_rule}
         if action.answer is None:
             await self.practice.give_up(learner_id, card.turn_id)
         else:
             await self.practice.submit_answer(learner_id, card.turn_id, action.answer)
-        return action.persona_rule
+        return extra
 
-    async def _outputs(self, learner_id: UUID, seeded: int, rules: list[int | None]) -> dict:
-        turns = sorted(await self.db.last_turns(learner_id, seeded + len(rules)), key=lambda t: t.seq)
+    async def _outputs(self, learner_id: UUID, seeded: int, extras: list[dict]) -> dict:
+        turns = sorted(await self.db.last_turns(learner_id, seeded + len(extras)), key=lambda t: t.seq)
         rows = [t.model_dump(mode="json") | {"seeded": i < seeded} for i, t in enumerate(turns)]
-        for row, rule in zip(rows[seeded:], rules, strict=True):
-            row["persona_rule"] = rule
+        for row, extra in zip(rows[seeded:], extras, strict=True):
+            row.update(extra)
         return {
             "learner_id": str(learner_id),
             "seeded_turns": seeded,
@@ -79,24 +107,29 @@ class ScenarioPlayer:
 class Run:
     """One `evals run`: copy the scenarios to LangSmith, play them, and collect the rows."""
 
-    def __init__(self, suite: str, practice: Practice, client: Client, info: RunInfo):
+    def __init__(
+        self, suite: str, practice: Practice, client: Client, info: RunInfo, learners: LearnerFactory | None = None
+    ):
         self.suite = suite
         self.practice = practice
         self.client = client
         self.info = info
+        self.learners = learners
 
     async def play(self) -> list[RowResult]:
         personas, scenarios = load_all()
         sync_dataset(self.client, scenarios)
-        examples = self.client.list_examples(dataset_name=DATASET, splits=SUITE_SPLITS[self.suite])
+        suite = SUITES[self.suite]
+        examples = self.client.list_examples(dataset_name=DATASET, splits=suite.splits)
         results = await aevaluate(
-            ScenarioPlayer(self.practice, personas).play_scenario,
+            ScenarioPlayer(self.practice, personas, self.learners).play_scenario,
             data=examples,
             evaluators=ROW_EVALUATORS,
             summary_evaluators=[run_summary],
             metadata=self.info.metadata(),
             experiment_prefix=f"{self.suite}-{self.info.commit[:7]}",
             max_concurrency=MAX_CONCURRENCY,
+            num_repetitions=suite.repetitions,
             client=self.client,
         )
         rows = [RowResult.from_langsmith(row) async for row in results]
@@ -107,7 +140,8 @@ class Run:
 
     def _add_provider_models(self, experiment_id: UUID | str, rows: list[RowResult]) -> None:
         """The model IDs are known only after the calls (§6, item 4), so add them at the end."""
-        self.info.provider_models = sorted({c["provider_model"] for r in rows for c in r.ai_calls} - {""})
+        calls = [c for r in rows for c in [*r.ai_calls, *learner_calls(r.turns)]]
+        self.info.provider_models = sorted({c["provider_model"] for c in calls} - {""})
         # update_project replaces the metadata, so keep what aevaluate added (git info, dataset_version).
         existing = self.client.read_project(project_id=str(experiment_id)).metadata
         self.client.update_project(experiment_id, metadata={**existing, **self.info.metadata()})

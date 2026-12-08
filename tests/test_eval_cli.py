@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 import evals.__main__ as cli
-from evals.__main__ import _check_judge_keys, add_labels
+from evals.__main__ import _check_model_keys, add_labels
 from evals.candidates import LabelFileError
 
 KEYS = ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GOOGLE_API_KEY", "LANGSMITH_API_KEY")
@@ -29,9 +29,9 @@ def no_keys(monkeypatch):
 def test_the_judge_needs_the_key_of_its_provider(monkeypatch, model, key):
     monkeypatch.setenv("LANGSMITH_API_KEY", "x")
     with pytest.raises(SystemExit, match=f"Not set: {key}\\."):
-        _check_judge_keys(model)
+        _check_model_keys("judge", model)
     monkeypatch.setenv(key, "x")
-    _check_judge_keys(model)
+    _check_model_keys("judge", model)
 
 
 @pytest.mark.parametrize("model", ["claude-sonnet-5-5", "gemini-2.5-pro", "Claude-sonnet-5-5"])
@@ -39,14 +39,14 @@ def test_a_judge_model_with_no_provider_stops(monkeypatch, model):
     for key in KEYS:
         monkeypatch.setenv(key, "x")
     with pytest.raises(SystemExit, match="has no provider"):
-        _check_judge_keys(model)
+        _check_model_keys("judge", model)
 
 
 def test_a_judge_model_with_an_unknown_provider_stops(monkeypatch):
     for key in KEYS:
         monkeypatch.setenv(key, "x")
     with pytest.raises(SystemExit, match="Unknown provider 'ollama'"):
-        _check_judge_keys("ollama:llama4")
+        _check_model_keys("judge", "ollama:llama4")
 
 
 async def test_judge_check_stops_on_the_model_before_it_reads_the_labels(monkeypatch):

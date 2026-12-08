@@ -1,0 +1,12 @@
+# The AI learner model and its provider settings (DESIGN-M2a §3.2).
+# LEARNER_MODEL overrides the model. Keys in [params] go to init_chat_model as they are.
+
+model = "anthropic:claude-sonnet-5-5"
+
+[params]
+# Sonnet 5.5 always thinks. The effort sets how much.
+effort = "low"
+# The thinking tokens count toward max_tokens, so this is higher than the answer needs.
+max_tokens = 2000
+max_retries = 2
+timeout = 60

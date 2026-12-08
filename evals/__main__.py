@@ -15,6 +15,7 @@ from pathlib import Path
 
 from langsmith import Client
 
+from evals.ai_learner import LearnerConfig, LearnerFactory
 from evals.candidates import SPLITS, LabelFileError, add_candidates, fetch_question_calls
 from evals.ci import Post, run_key
 from evals.cost import Prices
@@ -23,7 +24,7 @@ from evals.judge_report import JudgeReport
 from evals.judges import SPECS, JudgeConfig, load_judges
 from evals.report import write_report
 from evals.results import RESULTS_DIR, RunInfo, load_results, write_results
-from evals.runner import SUITE_SPLITS, Run, eval_database_url
+from evals.runner import SUITES, Run, eval_database_url
 from german_practice.cli import open_practice
 from german_practice.config import PROVIDER_KEYS, ROOT, Settings
 from german_practice.prompts import Prompts
@@ -35,7 +36,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="evals", description="The eval harness of German Practice.")
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("run", help="play a suite and record an experiment")
-    run.add_argument("--suite", choices=sorted(SUITE_SPLITS), default="ci")
+    run.add_argument("--suite", choices=sorted(SUITES), default="ci")
     remake = commands.add_parser("report", help="make report.md again from the raw results of a run, with no AI call")
     remake.add_argument("folder", type=Path, help="a run folder in evals/results/")
     post = commands.add_parser("post", help="post the report on the pull request and push the raw results")
@@ -64,10 +65,15 @@ async def run_suite(suite: str) -> int:
     """Return the exit code: 1 when a scenario failed. The files are written in both cases."""
     settings = replace(Settings.from_env(), database_url=eval_database_url())
     _check_keys(settings)
+    learner = LearnerConfig.load() if SUITES[suite].needs_learner_model else None
+    if learner is not None:
+        _check_model_keys("learner", learner.model)
     client = _langsmith()
     info = _run_info(suite, settings)
+    info.learner_model = learner.model if learner else ""
+    learners = LearnerFactory(learner) if learner else None
     async with open_practice(settings) as (practice, _db):
-        rows = await Run(suite, practice, client, info).play()
+        rows = await Run(suite, practice, client, info, learners).play()
     folder = RESULTS_DIR / info.run_id
     write_results(folder, info, rows)
     path = write_report(folder, info, rows)
@@ -112,7 +118,7 @@ async def add_labels(judge: str, folders: list[Path]) -> int:
 
 async def check_judges(names: list[str], split: str) -> int:
     """Return the exit code: 1 when a label is wrong or a judge call failed."""
-    _check_judge_keys(JudgeConfig.load().model)
+    _check_model_keys("judge", JudgeConfig.load().model)
     sets = {name: LabeledSet(name) for name in names}
     if problems := [p for s in sets.values() for p in s.problems]:
         print("Fix these labels first:\n" + "\n".join(problems))
@@ -139,14 +145,14 @@ async def check_judges(names: list[str], split: str) -> int:
     return 1 if failed else 0
 
 
-def _check_judge_keys(model: str) -> None:
-    """Stop before any AI call when the judge model has no known provider or its key is missing.
+def _check_model_keys(role: str, model: str) -> None:
+    """Stop before any AI call when the judge or learner model has no known provider or its key is missing.
     The model must be "provider:model", with a provider from PROVIDER_KEYS. No provider is guessed."""
     provider, sep, _ = model.partition(":")
     if not sep:
-        raise SystemExit(f"The judge model {model!r} has no provider. Write it as provider:model.")
+        raise SystemExit(f"The {role} model {model!r} has no provider. Write it as provider:model.")
     if provider not in PROVIDER_KEYS:
-        raise SystemExit(f"Unknown provider {provider!r} in the judge model. Use one of: {', '.join(PROVIDER_KEYS)}.")
+        raise SystemExit(f"Unknown provider {provider!r} in the {role} model. Use one of: {', '.join(PROVIDER_KEYS)}.")
     if missing := [k for k in (PROVIDER_KEYS[provider], "LANGSMITH_API_KEY") if not os.environ.get(k)]:
         raise SystemExit(f"Not set: {', '.join(missing)}. See .env.example.")
 

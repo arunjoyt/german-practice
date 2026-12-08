@@ -123,3 +123,4 @@ def test_files_in_git_load():
     personas, scenarios = load_all()
     assert {s.persona for s in scenarios} <= set(personas)
     assert [s.id for s in scenarios if s.history] == ["old_mistakes", "long_history"]
+    assert [s.id for s in scenarios if s.kind == "ai"] == ["ai_a1", "ai_b1", "ai_haben_sein"]

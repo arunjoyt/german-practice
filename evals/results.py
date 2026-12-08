@@ -22,7 +22,7 @@ class RunInfo:
     models: dict[str, str]  # call kind -> provider:model
     prompt_versions: dict[str, str]  # call kind -> version
     code_key: str = ""  # empty when a watched path had uncommitted changes (§9.1)
-    profile: str = "anthropic"  # the model profiles come in slice 7 (§10)
+    learner_model: str = ""  # the AI learner model; empty when the suite has no AI scenario
     provider_models: list[str] = field(default_factory=list)  # model IDs from the provider responses
     experiment_name: str = ""
     experiment_url: str = ""
@@ -32,7 +32,7 @@ class RunInfo:
         return {
             "run_id": self.run_id,
             "suite": self.suite,
-            "profile": self.profile,
+            "learner_model": self.learner_model,
             "code_key": self.code_key,
             "models": self.models,
             "prompt_versions": self.prompt_versions,
@@ -73,9 +73,10 @@ class RowResult:
 
 
 def write_results(folder: Path, info: RunInfo, rows: list[RowResult]) -> None:
-    """run.json, turns.jsonl, ai_calls.jsonl, and scores.jsonl. Simulated learners only."""
+    """run.json, turns.jsonl, ai_calls.jsonl, and scores.jsonl. Simulated learners only.
+    A scenario of the full suite has a row for each repetition, so the learner ID tells the rows apart."""
     folder.mkdir(parents=True, exist_ok=True)
-    errors = {r.scenario: r.error for r in rows if r.error}
+    errors = [{"scenario": r.scenario, "learner_id": r.learner_id, "error": r.error} for r in rows if r.error]
     (folder / "run.json").write_text(json.dumps(asdict(info) | {"errors": errors}, indent=2) + "\n")
     _jsonl(folder / "turns.jsonl", [_tagged(r, t) for r in rows for t in r.turns])
     _jsonl(folder / "ai_calls.jsonl", [_tagged(r, c) for r in rows for c in r.ai_calls])
@@ -83,26 +84,47 @@ def write_results(folder: Path, info: RunInfo, rows: list[RowResult]) -> None:
 
 
 def load_results(folder: Path) -> tuple[RunInfo, list[RowResult]]:
-    """Read the files of write_results. Each scenario has scores, also a scenario that failed."""
+    """Read the files of write_results. Each row has scores, also a row that failed."""
     run = json.loads((folder / "run.json").read_text())
-    errors: dict[str, str] = run.pop("errors", {})
-    parts: dict[str, dict[str, list[dict]]] = defaultdict(lambda: defaultdict(list))
-    learners: dict[str, str | None] = {}
+    errors = _errors(run.pop("errors", []))
+    run.pop("profile", None)  # runs before slice 7 have a model profile
+    parts: dict[tuple[str, str | None], dict[str, list[dict]]] = defaultdict(lambda: defaultdict(list))
     for name in ("turns", "ai_calls", "scores"):
         for item in _read_jsonl(folder / f"{name}.jsonl"):
-            scenario = item.pop("scenario")
-            learners[scenario] = item["learner_id"]
+            key = (item.pop("scenario"), item["learner_id"])
             if name == "scores":
                 del item["learner_id"]  # the turns and the AI calls have their own learner_id
-            parts[scenario][name].append(item)
-    for scenario in errors:
-        learners.setdefault(scenario, None)
+            parts[key][name].append(item)
+    error_of = {(e["scenario"], e["learner_id"]): e["error"] for e in errors if e["learner_id"]}
     rows = [
-        RowResult(s, learners[s], parts[s]["turns"], parts[s]["ai_calls"], parts[s]["scores"], errors.get(s))
-        for s in sorted(learners)
+        RowResult(s, lid, p["turns"], p["ai_calls"], p["scores"], error_of.get((s, lid)))
+        for (s, lid), p in parts.items()
+        if lid is not None
     ]
+    rows += _rows_with_no_learner([e for e in errors if not e["learner_id"]], parts)
+    rows.sort(key=lambda r: (r.scenario, r.learner_id or ""))
     _mark_seeded(rows)
     return RunInfo(**run), rows
+
+
+def _rows_with_no_learner(errors: list[dict], parts: dict) -> list[RowResult]:
+    """Rows that failed before the learner existed. They have only scores, and the repetitions of one
+    scenario wrote their scores one after the other, so each row gets an equal part."""
+    rows = []
+    for scenario in dict.fromkeys(e["scenario"] for e in errors):
+        failed = [e for e in errors if e["scenario"] == scenario]
+        scores = parts.get((scenario, None), {}).get("scores", [])
+        size = len(scores) // len(failed)
+        for i, e in enumerate(failed):
+            rows.append(RowResult(scenario, None, [], [], scores[i * size : (i + 1) * size], e["error"]))
+    return rows
+
+
+def _errors(saved: list[dict] | dict[str, str]) -> list[dict]:
+    """Runs before slice 7 keep the errors as a map from the scenario to the error, with one row each."""
+    if isinstance(saved, dict):
+        return [{"scenario": s, "learner_id": None, "error": e} for s, e in saved.items()]
+    return saved
 
 
 def _mark_seeded(rows: list[RowResult]) -> None:

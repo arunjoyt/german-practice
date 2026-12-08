@@ -1,5 +1,5 @@
 # Scenarios (DESIGN-M2a §3.4). Each run copies this file to the LangSmith dataset german-practice-scenarios.
-# kind is the dataset split. The AI learner scenarios come with slice 7.
+# kind is the learner kind and the dataset split: the ci suite runs scripted, the full suite runs both.
 # evaluations: the main evaluations of SPEC §13, for reading only.
 
 - id: a1_beginner
@@ -43,3 +43,18 @@
   kind: scripted
   history: long_history
   evaluations: [8, 9]
+
+- id: ai_a1
+  persona: ai_a1
+  kind: ai
+  evaluations: [5]
+
+- id: ai_b1
+  persona: ai_b1
+  kind: ai
+  evaluations: [5]
+
+- id: ai_haben_sein
+  persona: ai_haben_sein
+  kind: ai
+  evaluations: [5, 7]

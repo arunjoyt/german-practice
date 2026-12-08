@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-01
-review: after the first M2a provider comparison (`DESIGN-M2a.md` §16, item 1)
+review: after the first M2a provider comparison (`DESIGN-M2a.md` §16, item 1). Result (2026-12-08): SPEC v1.21 removed the comparison, so there is no result. Review when a second provider is added (issue #45).
 ---
 
 # Set the structured output method on each call

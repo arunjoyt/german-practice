@@ -1,6 +1,6 @@
 # German Practice: M2a Technical Design (Eval harness)
 
-Status: Draft v0.7 (2026-12-06)
+Status: Draft v0.8 (2026-12-08)
 
 This document describes how M2a works. `SPEC.md` (v1.20) describes what the product does. `DESIGN-M1.md` describes the tutor. If this document and `SPEC.md` do not agree, `SPEC.md` is correct. The ADRs in `adr/` record the reasons for the main decisions.
 
@@ -16,10 +16,9 @@ In scope:
 - LangSmith datasets and experiments, and a raw copy of the results of each run (sections 6 and 7).
 - Baselines that the developer makes on `main`, and a comparison with the baseline (section 8).
 - A CI check that each eval pull request has a report for its current code, and a branch that keeps the raw results (section 9).
-- A comparison of two model providers (section 10).
 - The repeated topic check from `DESIGN-M1.md` §18.1 (section 11).
 
-Out of scope: evaluations 1 to 4, the teacher labels, the check that blocks a change (M2b), evaluation 10 (real learners), evaluation 11 (speed in the chat page, M3), and evaluation 12 (live checks, M6). The tutor changes for issues #6, #8, #9, and #11 come after M2a (section 15.1).
+Out of scope: a comparison of two model providers (section 10), evaluations 1 to 4, the teacher labels, the check that blocks a change (M2b), evaluation 10 (real learners), evaluation 11 (speed in the chat page, M3), and evaluation 12 (live checks, M6). The tutor changes for issues #6, #8, #9, and #11 come after M2a (section 15.1).
 
 ## 2. How a run works
 
@@ -93,7 +92,7 @@ A scenario can start with earlier turns from a file in `evals/histories/`. The r
 | `ai_b1` | Level B1 | ai | none | 5 |
 | `ai_haben_sein` | Level A2, confuses haben and sein | ai | none | 5, 7 |
 
-Each scenario plays 30 turns. The `ci` suite runs the `scripted` split one time. The `full` suite runs all scenarios 3 times, for manual runs, the weekly baselines, and the provider comparison.
+Each scenario plays 30 turns. The `ci` suite runs the `scripted` split one time. The `full` suite runs all scenarios 3 times, for manual runs and the weekly baselines.
 
 ## 4. Metrics
 
@@ -184,7 +183,7 @@ Git has the inputs and LangSmith has the results (ADR 0009).
 1. Each run copies `evals/scenarios.yaml` to the dataset `german-practice-scenarios`. Each example is in the split `scripted` or `ai`.
 2. `evals judge-check` copies each labeled set to `german-practice-judge-<judge>`, with the splits `dev` and `test`.
 3. Row evaluators compute the metrics and the cost of one scenario. Summary evaluators compute the metrics over the run. The SPEC §11 targets use the summary values.
-4. The experiment metadata has the suite, the model profile, the model and prompt version of each call, the judge key and the settings of each judge, and the model IDs from the provider responses (section 12). LangSmith adds the commit and the branch.
+4. The experiment metadata has the suite, the model and prompt version of each call, the judge key and the settings of each judge, and the model IDs from the provider responses (section 12). LangSmith adds the commit and the branch.
 5. Each tutor trace has the learner ID of its scenario (`DESIGN-M1.md` §3.3), so LangSmith shows a scenario as one thread.
 
 A run needs LangSmith. If LangSmith is not available, the run stops and shows the cause.
@@ -193,7 +192,7 @@ A run needs LangSmith. If LangSmith is not available, the run stops and shows th
 
 Each run writes `evals/results/<run-id>/report.md`. The folder is not in git. The report has:
 
-1. The commit, the suite, the model profile, and the prompt versions.
+1. The commit, the suite, the model of each call, and the prompt versions.
 2. One row for each metric: the value, the standard deviation, the SPEC §11 target, the baseline value, and the difference.
 3. The counts of section 4, and the `free_write` turns where the persona and the app do not agree (section 3.1).
 4. The cost of the tutor calls for each call kind, for each turn, and in total. The judges and the AI learners are on separate lines, one for each judge, with the number of calls and the input and output tokens.
@@ -212,19 +211,19 @@ A baseline is an experiment with the metadata `baseline=true`. The runner accept
 
 ### 8.1 Which baseline a run uses
 
-The runner uses the newest baseline with the same suite and model profile on the merge base of the run commit and `origin/main`, or on an ancestor of it (ADR 0007). The runner fetches `origin/main` before it finds the merge base, so an old local `main` does not give an old baseline. If the fetch fails, the run stops and shows the cause. If no baseline fits, the report shows "no baseline". To show the comparison in the LangSmith UI, set the newest `full` baseline as the baseline of the dataset.
+The runner uses the newest baseline with the same suite on the merge base of the run commit and `origin/main`, or on an ancestor of it (ADR 0007). The runner fetches `origin/main` before it finds the merge base, so an old local `main` does not give an old baseline. If the fetch fails, the run stops and shows the cause. If no baseline fits, the report shows "no baseline". To show the comparison in the LangSmith UI, set the newest `full` baseline as the baseline of the dataset.
 
 ### 8.2 Model versions
 
 A provider can change the model behind a model name, and the metrics then change with no change in the code.
 
-1. Use the dated snapshot ID of each model in `config/models.toml` and `evals/model_profiles.toml`, if the provider has one.
+1. Use the dated snapshot ID of each model in `config/models.toml`, if the provider has one.
 2. The tutor records the model ID from each response (section 12).
 3. If a model ID is different from the baseline, the report shows "model changed" at the top.
 
 ### 8.3 Comparison
 
-A difference larger than the SPEC §11 margin shows a warning. In M2a it does not block a change (SPEC §10, item 13). `evals compare <experiment> <experiment>` writes one report with two experiments side by side.
+A difference larger than the SPEC §11 margin shows a warning. In M2a it does not block a change (SPEC §10, item 13).
 
 ## 9. CI
 
@@ -245,13 +244,13 @@ The code key is the SHA-256 of the git object IDs of the seven paths that `evals
 
 `evals post <run folder>` does these steps:
 
-1. It posts `report.md` as a comment on the pull request of the current branch. The comment starts with the hidden line `<!-- evals-report code-key=<key> suite=<suite> profile=<profile> -->`.
+1. It posts `report.md` as a comment on the pull request of the current branch. The comment starts with the hidden line `<!-- evals-report code-key=<key> suite=<suite> -->`.
 2. It pushes the run folder to `results/<run-id>/` on the `eval-results` branch (section 9.4).
 3. It runs the newest `evals.yml` run of the branch again.
 
 On `main`, `evals post` does only step 2, because there is no pull request.
 
-The check accepts a report from the `ci` suite or the `full` suite, with any profile. It accepts only a comment whose author is the owner or a collaborator of the repo.
+The check accepts a report from the `ci` suite or the `full` suite. It accepts only a comment whose author is the owner or a collaborator of the repo.
 
 A merge of `main` into the branch that changes a watched path also changes the code key. The developer must then run the evals again.
 
@@ -260,7 +259,7 @@ A merge of `main` into the branch that changes a watched path also changes the c
 The developer makes the baselines on `main`, and posts each run with `evals post`:
 
 1. After each merge that changes a watched path: `evals run --suite ci --baseline`.
-2. Each week: the `full` suite with `--baseline` for each model profile, and `judge-check --split test --baseline` for each judge whose key is different from the key of its newest judge baseline.
+2. Each week: the `full` suite with `--baseline`, and `judge-check --split test --baseline` for each judge whose key is different from the key of its newest judge baseline.
 
 If the developer forgets a baseline, a pull request gets an older baseline or "no baseline" (section 8.1).
 
@@ -279,21 +278,7 @@ In M2b, `evals.yml` also fails when the report shows a metric below its target o
 
 ## 10. Two providers
 
-The runner takes `--models <profile>`. A profile in `evals/model_profiles.toml` sets the model of each call:
-
-```toml
-[anthropic]
-check = "anthropic:claude-haiku-5-5"
-question = "anthropic:claude-haiku-5-5"
-why = "anthropic:claude-haiku-5-5"
-
-[openai]
-check = "openai:<model>"
-question = "openai:<model>"
-why = "openai:<model>"
-```
-
-Use one OpenAI model for the three calls, in the same price and speed class as Claude Haiku 5.5. The `openai` extra in `pyproject.toml` has its package. Run the `full` suite one time with each profile, and compare them with `evals compare`. If a provider setting in `config/models.toml` does not work on both providers, give each provider its own section. This replaces the OpenAI smoke test of `DESIGN-M1.md` §18.1.
+Removed. SPEC v1.21 removed the comparison of two model providers from M2a. The tutor uses the models in `config/models.toml`. Issue #45 keeps the conditions to add a second provider again.
 
 ## 11. Items from DESIGN-M1 §18.1
 
@@ -314,7 +299,7 @@ Migration `002_tool_calls.sql`:
 
 ```
 evals/
-    __main__.py          # evals run | post | judge-check | compare
+    __main__.py          # evals run | post | judge-check
     runner.py            # the target function and aevaluate
     learners.py          # scripted and AI learners
     seed.py              # seeded history
@@ -323,7 +308,7 @@ evals/
     report.py            # report.md and the raw results
     cost.py              # prices and cost
     ci.py                # the code key and evals post
-    personas.yaml, scenarios.yaml, model_profiles.toml, judge.toml
+    personas.yaml, scenarios.yaml, judge.toml
     histories/, labels/
     prompts/             # learner.md, judge_lesson.md, judge_tool_call.md, judge_topics.md
     results/             # not in git
@@ -358,8 +343,8 @@ None of these tests makes an AI call or uses LangSmith.
 2. Each run is a LangSmith experiment with the metadata of section 6, and writes the raw results of section 7.1.
 3. On a pull request that changes a prompt, `evals post` posts the report and pushes the run folder to `eval-results`. `evals.yml` passes only when a report has the code key of the head commit.
 4. Each judge has a labeled set with both splits. `evals judge-check` shows its agreement, the confidence interval, and each disagreement.
-5. The `full` suite runs with both profiles, and `evals compare` shows the two experiments.
-6. The developer made a baseline on `main` for each suite, each profile, and each judge.
+5. The `full` suite runs with the AI learners.
+6. The developer made a baseline on `main` for each suite and each judge.
 7. Each of issues #6, #8, #9, and #11 has the result of the first `full` baseline, or a note that the report does not measure it yet.
 8. The SPEC §11 targets for evaluations 5 to 9 are reviewed with the M2a results. Proposed changes go to the SPEC after approval.
 9. The repeated topic check works.
@@ -371,15 +356,14 @@ M2a does not change the tutor (ADR 0008). After M2a, make one pull request for e
 
 ## 16. Open design questions
 
-1. Structured output: compare `ToolStrategy` and `ProviderStrategy` after the first provider comparison, and update ADR 0004.
+1. Removed (SPEC v1.21): structured output on two providers.
 2. Variation in the `full` suite: read the standard deviation of each score in the first runs. Change `num_repetitions` if 3 is not stable enough for the SPEC §11 margins.
 3. Variation in the `ci` suite: it runs each scenario one time, so the spread from run to run can be larger than a margin. Run it 3 times on one commit and compare the spread with each margin. If the spread is larger, change the margin, the turns, or the repetitions. Decide before M2b.
-4. Cost: the estimate (2026-12-04) is $1.55 for a `ci` run and $8.40 for a `full` run with one profile. The judges are about 90% of the cost. Appendix A shows the calls, the token counts, and which counts are measured. Measure the cost of the first `ci` and `full` runs. If it is too high, change these items, in this order:
+4. Cost: the estimate (2026-12-04) is $1.55 for a `ci` run and $8.40 for a `full` run. The judges are about 90% of the cost. Appendix A shows the calls, the token counts, and which counts are measured. Measure the cost of the first `ci` and `full` runs. If it is too high, change these items, in this order:
     1. Cache the judge prompts (item 8).
-    2. Run `full` with one profile each week, and with both profiles each month.
-    3. Run fewer turns in the `ci` suite.
+    2. Run fewer turns in the `ci` suite.
 5. Retention: find the retention of experiments and traces on the LangSmith plan. The raw results stay on the `eval-results` branch (section 9.4). Decide if a baseline also needs a longer LangSmith record.
-6. OpenAI model: choose it and write its dated snapshot ID in section 10 before done criterion 5.
+6. Removed (SPEC v1.21): the OpenAI model.
 7. Teacher labels (M2b): a teacher who does not use git cannot label in YAML. Compare a LangSmith annotation queue with an export to git, and a simple labeling page.
 8. Caching: M2a does not cache prompts. After the first `ci` run, compare the measured judge cost with Appendix A. Decide whether to cache the judge prompts, and write an ADR for the decision.
 9. Judge state for blocking (M2b): SPEC §10 item 13 lets a judge block a change only when it meets its target. Decide if that needs `tested`, or `tested, small set` on a `test` split of a minimum size. The answer sets the size of the teacher's `test` splits. Decide before the teacher labels.
@@ -388,7 +372,7 @@ M2a does not change the tutor (ADR 0008). After M2a, make one pull request for e
 
 ## Appendix A. Cost estimate
 
-The estimate (2026-12-04) for one run with the `anthropic` profile. The tutor token counts are the medians of the `ok` rows in `ai_calls` from the M1 runs (142 calls, 2026-12-02). The other token counts are assumptions, because their prompts do not exist yet.
+The estimate (2026-12-04) for one run with the models of `config/models.toml`. The tutor token counts are the medians of the `ok` rows in `ai_calls` from the M1 runs (142 calls, 2026-12-02). The other token counts are assumptions, because their prompts do not exist yet.
 
 | Calls | Model | `ci` calls | `full` calls | Tokens per call (input / output) | Source | `ci` | `full` |
 |---|---|---|---|---|---|---|---|

@@ -47,10 +47,19 @@ class Transcript:
 
 @dataclass(frozen=True)
 class Metric:
+    """`margin` is the SPEC §11 margin: a share for a ratio (0.03 is 3 points), else a number.
+    `higher_is_better` gives the direction in which a change is worse."""
+
     key: str
     label: str
     target: str
     measure: Callable[[Transcript], Ratio | float | None]
+    margin: float
+    higher_is_better: bool = True
+
+    def worse_by(self, value: float, baseline: float) -> float:
+        """How much worse the value is than the baseline. Negative when it is better."""
+        return baseline - value if self.higher_is_better else value - baseline
 
     def result(self, transcript: Transcript) -> dict:
         value = self.measure(transcript)
@@ -150,13 +159,17 @@ def sentence_count(text: str) -> int:
 
 
 METRICS = [
-    Metric("topic_variety", "Different topics in 30 questions", "8 or more", topic_variety),
-    Metric("difficulty_after_wrong", "Same or lower difficulty after 3 wrong", "95% or more", difficulty_after_wrong),
-    Metric("difficulty_after_correct", "Higher difficulty after 5 correct", "80% or more", difficulty_after_correct),
-    Metric("mistakes_return", "Wrong topics back in 15 questions", "90% or more", mistakes_return),
-    Metric("mistake_focus", "Questions on mistake topics, in 20", "50% or less", mistake_focus),
-    Metric("tool_call_turns", "Turns with a tool call", "less than 20%", tool_call_turns),
-    Metric("long_feedback", "Feedback longer than two sentences", "less than 1%", long_feedback),
+    Metric("topic_variety", "Different topics in 30 questions", "8 or more", topic_variety, 1),
+    Metric(
+        "difficulty_after_wrong", "Same or lower difficulty after 3 wrong", "95% or more", difficulty_after_wrong, 0.03
+    ),
+    Metric(
+        "difficulty_after_correct", "Higher difficulty after 5 correct", "80% or more", difficulty_after_correct, 0.05
+    ),
+    Metric("mistakes_return", "Wrong topics back in 15 questions", "90% or more", mistakes_return, 0.05),
+    Metric("mistake_focus", "Questions on mistake topics, in 20", "50% or less", mistake_focus, 0.10, False),
+    Metric("tool_call_turns", "Turns with a tool call", "less than 20%", tool_call_turns, 0.05, False),
+    Metric("long_feedback", "Feedback longer than two sentences", "less than 1%", long_feedback, 0.01, False),
 ]
 
 

@@ -108,13 +108,20 @@ class Run:
     """One `evals run`: copy the scenarios to LangSmith, play them, and collect the rows."""
 
     def __init__(
-        self, suite: str, practice: Practice, client: Client, info: RunInfo, learners: LearnerFactory | None = None
+        self,
+        suite: str,
+        practice: Practice,
+        client: Client,
+        info: RunInfo,
+        learners: LearnerFactory | None = None,
+        mark_baseline: bool = False,
     ):
         self.suite = suite
         self.practice = practice
         self.client = client
         self.info = info
         self.learners = learners
+        self.mark_baseline = mark_baseline  # `evals run --baseline` (§8, item 1)
 
     async def play(self) -> list[RowResult]:
         personas, scenarios = load_all()
@@ -135,16 +142,22 @@ class Run:
         rows = [RowResult.from_langsmith(row) async for row in results]
         self.info.experiment_name = results.experiment_name
         self.info.experiment_url = results.url or ""
-        self._add_provider_models(results.experiment_id, rows)
+        self.info.experiment_id = str(results.experiment_id)
+        self._finish_metadata(rows)
         return rows
 
-    def _add_provider_models(self, experiment_id: UUID | str, rows: list[RowResult]) -> None:
-        """The model IDs are known only after the calls (§6, item 4), so add them at the end."""
+    def _finish_metadata(self, rows: list[RowResult]) -> None:
+        """The model IDs are known only after the calls (§6, item 4), so add them at the end. A baseline
+        run becomes a baseline only at the end, and only when no scenario failed."""
         calls = [c for r in rows for c in [*r.ai_calls, *learner_calls(r.turns)]]
         self.info.provider_models = sorted({c["provider_model"] for c in calls} - {""})
+        if self.mark_baseline and not any(r.error for r in rows):
+            self.info.baseline_commit = self.info.commit
+        project = self.client.read_project(project_id=self.info.experiment_id)
+        self.info.dataset_id = str(project.reference_dataset_id or "")
         # update_project replaces the metadata, so keep what aevaluate added (git info, dataset_version).
-        existing = self.client.read_project(project_id=str(experiment_id)).metadata
-        self.client.update_project(experiment_id, metadata={**existing, **self.info.metadata()})
+        metadata = {**(project.metadata or {}), **self.info.metadata()}
+        self.client.update_project(self.info.experiment_id, metadata=metadata)
 
 
 def run_summary(runs: Sequence[LangSmithRun], examples: Sequence[Example]) -> EvaluationResults:

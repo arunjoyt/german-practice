@@ -1,7 +1,4 @@
-"""`python -m evals run | report | post | candidates | judge-check` (DESIGN-M2a §2, §5.1, §7, §9.2, §13).
-
-compare comes in a later slice.
-"""
+"""`python -m evals run | report | post | candidates | judge-check` (DESIGN-M2a §2, §5.1, §7, §8, §9.2, §13)."""
 
 import argparse
 import asyncio
@@ -16,6 +13,7 @@ from pathlib import Path
 from langsmith import Client
 
 from evals.ai_learner import LearnerConfig, LearnerFactory
+from evals.baseline import Baseline, BaselineMark, check_main, choose_baseline, list_baselines, load_baseline
 from evals.candidates import SPLITS, LabelFileError, add_candidates, fetch_question_calls
 from evals.ci import Post, run_key
 from evals.cost import Prices
@@ -37,32 +35,39 @@ def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("run", help="play a suite and record an experiment")
     run.add_argument("--suite", choices=sorted(SUITES), default="ci")
+    run.add_argument("--baseline", action="store_true", help="make the run a baseline; only on main")
     remake = commands.add_parser("report", help="make report.md again from the raw results of a run, with no AI call")
     remake.add_argument("folder", type=Path, help="a run folder in evals/results/")
     post = commands.add_parser("post", help="post the report on the pull request and push the raw results")
     post.add_argument("folder", type=Path, help="a run folder in evals/results/")
+    post.add_argument("--baseline", action="store_true", help="mark the run of a merged pull request as a baseline")
     pick = commands.add_parser("candidates", help="add items from runs to a labeled set, with no AI call")
     pick.add_argument("judge", choices=sorted(SPECS))
     pick.add_argument("folders", type=Path, nargs="*", help="run folders; default: all in evals/results/")
     check = commands.add_parser("judge-check", help="compare the judges with the labels of one split")
     check.add_argument("judges", choices=sorted(SPECS), nargs="*", help="default: all judges")
     check.add_argument("--split", choices=SPLITS, default="dev", help="use test only for a finished prompt")
+    check.add_argument("--baseline", action="store_true", help="make each check a baseline; only test, on main")
     args = parser.parse_args()
     if args.command == "judge-check":
         names = list(dict.fromkeys(args.judges or sorted(SPECS)))  # a name given twice runs once
-        raise SystemExit(asyncio.run(check_judges(names, args.split)))
+        raise SystemExit(asyncio.run(check_judges(names, args.split, args.baseline)))
     if args.command == "candidates":
         raise SystemExit(asyncio.run(add_labels(args.judge, args.folders)))
     if args.command == "report":
         raise SystemExit(remake_report(args.folder))
     if args.command == "post":
+        if args.baseline:
+            mark_baseline(args.folder)
         Post(args.folder).post()
         return
-    raise SystemExit(asyncio.run(run_suite(args.suite)))
+    raise SystemExit(asyncio.run(run_suite(args.suite, args.baseline)))
 
 
-async def run_suite(suite: str) -> int:
+async def run_suite(suite: str, baseline: bool = False) -> int:
     """Return the exit code: 1 when a scenario failed. The files are written in both cases."""
+    if baseline and (problem := check_main()):
+        raise SystemExit(problem)
     settings = replace(Settings.from_env(), database_url=eval_database_url())
     _check_keys(settings)
     learner = LearnerConfig.load() if SUITES[suite].needs_learner_model else None
@@ -70,17 +75,22 @@ async def run_suite(suite: str) -> int:
         _check_model_keys("learner", learner.model)
     client = _langsmith()
     info = _run_info(suite, settings)
+    # Find the baseline before any AI call: a failed fetch of origin/main stops the run (§8.1).
+    chosen = choose_baseline(list_baselines(client, suite), info.commit)
+    info.baseline = chosen.to_json() if chosen else None
     info.learner_model = learner.model if learner else ""
     learners = LearnerFactory(learner) if learner else None
     async with open_practice(settings) as (practice, _db):
-        rows = await Run(suite, practice, client, info, learners).play()
+        rows = await Run(suite, practice, client, info, learners, baseline).play()
     folder = RESULTS_DIR / info.run_id
     write_results(folder, info, rows)
-    path = write_report(folder, info, rows)
+    path = write_report(folder, info, rows, baseline=load_baseline(chosen) if chosen else None)
     failed = [r.scenario for r in rows if r.error]
     print(f"Report: {path}\nExperiment: {info.experiment_url}")
     if failed:
         print(f"Failed scenarios: {', '.join(failed)}")
+    if baseline:
+        print(f"Baseline: {'not made, because a scenario failed' if failed else info.commit}")
     return 1 if failed else 0
 
 
@@ -90,8 +100,20 @@ def remake_report(folder: Path) -> int:
         print(f"No run.json in {folder}")
         return 1
     info, rows = load_results(folder)
-    print(f"Report: {write_report(folder, info, rows)}")
+    print(f"Report: {write_report(folder, info, rows, baseline=_baseline_results(info))}")
     return 0
+
+
+def mark_baseline(folder: Path) -> None:
+    """`evals post <run folder> --baseline` (§8, item 2). Then post pushes the run folder."""
+    commit = BaselineMark(folder, _langsmith()).mark()
+    info, rows = load_results(folder)
+    write_report(folder, info, rows, baseline=_baseline_results(info))
+    print(f"Baseline: {commit}")
+
+
+def _baseline_results(info: RunInfo):
+    return load_baseline(Baseline(**info.baseline)) if info.baseline else None
 
 
 async def add_labels(judge: str, folders: list[Path]) -> int:
@@ -116,8 +138,13 @@ async def add_labels(judge: str, folders: list[Path]) -> int:
     return 0
 
 
-async def check_judges(names: list[str], split: str) -> int:
+async def check_judges(names: list[str], split: str, baseline: bool = False) -> int:
     """Return the exit code: 1 when a label is wrong or a judge call failed."""
+    if baseline and split != "test":
+        raise SystemExit("A judge baseline needs --split test (§9.3).")
+    if baseline and (problem := check_main()):
+        raise SystemExit(problem)
+    baseline_commit = _git("rev-parse", "HEAD") if baseline else ""
     _check_model_keys("judge", JudgeConfig.load().model)
     sets = {name: LabeledSet(name) for name in names}
     if problems := [p for s in sets.values() for p in s.problems]:
@@ -134,13 +161,15 @@ async def check_judges(names: list[str], split: str) -> int:
     for name in names:
         started = datetime.now(UTC)
         try:
-            result, url = await JudgeCheck(judges[name], split, client).run(sets[name])
+            result, url = await JudgeCheck(judges[name], split, client, baseline_commit=baseline_commit).run(sets[name])
         except DatasetNotReady as e:
             print(f"The dataset does not match the labels: {e}")
             return 1
         judge = judges[name]
         report = JudgeReport(result, judge.config.model, judge.prompt.version, url, result.cost(prices)).text()
         print(f"\n{report}Report: {write_check(result, report, started)}")
+        if baseline_commit:
+            print(f"Baseline: {'not made, because a judge call failed' if result.failed else baseline_commit}")
         failed = failed or bool(result.failed)
     return 1 if failed else 0
 

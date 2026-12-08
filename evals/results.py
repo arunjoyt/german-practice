@@ -26,9 +26,14 @@ class RunInfo:
     provider_models: list[str] = field(default_factory=list)  # model IDs from the provider responses
     experiment_name: str = ""
     experiment_url: str = ""
+    experiment_id: str = ""
+    dataset_id: str = ""
+    baseline_commit: str = ""  # set when this run is a baseline (§8)
+    baseline: dict | None = None  # the baseline that the report compares with (evals.baseline.Baseline)
 
     def metadata(self) -> dict:
         """The experiment metadata (§6, item 4). LangSmith adds the commit and the branch itself."""
+        marked = {"baseline": True, "baseline_commit": self.baseline_commit} if self.baseline_commit else {}
         return {
             "run_id": self.run_id,
             "suite": self.suite,
@@ -37,7 +42,7 @@ class RunInfo:
             "models": self.models,
             "prompt_versions": self.prompt_versions,
             "provider_models": self.provider_models,
-        }
+        } | marked
 
 
 @dataclass

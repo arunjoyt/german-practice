@@ -2,24 +2,35 @@
 
 from pathlib import Path
 
+from evals.baseline import comparison_url
 from evals.cost import KindStats, Prices, kind_stats, learner_calls, total_cost
 from evals.counts import Counts
-from evals.metrics import METRICS, Ratio, Summary, Transcript
+from evals.metrics import METRICS, Metric, Ratio, Summary, Transcript
 from evals.results import RowResult, RunInfo
 
+# The raw results of the baseline, from evals.baseline.load_baseline. None when they are not found.
+BaselineResults = tuple[RunInfo, list[RowResult]] | None
 
-def write_report(folder: Path, info: RunInfo, rows: list[RowResult], prices: Prices | None = None) -> Path:
+
+def write_report(
+    folder: Path,
+    info: RunInfo,
+    rows: list[RowResult],
+    prices: Prices | None = None,
+    baseline: BaselineResults = None,
+) -> Path:
     path = folder / "report.md"
-    path.write_text(report(info, rows, prices or Prices.load()))
+    path.write_text(report(info, rows, prices or Prices.load(), baseline))
     return path
 
 
-def report(info: RunInfo, rows: list[RowResult], prices: Prices) -> str:
+def report(info: RunInfo, rows: list[RowResult], prices: Prices, baseline: BaselineResults = None) -> str:
     rows = sorted(rows, key=lambda r: r.scenario)
     transcripts = [r.transcript() for r in rows]
+    base = [r.transcript() for r in baseline[1]] if baseline else None
     sections = [
-        _header(info, prices),
-        _metrics(transcripts),
+        _header(info, prices, baseline),
+        _metrics(transcripts, base),
         _scenarios(rows, transcripts, prices),
         _counts(transcripts),
         _cost(rows, transcripts, prices),
@@ -28,10 +39,11 @@ def report(info: RunInfo, rows: list[RowResult], prices: Prices) -> str:
     return "\n\n".join("\n".join(s) for s in sections) + "\n"
 
 
-def _header(info: RunInfo, prices: Prices) -> list[str]:
+def _header(info: RunInfo, prices: Prices, baseline: BaselineResults) -> list[str]:
     return [
         f"# Eval run {info.run_id}",
         "",
+        *_model_changed(info, baseline),
         f"- Commit: `{info.commit}` ({info.branch})",
         f"- Code key: `{info.code_key}`" if info.code_key else "- Code key: none (uncommitted changes)",
         f"- Suite: `{info.suite}`",
@@ -40,25 +52,65 @@ def _header(info: RunInfo, prices: Prices) -> list[str]:
         f"- Provider model IDs: {', '.join(info.provider_models) or 'none'}",
         f"- Prompt versions: {_pairs(info.prompt_versions)}",
         f"- Experiment: [{info.experiment_name}]({info.experiment_url})",
+        *([f"- This run is a baseline on `{info.baseline_commit[:7]}`"] if info.baseline_commit else []),
+        _baseline_line(info, baseline),
         f"- Prices of {prices.date}",
     ]
 
 
-def _metrics(transcripts: list[Transcript]) -> list[str]:
+def _model_changed(info: RunInfo, baseline: BaselineResults) -> list[str]:
+    """A provider can change the model behind a model name (§8.2)."""
+    if not baseline or not info.provider_models or not baseline[0].provider_models:
+        return []
+    if set(info.provider_models) == set(baseline[0].provider_models):
+        return []
+    was, now = ", ".join(baseline[0].provider_models), ", ".join(info.provider_models)
+    return [f"> **Model changed.** Baseline: {was}. This run: {now}.", ""]
+
+
+def _baseline_line(info: RunInfo, baseline: BaselineResults) -> str:
+    if not info.baseline:
+        return "- Baseline: no baseline"
+    b = info.baseline
+    line = f"- Baseline: run `{b['run_id']}` on `{b['baseline_commit'][:7]}`, experiment {b['experiment_name']}"
+    if url := comparison_url(info):
+        line += f", [comparison]({url})"
+    return line if baseline else line + ". The raw results of the baseline are not found."
+
+
+def _metrics(transcripts: list[Transcript], base: list[Transcript] | None) -> list[str]:
     lines = [
         "## Metrics",
         "",
         "Code metrics of SPEC §11. The judge metrics come in a later slice.",
         "",
-        "| Metric | Value | Std dev | Target | Data |",
-        "|---|---|---|---|---|",
+        "| Metric | Value | Std dev | Target | Baseline | Difference | Data |",
+        "|---|---|---|---|---|---|---|",
     ]
+    warnings = []
     for m in METRICS:
         s = Summary.of(m, transcripts)
-        lines.append(
-            f"| {m.label} | {_fmt(s.value, s.percent)} | {_fmt(s.stdev, s.percent)} | {m.target} | {s.detail} |"
-        )
+        b = Summary.of(m, base).value if base is not None else None
+        cells = [m.label, _fmt(s.value, s.percent), _fmt(s.stdev, s.percent), m.target]
+        lines.append(_table_row([*cells, _fmt(b, s.percent), _difference(s.value, b, s.percent), s.detail]))
+        if s.value is not None and b is not None and m.worse_by(s.value, b) > m.margin + 1e-9:
+            warnings.append(_warning(m, s.percent))
+    if warnings:
+        lines += ["", "Worse than the baseline by more than the SPEC §11 margin. In M2a this does not block:", ""]
+        lines += warnings
     return lines
+
+
+def _difference(value: float | None, baseline: float | None, percent: bool) -> str:
+    if value is None or baseline is None:
+        return "no data"
+    d = value - baseline
+    return f"{d * 100:+.1f} points" if percent else f"{d:+.1f}"
+
+
+def _warning(m: Metric, percent: bool) -> str:
+    margin = f"{m.margin * 100:.0f} points" if percent else f"{m.margin:g}"
+    return f"- ⚠ {m.label}: margin {margin}"
 
 
 def _scenarios(rows: list[RowResult], transcripts: list[Transcript], prices: Prices) -> list[str]:

@@ -170,11 +170,14 @@ def agreement(judge: str, outcomes: list[Outcome]) -> Agreement:
 class JudgeCheck:
     """One judge on one split, as a LangSmith experiment."""
 
-    def __init__(self, judge: Judge, split: str, client: Client, labels_dir: Path = LABELS_DIR):
+    def __init__(
+        self, judge: Judge, split: str, client: Client, labels_dir: Path = LABELS_DIR, baseline_commit: str = ""
+    ):
         self.judge = judge
         self.split = split
         self.client = client
         self.labels_dir = labels_dir
+        self.baseline_commit = baseline_commit  # `judge-check --baseline` (§9.3, item 2)
 
     async def run(self, labeled: LabeledSet) -> tuple[CheckResult, str]:
         """The result and the link to the experiment."""
@@ -194,9 +197,12 @@ class JudgeCheck:
         )
         outcomes = [Outcome.from_langsmith(row["run"], row["example"]) async for row in results]
         result = CheckResult(self.judge.name, self.split, key, outcomes)
+        # A check with a failed judge call is not tested, so it does not become a baseline.
+        marked = self.baseline_commit and not result.failed
+        mark = {"baseline": True, "baseline_commit": self.baseline_commit} if marked else {}
         # update_project replaces the metadata, so keep what aevaluate added (git info, dataset_version).
         existing = self.client.read_project(project_id=str(results.experiment_id)).metadata
-        self.client.update_project(results.experiment_id, metadata={**existing, **result.metadata()})
+        self.client.update_project(results.experiment_id, metadata={**existing, **result.metadata(), **mark})
         return result, results.url or ""
 
     async def _examples(self, name: str, labeled: LabeledSet) -> list[Example]:

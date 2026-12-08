@@ -1,0 +1,26 @@
+{
+  "run_id": "20261208-081803-07a36c3-2a96",
+  "suite": "full",
+  "commit": "07a36c31358fad52ac224e3f0fd80f9562f216bd",
+  "branch": "m2a-ai-learners",
+  "started_at": "2026-12-08T08:18:03.421542+00:00",
+  "models": {
+    "check": "anthropic:claude-haiku-5-5",
+    "question": "anthropic:claude-haiku-5-5",
+    "why": "anthropic:claude-haiku-5-5"
+  },
+  "prompt_versions": {
+    "check": "check-v1",
+    "question": "question-v5",
+    "why": "why-v1"
+  },
+  "code_key": "5175e3bc42463783d90623ef41fbbb75779524acd38e22daa2a8f201580f75fa",
+  "learner_model": "anthropic:claude-sonnet-5-5",
+  "provider_models": [
+    "claude-haiku-5-5",
+    "claude-sonnet-5-5"
+  ],
+  "experiment_name": "full-07a36c3-9acb9086",
+  "experiment_url": "https://aws.smith.langchain.com/o/3b6552f7-e6be-428d-a038-69643758b071/projects/p/b338a267-ace4-4755-ac58-5aa2c8d4c6d3",
+  "errors": []
+}

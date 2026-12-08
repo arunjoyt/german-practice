@@ -73,7 +73,7 @@ async def test_candidates_stop_on_a_bad_label_file(tmp_path: Path, monkeypatch, 
 def test_a_judge_named_twice_is_checked_once(monkeypatch):
     names: list[list[str]] = []
 
-    async def check(found: list[str], split: str) -> int:
+    async def check(found: list[str], split: str, baseline: bool) -> int:
         names.append(found)
         return 0
 
@@ -82,3 +82,15 @@ def test_a_judge_named_twice_is_checked_once(monkeypatch):
     with pytest.raises(SystemExit):
         cli.main()
     assert names == [["lesson", "tool_call"]]
+
+
+async def test_a_judge_baseline_needs_the_test_split():
+    with pytest.raises(SystemExit, match="needs --split test"):
+        await cli.check_judges(["lesson"], "dev", baseline=True)
+
+
+async def test_a_baseline_run_stops_off_main_before_any_ai_call(monkeypatch):
+    monkeypatch.setattr(cli, "check_main", lambda: "A baseline needs the branch main.")
+    monkeypatch.setattr(cli, "_check_keys", lambda settings: pytest.fail("checked the keys"))
+    with pytest.raises(SystemExit, match="needs the branch main"):
+        await cli.run_suite("ci", baseline=True)

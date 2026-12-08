@@ -234,6 +234,51 @@ The check reads only the newest report comment from the owner or a collaborator 
 - "The code changed after the run": the watched paths now differ from the run. Run again.
 - "The branch has no pull request": open the pull request, then post again.
 
+## Make the baselines
+
+A baseline is a run on `main` that the reports of later runs compare with (DESIGN-M2a §8). Make the baselines on `main`, with no uncommitted changes.
+
+After each merge that changes a watched path, make a `ci` baseline:
+
+1. Update `main`: `git switch main && git pull`.
+2. If the newest report on the pull request has the code key of `HEAD`, mark the run of the pull request. This makes no AI call:
+
+   ```sh
+   uv run --env-file .env python -m evals post evals/results/<run-id> --baseline
+   ```
+
+3. If not, run the `ci` suite as a baseline, and post the run:
+
+   ```sh
+   uv run --env-file .env python -m evals run --suite ci --baseline
+   uv run python -m evals post evals/results/<run-id>
+   ```
+
+Each week, run the `full` suite with `--baseline` and post it. Then check each judge whose prompt, model, settings, or labels changed since its last baseline:
+
+```sh
+uv run --env-file .env python -m evals judge-check --split test --baseline
+```
+
+A run with a failed scenario, or a judge check with a failed call, does not become a baseline. The command tells you.
+
+`evals post --baseline` marks the run only when all these conditions are true. If one is false, use `evals run --baseline`.
+
+1. The current branch is `main`, with no uncommitted changes.
+2. The code key of the run is the code key of `HEAD`.
+3. The run commit is an ancestor of `HEAD`.
+4. The experiment of the run is not a baseline already.
+
+### Which baseline a report uses
+
+Before any AI call, `evals run` fetches `origin/main` and finds the merge base of the run commit and `origin/main`. From the merge base, it goes back along the first-parent history of `main`, and uses the first commit that has a baseline of the same suite. If the fetch fails, the run stops.
+
+The report shows the baseline value and the difference for each metric. If a metric is worse than the baseline by more than its SPEC §11 margin, the report shows a warning. In M2a the warning does not block a merge. If a model ID from the provider is different from the baseline, the report shows "Model changed" at the top. If no baseline fits, the report shows "no baseline".
+
+The report reads the raw results of the baseline from `evals/results/` or from the `eval-results` branch. Thus post each baseline run. `evals report` also finds the baseline in these places.
+
+To show the comparison in the LangSmith UI, set the newest `full` baseline as the baseline of the dataset `german-practice-scenarios`.
+
 ## Troubleshooting
 
 ### The app stops with "Not set: ANTHROPIC_API_KEY"

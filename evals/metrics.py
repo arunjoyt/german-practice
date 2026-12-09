@@ -153,6 +153,7 @@ def open_mistakes(before: list[dict]) -> list[str]:
 
 def sentence_count(text: str) -> int:
     """A dot after an abbreviation ("e.g.", "z. B.", "usw.") or a number ("1. Person") does not end
+    a sentence. Dots with no letter before them ("bin ich ... gefahren") mark a gap, and do not end
     a sentence. The last sentence needs no end mark."""
     ends = sum(_ends_sentence(m.group(1)) for m in _SENTENCE_END.finditer(text.strip()))
     return ends + 1 if text.strip() else 0
@@ -235,6 +236,8 @@ def _ends_sentence(word: str) -> bool:
     if not word.endswith("."):
         return True  # "!" or "?"
     stem = word.rstrip(".").casefold()
+    if not any(c.isalnum() for c in stem):
+        return False  # a gap: "..."
     return not (stem.isdigit() or len(stem) == 1 or "." in stem or stem in _ABBREVIATIONS)
 
 

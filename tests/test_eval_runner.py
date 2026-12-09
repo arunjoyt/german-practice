@@ -167,3 +167,41 @@ def test_old_raw_results_load(tmp_path):
     loaded_info, loaded = load_results(tmp_path)
     assert loaded_info == info
     assert [(r.scenario, r.error) for r in loaded] == [("b1", "boom")]
+
+
+async def test_the_judge_calls_go_to_the_raw_results_and_the_report(outputs, tmp_path):
+    """DESIGN-M2b §2.6 and §4."""
+    labels = sorted({t["topic"].lower() for t in outputs["turns"]})
+    usage = {"model": "fake", "input_tokens": 100, "output_tokens": 20, "latency_ms": 300}
+    good = {"judge": "duplicate_topics", "judge_key": "k" * 64, "input": {"labels": labels}, "error": None}
+    good |= {"verdict": {"groups": [[labels[0], "not a label"]]}} | usage
+    failed = good | {"verdict": None, "error": "RuntimeError('timeout')"}
+    rows = [
+        RowResult("five", outputs["learner_id"], outputs["turns"], outputs["ai_calls"], [], judge_calls=[good]),
+        RowResult("five", "learner-2", outputs["turns"], [], [], judge_calls=[failed]),
+    ]
+    state = {"judge_key": "k" * 64, "state": "not tested", "experiment": None}
+    info = RunInfo(
+        "run1", "ci", "abc1234def", "main", "2026-12-09", {"question": "fake"}, {}, judges={"duplicate_topics": state}
+    )
+    write_results(tmp_path, info, rows)
+    write_report(tmp_path, info, rows, Prices("2026-12-04", {"fake": {"input": 1.0, "output": 1.0}}))
+
+    loaded_info, loaded = load_results(tmp_path)
+    assert loaded_info == info
+    assert [r.judge_calls for r in loaded] == [[good], [failed]]
+    report = (tmp_path / "report.md").read_text()
+    assert "| Tutor questions with a duplicate topic (judge: not tested) | 0% |" in report
+    assert "- Duplicate topics judge: `not tested`, judge key `kkkkkkkkkkkk`, no `test` check" in report
+    assert "- Failed: Duplicate topics judge, `five`: RuntimeError('timeout')" in report
+    assert "- Labels removed from the duplicate topics judge output: 1" in report
+    assert "| Duplicate topics judge | 1 | 100 | 20 | $0.000 |" in report
+
+
+def test_a_report_without_judge_calls_has_no_judge_part(tmp_path):
+    info = RunInfo("run1", "ci", "abc", "main", "2026-12-09", {}, {})
+    write_results(tmp_path, info, [])
+    write_report(tmp_path, info, [], Prices("2026-12-04", {}))
+    report = (tmp_path / "report.md").read_text()
+    assert "## Judge calls" not in report and "Duplicate topics judge |" not in report
+    assert "| Tutor questions with a duplicate topic (judge: not tested) | no data |" in report

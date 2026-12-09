@@ -22,6 +22,7 @@ from evals.judge_report import JudgeReport
 from evals.judges import SPECS, JudgeConfig, load_judges
 from evals.report import write_report
 from evals.results import RESULTS_DIR, RunInfo, load_results, write_results
+from evals.run_judges import JUDGE, RunJudges, judge_state
 from evals.runner import SUITES, Run, eval_database_url
 from german_practice.cli import open_practice
 from german_practice.config import PROVIDER_KEYS, ROOT, Settings
@@ -73,25 +74,31 @@ async def run_suite(suite: str, baseline: bool = False) -> int:
     learner = LearnerConfig.load() if SUITES[suite].needs_learner_model else None
     if learner is not None:
         _check_model_keys("learner", learner.model)
+    _check_model_keys("judge", JudgeConfig.load().model)
     client = _langsmith()
     info = _run_info(suite, settings)
+    judges = _run_judges(client, info)
     # Find the baseline before any AI call: a failed fetch of origin/main stops the run (§8.1).
     chosen = choose_baseline(list_baselines(client, suite), info.commit)
     info.baseline = chosen.to_json() if chosen else None
     info.learner_model = learner.model if learner else ""
     learners = LearnerFactory(learner) if learner else None
     async with open_practice(settings) as (practice, _db):
-        rows = await Run(suite, practice, client, info, learners, baseline).play()
+        rows = await Run(suite, practice, client, info, judges, learners, baseline).play()
     folder = RESULTS_DIR / info.run_id
     write_results(folder, info, rows)
     path = write_report(folder, info, rows, baseline=load_baseline(chosen) if chosen else None)
     failed = [r.scenario for r in rows if r.error]
+    failed_judges = len(judges.failed())
     print(f"Report: {path}\nExperiment: {info.experiment_url}")
     if failed:
         print(f"Failed scenarios: {', '.join(failed)}")
+    if failed_judges:
+        print(f"Failed judge calls: {failed_judges}")
     if baseline:
-        print(f"Baseline: {'not made, because a scenario failed' if failed else info.commit}")
-    return 1 if failed else 0
+        why = "a scenario failed" if failed else "a judge call failed"
+        print(f"Baseline: {f'not made, because {why}' if failed or failed_judges else info.commit}")
+    return 1 if failed or failed_judges else 0
 
 
 def remake_report(folder: Path) -> int:
@@ -200,6 +207,17 @@ def _langsmith() -> Client:
     except Exception as e:
         raise SystemExit(f"LangSmith is not available: {e!r}") from e
     return client
+
+
+def _run_judges(client: Client, info: RunInfo) -> RunJudges:
+    """The duplicate topics judge and its test state, before any AI call (DESIGN-M2b §2.5)."""
+    judge = load_judges()[JUDGE]
+    key = judge.key()
+    try:
+        info.judges = {JUDGE: judge_state(client, key)}
+    except Exception as e:
+        raise SystemExit(f"LangSmith did not give the state of the {JUDGE} judge: {e!r}") from e
+    return RunJudges(judge, key)
 
 
 def _run_info(suite: str, settings: Settings) -> RunInfo:

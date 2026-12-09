@@ -132,7 +132,7 @@ Docker makes the `german_practice_eval` database only when it creates the `pgdat
 docker compose exec db createdb -U german german_practice_eval
 ```
 
-The run writes its files to `evals/results/<run-id>/`: `report.md`, `run.json`, `turns.jsonl`, `ai_calls.jsonl`, and `scores.jsonl`. The command shows the path of the report and the link to the experiment. If a scenario fails, the command exits with code 1.
+The run writes its files to `evals/results/<run-id>/`: `report.md`, `run.json`, `turns.jsonl`, `ai_calls.jsonl`, `scores.jsonl`, and `judges.jsonl`. The command shows the path of the report and the link to the experiment. If a scenario or a judge call fails, the command exits with code 1.
 
 ### The `full` suite
 
@@ -146,7 +146,9 @@ The AI learner model is the `model` in `evals/learner.toml`. `LEARNER_MODEL` ove
 
 If LangSmith is not available, the run stops before it makes an AI call.
 
-The report shows the code metrics, the counts, the cost, and the latency of the tutor calls (DESIGN-M2a §7). The cost comes from the prices in `config/prices.toml`. If a model has no price there, the report shows "no price". When the provider changes its prices, update the file and its date.
+The duplicate topics judge scores the topic labels of each learner (DESIGN-M2b §2). The judge model is the `model` in `evals/judge.toml`, and the command stops before any AI call if its provider key is not set. Before the first AI call, the run gets the state of the judge from the newest `judge-check duplicate_topics --split test` with the same judge key. With no such check, the state is `not tested`. If a judge call fails, the metric of that scenario shows "no data", and the run does not become a baseline.
+
+The report shows the metrics, the counts, the cost, and the latency of the tutor calls (DESIGN-M2a §7). The judge metric shows the state of the judge, and the judge calls have their own cost line. The cost comes from the prices in `config/prices.toml`. If a model has no price there, the report shows "no price". When the provider changes its prices, update the file and its date.
 
 To make the report again after a change to the metrics or the prices, run the `report` command on the run folder. This command makes no AI call and does not use LangSmith:
 

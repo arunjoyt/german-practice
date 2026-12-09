@@ -2,7 +2,7 @@
 
 A metric reads the turns of one scenario: the seeded history, then the played turns. An event
 counts only when the question that the metric judges is a played turn, because the tutor did not
-write the seeded turns. The judge metrics come in a later slice.
+write the seeded turns. The judge metrics are in `evals/duplicates.py` (DESIGN-M2b §2.3).
 """
 
 import re
@@ -30,11 +30,12 @@ class Ratio:
 
 
 class Transcript:
-    """The turns of one scenario in seq order, and its AI calls."""
+    """The turns of one scenario in seq order, its AI calls, and its judge calls."""
 
-    def __init__(self, turns: list[dict], ai_calls: list[dict]):
+    def __init__(self, turns: list[dict], ai_calls: list[dict], judge_calls: list[dict] | None = None):
         self.turns = sorted(turns, key=lambda t: t["seq"])
         self.ai_calls = ai_calls
+        self.judge_calls = judge_calls or []
         self.first_played = sum(1 for t in self.turns if t.get("seeded"))
 
     @property

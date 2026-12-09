@@ -1,6 +1,6 @@
 # German Practice: M2b Technical Design (Teacher labels and blocking)
 
-Status: Draft v0.2 (2026-12-09)
+Status: Accepted v0.2 (2026-12-09)
 
 This document describes the changes that M2b makes. `ARCHITECTURE.md` describes the system as it is now. `SPEC.md` (v1.22) describes what the product does. If this document and `SPEC.md` do not agree, `SPEC.md` is correct.
 
@@ -35,7 +35,7 @@ The input type is `TopicList` and the output type is `DuplicateGroups`, as in `j
 
 ### 2.2 The judge call
 
-The judge call is a row evaluator in `aevaluate`, after the scenario plays (DESIGN-M2a §2, step 5). It uses `Judge.score` from `evals/judges.py`, with the model and the settings of `evals/judge.toml`. The `MAX_CONCURRENCY` of the run (4) also limits the judge calls.
+The judge call is a row evaluator in `aevaluate`, after the scenario plays (DESIGN-M2a §2, step 5). It uses `Judge.score` from `evals/judges.py`, with the model and the settings of `evals/judge.toml`. The `MAX_CONCURRENCY` of the run also limits the judge calls.
 
 The code cleans the output before it uses the groups:
 

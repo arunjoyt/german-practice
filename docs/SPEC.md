@@ -1,6 +1,6 @@
 # German Practice: Product Spec
 
-Status: Draft v1.21 (2026-12-08)
+Status: Draft v1.22 (2026-12-09)
 
 This is a high-level product document. It describes what the app does and why. A separate technical design will describe how.
 
@@ -280,7 +280,7 @@ The newest turn is at the bottom of the chat. Older turns load when the learner 
 6. **Difficulty fit:** in simulated learners, check that questions get easier after repeated wrong answers and harder after repeated correct answers.
 7. **Old mistakes:** in simulated learners, check that the tutor returns to topics with old mistakes, and mixes them with recent and new topics.
 8. **Tool use:** measure how often the tutor uses the tools. Check that it does not search on most simple turns. Also check each tool call: the tutor used the correct tool, and the search terms fit the question that it wrote next. An AI judge scores each tool call. Include simulated learners who need history that is older than the last 10 answers. The labels that test this judge do not need a teacher.
-9. **Duplicate topics:** count topics that mean the same thing as another topic, for example "dativ" and "dative case".
+9. **Duplicate topics:** for each learner, count the tutor questions whose topic means the same thing as another topic of the same learner, for example "dativ" and "dative case". The result is a share of the tutor questions. Topics of different learners are not compared.
 10. **Finding the level:** a teacher places each of 30 test learners at a CEFR level. For each learner, take the median difficulty of questions 10 to 20. It matches if it is the same as the teacher's placement.
 11. **Speed:** on a simulated slow phone network, measure the time to the first question after the app opens, the time from "send" to the first visible feedback, and the time from "send" to the next question card.
 12. **Live quality checks:** each day, take a random sample of turns in which the tutor checked the answer. A separate AI judge checks if the tutor's result is correct, if the feedback is one or two sentences, and if the tutor gave a lesson. A teacher looks at the turns where the judge and the tutor do not agree, once a week. If the agreement on a day is less than the target in section 11, the team gets an alert.
@@ -305,7 +305,7 @@ The newest turn is at the bottom of the chat. Older turns load when the learner 
 | Questions on mistake topics, in 20 questions of a simulated learner | 7 | 50% or less | 10 points |
 | Turns with a tool call | 8 | Less than 20% | 5 points |
 | Tool calls with the correct tool and search terms that fit | 8 | 90% or more | 5 points |
-| Duplicate topics | 9 | Less than 5% | 2 points |
+| Tutor questions with a duplicate topic | 9 | Less than 5% | 2 points |
 | Test learners whose median difficulty in questions 10 to 20 is the same as the teacher placement | 10 | 80% or more | Not in the automatic check |
 | Median time to the first question after the app opens | 11 | Less than 3 seconds | 20% slower |
 | Median time to first visible feedback in a turn | 11 | Less than 3 seconds | 20% slower |

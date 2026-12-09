@@ -128,18 +128,19 @@ python -m evals run ──> aevaluate (LangSmith) ──> runner.py ──> Prac
 | `baseline.py` | Marks a run as a baseline, finds the baseline of a run, and compares. | `DESIGN-M2a.md` §8, ADR 0007 |
 | `ci.py` | The code key and `evals post`. `evals.yml` runs it with no install and no secrets. | `DESIGN-M2a.md` §9, ADR 0010 |
 | `judges.py`, `judge_check.py`, `agreement.py`, `candidates.py` | The lesson, tool call, and duplicate topics judges (`evals/judge.toml`), and their agreement with the labeled sets. | `DESIGN-M2a.md` §5 |
+| `run_judges.py`, `duplicates.py` | The duplicate topics judge in a run, its test state, and the duplicate topics metric (evaluation 9). | `DESIGN-M2b.md` §2 |
 
 - Suites: `ci` plays the scripted scenarios one time. `full` plays the scripted and the AI scenarios three times.
 - The runs use a separate database, `german_practice_eval`. Each scenario makes a new learner.
 - The inputs are in git. The results are LangSmith experiments, and the raw results are on the `eval-results` branch (ADR 0006, ADR 0009).
 - The developer runs the evals (ADR 0010). On a pull request that changes a watched path, `evals.yml` checks that a report comment has the code key of the head commit. The check does not block a merge.
-- The judges score only the labeled sets in `evals judge-check`. They do not score the turns of a run yet, so the report has only the code metrics (issue #58).
+- The duplicate topics judge scores the topic labels of each learner in a run. The report shows its metric with the state of the judge from its newest `test` check. The lesson and tool call judges score only the labeled sets in `evals judge-check` (issues #60, #61).
 
 ## 9. Not built yet
 
 | Part | Milestone | Where |
 |---|---|---|
-| Judge scores in eval runs, teacher labels, blocking eval check | M2b | SPEC §13, issues #55 to #58 |
+| Teacher labels, blocking eval check | M2b | SPEC §13, issues #55 to #57 |
 | Chat page, requests at the same time, chat history | M3 | `DESIGN-M1.md` §18.2, issues #16 to #18 |
 | Preview, sign-in, accounts | M4, M5 | `DESIGN-M1.md` §18.3, issues #19 to #21 |
 | Usage limits, daily cost limit, privacy, live checks | M6 | `DESIGN-M1.md` §18.4, issues #22 to #24 |

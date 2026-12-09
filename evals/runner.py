@@ -4,6 +4,7 @@ import json
 import os
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any, cast
 from uuid import UUID
 
 from langsmith import Client, aevaluate
@@ -18,6 +19,7 @@ from evals.dataset import DATASET, sync_dataset
 from evals.learners import AiPersona, AnyPersona, ScriptedLearner
 from evals.metrics import answered_turns, code_metrics, summary_metrics
 from evals.results import RowResult, RunInfo
+from evals.run_judges import RunJudges
 from evals.scenarios import Scenario, load_all
 from evals.seed import History, seed_history
 from german_practice.practice import Practice
@@ -113,6 +115,7 @@ class Run:
         practice: Practice,
         client: Client,
         info: RunInfo,
+        judges: RunJudges,
         learners: LearnerFactory | None = None,
         mark_baseline: bool = False,
     ):
@@ -120,6 +123,7 @@ class Run:
         self.practice = practice
         self.client = client
         self.info = info
+        self.judges = judges
         self.learners = learners
         self.mark_baseline = mark_baseline  # `evals run --baseline` (§8, item 1)
 
@@ -128,10 +132,12 @@ class Run:
         sync_dataset(self.client, scenarios)
         suite = SUITES[self.suite]
         examples = self.client.list_examples(dataset_name=DATASET, splits=suite.splits)
+        # The aevaluate type of an async evaluator allows only (run, example), but it also takes (inputs, outputs).
+        evaluators = cast(list[Any], [*ROW_EVALUATORS, self.judges.duplicate_topics])
         results = await aevaluate(
             ScenarioPlayer(self.practice, personas, self.learners).play_scenario,
             data=examples,
-            evaluators=ROW_EVALUATORS,
+            evaluators=evaluators,
             summary_evaluators=[run_summary],
             metadata=self.info.metadata(),
             experiment_prefix=f"{self.suite}-{self.info.commit[:7]}",
@@ -140,6 +146,9 @@ class Run:
             client=self.client,
         )
         rows = [RowResult.from_langsmith(row) async for row in results]
+        for r in rows:
+            if r.learner_id in self.judges.calls:
+                r.judge_calls = [self.judges.calls[r.learner_id]]
         self.info.experiment_name = results.experiment_name
         self.info.experiment_url = results.url or ""
         self.info.experiment_id = str(results.experiment_id)
@@ -148,10 +157,11 @@ class Run:
 
     def _finish_metadata(self, rows: list[RowResult]) -> None:
         """The model IDs are known only after the calls (§6, item 4), so add them at the end. A baseline
-        run becomes a baseline only at the end, and only when no scenario failed."""
+        run becomes a baseline only at the end, and only when no scenario and no judge call failed
+        (DESIGN-M2b §2.4)."""
         calls = [c for r in rows for c in [*r.ai_calls, *learner_calls(r.turns)]]
         self.info.provider_models = sorted({c["provider_model"] for c in calls} - {""})
-        if self.mark_baseline and not any(r.error for r in rows):
+        if self.mark_baseline and not any(r.error for r in rows) and not self.judges.failed():
             self.info.baseline_commit = self.info.commit
         project = self.client.read_project(project_id=self.info.experiment_id)
         self.info.dataset_id = str(project.reference_dataset_id or "")

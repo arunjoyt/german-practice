@@ -5,11 +5,14 @@ from pathlib import Path
 from evals.baseline import comparison_url
 from evals.cost import KindStats, Prices, kind_stats, learner_calls, total_cost
 from evals.counts import Counts
+from evals.duplicates import JUDGE, JUDGE_METRICS, removed_labels
 from evals.metrics import METRICS, Metric, Ratio, Summary, Transcript
 from evals.results import RowResult, RunInfo
 
 # The raw results of the baseline, from evals.baseline.load_baseline. None when they are not found.
 BaselineResults = tuple[RunInfo, list[RowResult]] | None
+ALL_METRICS = [*METRICS, *JUDGE_METRICS]
+JUDGE_NAMES = {JUDGE: "Duplicate topics judge"}
 
 
 def write_report(
@@ -30,13 +33,14 @@ def report(info: RunInfo, rows: list[RowResult], prices: Prices, baseline: Basel
     base = [r.transcript() for r in baseline[1]] if baseline else None
     sections = [
         _header(info, prices, baseline),
-        _metrics(transcripts, base),
+        _metrics(info, transcripts, base),
         _scenarios(rows, transcripts, prices),
         _counts(transcripts),
+        _judge_calls(rows, transcripts),
         _cost(rows, transcripts, prices),
         _latency(rows, prices),
     ]
-    return "\n\n".join("\n".join(s) for s in sections) + "\n"
+    return "\n\n".join("\n".join(s) for s in sections if s) + "\n"
 
 
 def _header(info: RunInfo, prices: Prices, baseline: BaselineResults) -> list[str]:
@@ -78,27 +82,43 @@ def _baseline_line(info: RunInfo, baseline: BaselineResults) -> str:
     return line if baseline else line + ". The raw results of the baseline are not found."
 
 
-def _metrics(transcripts: list[Transcript], base: list[Transcript] | None) -> list[str]:
+def _metrics(info: RunInfo, transcripts: list[Transcript], base: list[Transcript] | None) -> list[str]:
     lines = [
         "## Metrics",
         "",
-        "Code metrics of SPEC §11. The judge metrics come in a later slice.",
+        "The metrics of SPEC §11. A judge metric shows the state of its judge (DESIGN-M2b §2.6). "
+        "The lesson and tool call judges do not score the runs yet.",
         "",
         "| Metric | Value | Std dev | Target | Baseline | Difference | Data |",
         "|---|---|---|---|---|---|---|",
     ]
     warnings = []
-    for m in METRICS:
+    for m in ALL_METRICS:
         s = Summary.of(m, transcripts)
         b = Summary.of(m, base).value if base is not None else None
-        cells = [m.label, _fmt(s.value, s.percent), _fmt(s.stdev, s.percent), m.target]
+        cells = [_label(m, info), _fmt(s.value, s.percent), _fmt(s.stdev, s.percent), m.target]
         lines.append(_table_row([*cells, _fmt(b, s.percent), _difference(s.value, b, s.percent), s.detail]))
         if s.value is not None and b is not None and m.worse_by(s.value, b) > m.margin + 1e-9:
             warnings.append(_warning(m, s.percent))
     if warnings:
-        lines += ["", "Worse than the baseline by more than the SPEC §11 margin. In M2a this does not block:", ""]
+        lines += ["", "Worse than the baseline by more than the SPEC §11 margin. This does not block yet:", ""]
         lines += warnings
-    return lines
+    return lines + ["", *(_state_line(name, state) for name, state in info.judges.items())]
+
+
+def _label(m: Metric, info: RunInfo) -> str:
+    if m not in JUDGE_METRICS:
+        return m.label
+    return f"{m.label} (judge: {info.judges.get(m.key, {}).get('state', 'not tested')})"
+
+
+def _state_line(judge: str, state: dict) -> str:
+    """The test check that gives the state (DESIGN-M2b §2.5)."""
+    line = f"- {JUDGE_NAMES.get(judge, judge)}: `{state['state']}`, judge key `{state['judge_key'][:12]}`"
+    if not state.get("experiment"):
+        return line + ", no `test` check with this judge key"
+    agreement, low, high = (_fmt(state.get(k), True) for k in ("agreement", "low", "high"))
+    return line + f", test agreement {agreement} (95% interval {low} to {high}), check {state['experiment']}"
 
 
 def _difference(value: float | None, baseline: float | None, percent: bool) -> str:
@@ -114,10 +134,10 @@ def _warning(m: Metric, percent: bool) -> str:
 
 
 def _scenarios(rows: list[RowResult], transcripts: list[Transcript], prices: Prices) -> list[str]:
-    heads = ["Scenario", "Answered", *(m.key for m in METRICS), "AI calls", "Cost", "Error"]
+    heads = ["Scenario", "Answered", *(m.key for m in ALL_METRICS), "AI calls", "Cost", "Error"]
     lines = ["## Scenarios", "", _table_row(heads), _table_row(["---"] * len(heads))]
     for r, t in zip(rows, transcripts, strict=True):
-        values = [_cell(m.measure(t)) for m in METRICS]
+        values = [_cell(m.measure(t)) for m in ALL_METRICS]
         error = r.error.splitlines()[0][:80].replace("|", "\\|") if r.error else ""
         cost = _money(total_cost(r.ai_calls, prices))
         answered = r.score("answered_turns")
@@ -165,11 +185,34 @@ def _cost(rows: list[RowResult], transcripts: list[Transcript], prices: Prices) 
     per_turn = total / played if total is not None and played else None
     lines += ["", f"Cost for each played turn: {_money(per_turn, 5)}"]
     learners = KindStats.of("AI learner", learner_calls([t for r in rows for t in r.turns]), prices)
-    unpriced = sorted({m for s in [*kind_stats(calls, prices), learners] for m in s.unpriced})
+    others = [s for s in [learners, *_judge_stats(rows, prices)] if s.calls]
+    unpriced = sorted({m for s in [*kind_stats(calls, prices), *others] for m in s.unpriced})
     if unpriced:
         lines.append(f"No price in `config/prices.toml`: {', '.join(unpriced)}")
-    if learners.calls:
-        lines += ["", *_other_calls([learners])]
+    if others:
+        lines += ["", *_other_calls(others)]
+    return lines
+
+
+def _judge_stats(rows: list[RowResult], prices: Prices) -> list[KindStats]:
+    """A failed judge call has no model and no tokens, so it is not in the cost."""
+    calls = [c for r in rows for c in r.judge_calls if c.get("verdict") is not None]
+    return [KindStats.of(name, [c for c in calls if c["judge"] == j], prices) for j, name in JUDGE_NAMES.items()]
+
+
+def _judge_calls(rows: list[RowResult], transcripts: list[Transcript]) -> list[str]:
+    """The failed judge calls and the labels removed from the judge output (DESIGN-M2b §2.2, §2.4).
+    Empty when there are none."""
+    failed = [(r.scenario, c) for r in rows for c in r.judge_calls if c.get("verdict") is None]
+    removed = sum(removed_labels(t) for t in transcripts)
+    if not failed and not removed:
+        return []
+    lines = ["## Judge calls", ""]
+    for scenario, c in failed:
+        error = (c.get("error") or "").splitlines()[0][:80] if c.get("error") else "no error"
+        lines.append(f"- Failed: {JUDGE_NAMES.get(c['judge'], c['judge'])}, `{scenario}`: {error}")
+    if removed:
+        lines.append(f"- Labels removed from the duplicate topics judge output: {removed}")
     return lines
 
 

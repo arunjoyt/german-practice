@@ -30,6 +30,7 @@ class RunInfo:
     dataset_id: str = ""
     baseline_commit: str = ""  # set when this run is a baseline (§8)
     baseline: dict | None = None  # the baseline that the report compares with (evals.baseline.Baseline)
+    judges: dict[str, dict] = field(default_factory=dict)  # judge -> its test state (DESIGN-M2b §2.5)
 
     def metadata(self) -> dict:
         """The experiment metadata (§6, item 4). LangSmith adds the commit and the branch itself."""
@@ -55,6 +56,7 @@ class RowResult:
     ai_calls: list[dict]
     scores: list[dict]  # {"key", "score", "comment"}
     error: str | None = None
+    judge_calls: list[dict] = field(default_factory=list)  # DESIGN-M2b §4
 
     @classmethod
     def from_langsmith(cls, row: Any) -> "RowResult":
@@ -71,14 +73,14 @@ class RowResult:
         )
 
     def transcript(self) -> Transcript:
-        return Transcript(self.turns, self.ai_calls)
+        return Transcript(self.turns, self.ai_calls, self.judge_calls)
 
     def score(self, key: str) -> float | None:
         return next((s["score"] for s in self.scores if s["key"] == key), None)
 
 
 def write_results(folder: Path, info: RunInfo, rows: list[RowResult]) -> None:
-    """run.json, turns.jsonl, ai_calls.jsonl, and scores.jsonl. Simulated learners only.
+    """run.json, turns.jsonl, ai_calls.jsonl, scores.jsonl, and judges.jsonl. Simulated learners only.
     A scenario of the full suite has a row for each repetition, so the learner ID tells the rows apart."""
     folder.mkdir(parents=True, exist_ok=True)
     errors = [{"scenario": r.scenario, "learner_id": r.learner_id, "error": r.error} for r in rows if r.error]
@@ -86,6 +88,7 @@ def write_results(folder: Path, info: RunInfo, rows: list[RowResult]) -> None:
     _jsonl(folder / "turns.jsonl", [_tagged(r, t) for r in rows for t in r.turns])
     _jsonl(folder / "ai_calls.jsonl", [_tagged(r, c) for r in rows for c in r.ai_calls])
     _jsonl(folder / "scores.jsonl", [_tagged(r, s) for r in rows for s in r.scores])
+    _jsonl(folder / "judges.jsonl", [_tagged(r, c) for r in rows for c in r.judge_calls])
 
 
 def load_results(folder: Path) -> tuple[RunInfo, list[RowResult]]:
@@ -94,15 +97,15 @@ def load_results(folder: Path) -> tuple[RunInfo, list[RowResult]]:
     errors = _errors(run.pop("errors", []))
     run.pop("profile", None)  # runs before slice 7 have a model profile
     parts: dict[tuple[str, str | None], dict[str, list[dict]]] = defaultdict(lambda: defaultdict(list))
-    for name in ("turns", "ai_calls", "scores"):
+    for name in ("turns", "ai_calls", "scores", "judges"):
         for item in _read_jsonl(folder / f"{name}.jsonl"):
             key = (item.pop("scenario"), item["learner_id"])
-            if name == "scores":
+            if name in ("scores", "judges"):
                 del item["learner_id"]  # the turns and the AI calls have their own learner_id
             parts[key][name].append(item)
     error_of = {(e["scenario"], e["learner_id"]): e["error"] for e in errors if e["learner_id"]}
     rows = [
-        RowResult(s, lid, p["turns"], p["ai_calls"], p["scores"], error_of.get((s, lid)))
+        RowResult(s, lid, p["turns"], p["ai_calls"], p["scores"], error_of.get((s, lid)), p["judges"])
         for (s, lid), p in parts.items()
         if lid is not None
     ]
@@ -148,4 +151,7 @@ def _jsonl(path: Path, items: list[dict]) -> None:
 
 
 def _read_jsonl(path: Path) -> list[dict]:
+    """Runs before DESIGN-M2b have no judges.jsonl."""
+    if not path.exists():
+        return []
     return [json.loads(line) for line in path.read_text().splitlines() if line]

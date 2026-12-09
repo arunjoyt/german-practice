@@ -1,0 +1,47 @@
+{
+  "run_id": "20261209-105159-8f1ec18-e0aa",
+  "suite": "full",
+  "commit": "8f1ec1847b9b83e3c778957fb39e06a0fb347c6f",
+  "branch": "main",
+  "started_at": "2026-12-09T10:51:59.822812+00:00",
+  "models": {
+    "check": "anthropic:claude-haiku-5-5",
+    "question": "anthropic:claude-haiku-5-5",
+    "why": "anthropic:claude-haiku-5-5"
+  },
+  "prompt_versions": {
+    "check": "check-v1",
+    "question": "question-v5",
+    "why": "why-v1"
+  },
+  "code_key": "f9c58f187431a57b67f7e0d8e0525ecd3e9e7a8d7284b06dabf0bbe77352c4b7",
+  "learner_model": "anthropic:claude-sonnet-5-5",
+  "provider_models": [
+    "claude-haiku-5-5",
+    "claude-sonnet-5-5"
+  ],
+  "experiment_name": "full-8f1ec18-2036bb37",
+  "experiment_url": "https://aws.smith.langchain.com/o/3b6552f7-e6be-428d-a038-69643758b071/projects/p/1b67fbd4-dfa6-4a3c-b85c-9d7512893b2e",
+  "experiment_id": "1b67fbd4-dfa6-4a3c-b85c-9d7512893b2e",
+  "dataset_id": "baaf960d-bc53-4d27-b2e4-3d54ca647d6f",
+  "baseline_commit": "8f1ec1847b9b83e3c778957fb39e06a0fb347c6f",
+  "baseline": {
+    "run_id": "20261208-081803-07a36c3-2a96",
+    "suite": "full",
+    "baseline_commit": "1ca25ccee7fe0838a1261c7e67c049d0799b60a2",
+    "experiment_id": "b338a267-ace4-4755-ac58-5aa2c8d4c6d3",
+    "experiment_name": "full-07a36c3-9acb9086",
+    "started_at": "2026-12-08T08:18:08.465487+00:00"
+  },
+  "judges": {
+    "duplicate_topics": {
+      "judge_key": "3912b4085f57b34de6bf7ee93343d34f72fad75c3067fe3e81e78d5de604a88b",
+      "state": "tested, small set",
+      "agreement": 0.9,
+      "low": 0.7222222222222222,
+      "high": 1,
+      "experiment": "judge-duplicate_topics-test-953d11b3"
+    }
+  },
+  "errors": []
+}

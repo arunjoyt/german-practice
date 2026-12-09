@@ -390,6 +390,7 @@
 - id: b7273101657a
   split: test
   source: 20261206-140722-e1c61a7-53c6 a1_beginner
+  note: "Checked for #51: verb forms is general, present tense and sein present are parts of it, so no duplicate pair."
   item:
     labels:
     - negation
@@ -618,3 +619,517 @@
     - perfekt with sein
   label:
     groups: []
+
+- id: 160ca6032463
+  split: test
+  source: 'hand-written, issue #51'
+  note: Two names for the present tense forms.
+  item:
+    labels:
+    - verb forms present tense
+    - present tense
+    - dative prepositions
+    - negation
+    - perfekt with haben
+    - articles
+    - separable verbs
+    - modal verbs
+  label:
+    groups:
+    - [present tense, verb forms present tense]
+- id: 2e71852aa7a6
+  split: dev
+  source: 'hand-written, issue #51'
+  note: Two names for the genitive case.
+  item:
+    labels:
+    - konjunktiv ii
+    - adjective endings
+    - passive voice
+    - word order
+    - subordinate clauses
+    - genitive case
+    - relative clauses
+    - genitive
+  label:
+    groups:
+    - [genitive, genitive case]
+- id: daa5a3b29fed
+  split: test
+  source: 'hand-written, issue #51'
+  note: Two names for the verb forms.
+  item:
+    labels:
+    - negation
+    - w-questions
+    - sein present
+    - verb conjugation
+    - haben present
+    - articles
+    - possessive articles
+    - verb forms
+  label:
+    groups:
+    - [verb conjugation, verb forms]
+- id: a1066c17fcb9
+  split: test
+  source: 'hand-written, issue #51'
+  note: German and English name of the same mood.
+  item:
+    labels:
+    - adjective endings
+    - genitive prepositions
+    - conjunctions
+    - subjunctive ii
+    - präteritum modal verbs
+    - konjunktiv ii
+    - passive voice
+    - relative clauses
+    - subordinate clauses
+  label:
+    groups:
+    - [konjunktiv ii, subjunctive ii]
+- id: 9c14362ca6e0
+  split: dev
+  source: 'hand-written, issue #51'
+  note: Two names for the passive.
+  item:
+    labels:
+    - passive
+    - genitive case
+    - relative clauses
+    - two-way prepositions
+    - adjective endings
+    - passive voice
+    - konjunktiv ii
+    - word order
+  label:
+    groups:
+    - [passive voice, passive]
+- id: 1d6a1bef5598
+  split: test
+  source: 'hand-written, issue #51'
+  note: German and English name of the same tense.
+  item:
+    labels:
+    - present tense
+    - present perfect
+    - articles accusative
+    - negation
+    - dative prepositions
+    - modal verbs
+    - separable verbs
+    - perfekt
+    - possessive articles
+  label:
+    groups:
+    - [perfekt, present perfect]
+- id: a068db65956b
+  split: test
+  source: 'hand-written, issue #51'
+  note: German and English name of the same tense. The perfekt labels are different rules.
+  item:
+    labels:
+    - perfekt with sein
+    - modal verbs
+    - simple past
+    - perfekt with haben
+    - präteritum
+    - subordinate clauses
+    - dative prepositions
+    - adjective endings
+  label:
+    groups:
+    - [präteritum, simple past]
+- id: 6819bc2069f5
+  split: dev
+  source: 'hand-written, issue #51'
+  note: German and English name of the same rule. Dative and accusative prepositions are different rules.
+  item:
+    labels:
+    - two-way prepositions
+    - word order
+    - perfekt with sein
+    - accusative prepositions
+    - wechselpräpositionen
+    - dative prepositions
+    - adjective endings
+    - separable verbs
+  label:
+    groups:
+    - [two-way prepositions, wechselpräpositionen]
+- id: eb8abae3e9dd
+  split: dev
+  source: 'hand-written, issue #51'
+  note: Two names for the questions with a question word.
+  item:
+    labels:
+    - articles
+    - question words
+    - present tense
+    - negation
+    - possessive articles
+    - numbers
+    - sein present
+    - w-questions
+    - haben present
+  label:
+    groups:
+    - [w-questions, question words]
+- id: 9a4270636bd4
+  split: test
+  source: 'hand-written, issue #51'
+  note: Two names for the same clause type. Relative clauses are a different rule.
+  item:
+    labels:
+    - adjective endings
+    - genitive prepositions
+    - subordinate clauses
+    - passive voice
+    - dependent clauses
+    - relative clauses
+    - conjunctions
+    - konjunktiv ii
+  label:
+    groups:
+    - [subordinate clauses, dependent clauses]
+- id: aa6c986867f2
+  split: dev
+  source: 'hand-written, issue #51'
+  note: Two names for the same rule.
+  item:
+    labels:
+    - word order
+    - reflexive verbs
+    - dative articles
+    - adjective declension
+    - adjective endings
+    - modal verbs
+    - two-way prepositions
+    - perfekt with sein
+  label:
+    groups:
+    - [adjective endings, adjective declension]
+- id: bd22d5acdda3
+  split: dev
+  source: 'hand-written, issue #51'
+  note: Same words in a different order. The other article labels are different cases.
+  item:
+    labels:
+    - articles accusative
+    - present tense
+    - possessive articles
+    - dative articles
+    - modal verbs
+    - negation
+    - separable verbs
+    - accusative articles
+  label:
+    groups:
+    - [articles accusative, accusative articles]
+- id: 064226d5d1a2
+  split: test
+  source: 'hand-written, issue #51'
+  note: Same topic in different words. haben present is a different verb.
+  item:
+    labels:
+    - w-questions
+    - present of sein
+    - negation
+    - haben present
+    - sein present
+    - present tense
+    - articles
+    - possessive articles
+  label:
+    groups:
+    - [sein present, present of sein]
+- id: 66d70aa8d1e0
+  split: test
+  source: 'hand-written, issue #51'
+  note: Same words in a different order. Dative prepositions are a different rule.
+  item:
+    labels:
+    - dative articles
+    - perfekt with haben
+    - articles dative
+    - dative prepositions
+    - possessive articles
+    - separable verbs
+    - modal verbs
+    - word order
+  label:
+    groups:
+    - [dative articles, articles dative]
+- id: 613deea1c996
+  split: dev
+  source: 'hand-written, issue #51'
+  note: Two pairs of German and English names.
+  item:
+    labels:
+    - dative prepositions
+    - separable verbs
+    - trennbare verben
+    - modal verbs
+    - negation
+    - perfekt with haben
+    - modalverben
+    - articles accusative
+    - perfekt with sein
+  label:
+    groups:
+    - [separable verbs, trennbare verben]
+    - [modal verbs, modalverben]
+- id: 40b10a702060
+  split: test
+  source: 'hand-written, issue #51'
+  note: Three names for the present tense forms. sein present is one verb only, so it is a part.
+  item:
+    labels:
+    - articles
+    - negation
+    - separable verbs
+    - w-questions
+    - possessive articles
+    - verb forms present
+    - sein present
+    - verb forms present tense
+    - present tense
+  label:
+    groups:
+    - [present tense, verb forms present, verb forms present tense]
+- id: d7bea6b9a485
+  split: test
+  source: 'hand-written, issue #51'
+  note: Two pairs. Two-way prepositions are a different rule.
+  item:
+    labels:
+    - prepositions with dative
+    - prepositions with accusative
+    - relative clauses
+    - dative prepositions
+    - two-way prepositions
+    - accusative prepositions
+    - perfekt with sein
+    - adjective endings
+  label:
+    groups:
+    - [accusative prepositions, prepositions with accusative]
+    - [dative prepositions, prepositions with dative]
+- id: befc520d6125
+  split: test
+  source: 'hand-written, issue #51'
+  note: Two pairs. Genitive prepositions are a different rule from the genitive case.
+  item:
+    labels:
+    - genitive
+    - relative clauses
+    - konjunktiv ii
+    - subordinate clauses
+    - adjective endings
+    - genitive prepositions
+    - konjunktiv 2
+    - passive voice
+    - genitive case
+  label:
+    groups:
+    - [genitive case, genitive]
+    - [konjunktiv ii, konjunktiv 2]
+- id: e4cc60dee815
+  split: test
+  source: 'hand-written, issue #51'
+  note: Reflexive pronouns alone are a part of the reflexive verbs, so not a duplicate.
+  item:
+    labels:
+    - reflexive pronouns
+    - perfekt with sein
+    - adjective endings
+    - dative prepositions
+    - reflexive verbs
+    - verbs with reflexive pronouns
+    - word order
+    - modal verbs
+  label:
+    groups:
+    - [reflexive verbs, verbs with reflexive pronouns]
+- id: 3019d733194c
+  split: test
+  source: 'hand-written, issue #51'
+  note: Two names for the same form. The superlative is a different form.
+  item:
+    labels:
+    - subordinate clauses
+    - relative clauses
+    - superlative
+    - comparative
+    - comparative adjectives
+    - passive voice
+    - präteritum modal verbs
+    - adjective endings
+  label:
+    groups:
+    - [comparative, comparative adjectives]
+- id: d16317b54baa
+  split: test
+  source: 'hand-written, issue #51'
+  note: 'General label and its parts: not duplicates.'
+  item:
+    labels:
+    - modal verbs
+    - present tense
+    - articles
+    - articles accusative
+    - possessive articles
+    - negation
+    - separable verbs
+    - articles nominative
+  label:
+    groups: []
+- id: 7dace5ed440e
+  split: dev
+  source: 'hand-written, issue #51'
+  note: 'General label and its parts, and two different rules: not duplicates.'
+  item:
+    labels:
+    - dative prepositions
+    - perfekt with sein
+    - separable verbs
+    - adjective endings
+    - perfekt
+    - präteritum modal verbs
+    - perfekt with haben
+    - word order
+  label:
+    groups: []
+- id: 98c8b171d115
+  split: test
+  source: 'hand-written, issue #51'
+  note: 'General label and its parts: not duplicates.'
+  item:
+    labels:
+    - konjunktiv ii
+    - relative clauses
+    - genitive prepositions
+    - accusative prepositions
+    - adjective endings
+    - prepositions with cases
+    - two-way prepositions
+    - dative prepositions
+  label:
+    groups: []
+- id: 5bcb5c0f84b4
+  split: test
+  source: 'hand-written, issue #51'
+  note: 'Each label is a part of the label before it: not duplicates.'
+  item:
+    labels:
+    - regular verbs present
+    - sein present
+    - w-questions
+    - articles
+    - verb forms
+    - present tense
+    - negation
+    - haben present
+  label:
+    groups: []
+- id: f74d5ace52d3
+  split: test
+  source: 'hand-written, issue #51'
+  note: 'General label and its parts: not duplicates.'
+  item:
+    labels:
+    - dative prepositions
+    - perfekt with sein
+    - adjective endings accusative
+    - adjective endings
+    - adjective endings dative
+    - word order
+    - modal verbs
+    - comparative
+  label:
+    groups: []
+- id: bfa33da7a463
+  split: dev
+  source: 'hand-written, issue #51'
+  note: 'General labels and their parts, and different tenses of modal verbs: not duplicates.'
+  item:
+    labels:
+    - genitive case
+    - präteritum modal verbs
+    - konjunktiv ii
+    - modal verbs
+    - relative clauses
+    - konjunktiv ii modal verbs
+    - passive voice
+    - subordinate clauses
+  label:
+    groups: []
+- id: 6466865878ec
+  split: test
+  source: 'hand-written, issue #51'
+  note: 'Word order is general; the subordinate clause word order is a part of it. Subordinate clauses also cover the conjunctions: not duplicates.'
+  item:
+    labels:
+    - modal verbs
+    - perfekt with haben
+    - subordinate clauses
+    - conjunctions
+    - word order
+    - separable verbs
+    - negation
+    - word order subordinate clauses
+  label:
+    groups: []
+- id: 98bd2a647894
+  split: test
+  source: 'hand-written, issue #51'
+  note: 'Same case, different rules (articles and prepositions): not duplicates.'
+  item:
+    labels:
+    - accusative prepositions
+    - dative articles
+    - articles accusative
+    - dative prepositions
+    - relative clauses
+    - genitive prepositions
+    - passive voice
+    - genitive case
+  label:
+    groups: []
+- id: f1be0c4e6e12
+  split: test
+  source: 'hand-written, issue #51'
+  note: One pair. verb forms is general; sein present and articles accusative are parts.
+  item:
+    labels:
+    - modal verbs
+    - negation
+    - sein present
+    - present tense
+    - separable verbs
+    - articles accusative
+    - articles
+    - verb forms
+    - verb forms present tense
+  label:
+    groups:
+    - [present tense, verb forms present tense]
+- id: 4714eddcac28
+  split: dev
+  source: 'hand-written, issue #51'
+  note: Two pairs. Passive with modal verbs is a part of the passive.
+  item:
+    labels:
+    - subjunctive 2
+    - passive voice
+    - relative clauses
+    - genitive
+    - adjective endings
+    - konjunktiv ii
+    - passive
+    - passive with modal verbs
+  label:
+    groups:
+    - [passive, passive voice]
+    - [konjunktiv ii, subjunctive 2]

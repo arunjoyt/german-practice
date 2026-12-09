@@ -4,12 +4,12 @@ German Practice is an AI tutor for German learners at levels A1 to B2. The tutor
 
 ## Status
 
-This project is a work in progress. The tutor works as a CLI. There is no UI yet. The next milestone is the eval harness.
+This project is a work in progress. The tutor works as a CLI, and an eval harness tests it with simulated learners. There is no UI yet. The next milestone, M2b, waits for a German teacher.
 
 | Milestone | Status | What it adds |
 |---|---|---|
 | M1, Tutor prototype | Done: tag `m1` (2026-12-02) | The tutor, the turn log, and the starter questions, in a CLI. |
-| M2a, Eval harness | Design: draft v0.9 ([DESIGN-M2a](docs/DESIGN-M2a.md)). Build: all 8 slices done; baselines made for each suite and each judge. Next: the results for done criteria 7 and 8 ([#31](https://github.com/arunjoyt/german-practice/issues/31)). | Simulated learners, AI judges for tool calls, and the cost and latency of each run. |
+| M2a, Eval harness | Done: tag `m2a` (2026-12-09) ([DESIGN-M2a](docs/DESIGN-M2a.md)) | Simulated learners, the code metrics, AI judges checked against labeled sets, and the cost and latency of each run. |
 | M2b, Teacher labels and blocking | Waits for a German teacher ([#1](https://github.com/arunjoyt/german-practice/issues/1)) | Answer checks against teacher labels. The eval check in CI starts to block a change. |
 | M3, Chat page | Not started | A chat page for one test user, and speed measurements. |
 | M4 to M6 | Not started | Google sign-in, accounts, usage and cost limits, and a beta with 50 test learners. |
@@ -23,9 +23,16 @@ This project is a work in progress. The tutor works as a CLI. There is no UI yet
 - Each AI call writes a row with the model, the prompt version, the tokens, the latency, and the outcome. It also writes a LangSmith trace.
 - A setting selects the model for each AI call. Anthropic is the default. OpenAI and Google are optional installs.
 
+### What works now (M2a)
+
+- `python -m evals run` plays scripted and AI learners through the tutor, and writes a report with the code metrics, the cost, and the latency.
+- Each run is a LangSmith experiment. A run can be a baseline, and the report compares a run with its baseline.
+- On a pull request, CI checks that the eval report is for the current code. The check does not block a merge.
+- `python -m evals judge-check` compares each AI judge with its labeled set. The judges do not score the turns of a run yet.
+
 ### Known problems
 
-The open bugs, for example [#9](https://github.com/arunjoyt/german-practice/issues/9) and [#11](https://github.com/arunjoyt/german-practice/issues/11), wait for the eval harness. Each fix then gets a measured before and after ([ADR 0008](docs/adr/0008-tutor-changes-after-the-harness.md)).
+The open bugs, for example [#9](https://github.com/arunjoyt/german-practice/issues/9) and [#11](https://github.com/arunjoyt/german-practice/issues/11), now have the results of the first `full` baseline. Each fix gets a measured before and after ([ADR 0008](docs/adr/0008-tutor-changes-after-the-harness.md)).
 
 ### Where to start reading
 

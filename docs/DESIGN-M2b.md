@@ -1,8 +1,8 @@
 # German Practice: M2b Technical Design (Teacher labels and blocking)
 
-Status: Draft v0.1 (2026-12-09)
+Status: Draft v0.2 (2026-12-09)
 
-This document describes the changes that M2b makes. `ARCHITECTURE.md` describes the system as it is now. `SPEC.md` (v1.21) describes what the product does. If this document and `SPEC.md` do not agree, `SPEC.md` is correct.
+This document describes the changes that M2b makes. `ARCHITECTURE.md` describes the system as it is now. `SPEC.md` (v1.22) describes what the product does. If this document and `SPEC.md` do not agree, `SPEC.md` is correct.
 
 This version describes only issue #58: the duplicate topics judge scores the eval runs. Later versions add the other parts of M2b.
 
@@ -22,8 +22,6 @@ Out of scope:
 - The lesson judge (#60) and the tool call judge (#61) in the runs.
 - The changes of #55 and #56 to the metrics and the margins.
 - A scenario with a long history to test topic drift (#57).
-
-This design needs the SPEC change of #57: evaluation 9 counts the duplicate topics of one learner, as a share of the tutor questions. This document cannot be "Accepted" before that change is in `SPEC.md`.
 
 ## 2. How it works
 
@@ -106,7 +104,7 @@ The run lists can be longer than the labeled lists, so the real cost can be high
 | Decision | Options not used | Reason |
 |---|---|---|
 | Judge input | Only the labels of the played turns | The tutor sees the labels of the seeded turns in `topic_labels`. A new label that repeats an old label is the drift that evaluation 9 measures. |
-| What a hit is | Count only the questions on the second and later labels of a group | The first label of a group is not always the correct one, and the proposed SPEC text counts each question whose topic means the same as another topic. If the results show that this counts too much, change the SPEC first. |
+| What a hit is | Count only the questions on the second and later labels of a group | The first label of a group is not always the correct one, and SPEC evaluation 9 counts each tutor question whose topic means the same as another topic of the same learner. If the results show that this counts too much, change the SPEC first. |
 | When the judge runs | A separate pass after `aevaluate`, with the scores added as LangSmith feedback | The row evaluator keeps the score with its row in the experiment, as DESIGN-M2a §2 describes. A separate pass needs its own code for concurrency and errors. |
 | Which `test` result counts | Only a baseline check from `main` | A pull request that changes the judge prompt would always show `not tested`. The judge key already makes sure that the result is for the same prompt, model, settings, and labels. |
 | A failed judge call | Call the judge again, or stop the run | One more call can fail again and adds cost. A stopped run loses the paid tutor calls. "No data" and no baseline keep the result honest. |

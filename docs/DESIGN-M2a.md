@@ -1,6 +1,6 @@
 # German Practice: M2a Technical Design (Eval harness)
 
-Status: Draft v0.9 (2026-12-08)
+Status: Implemented (2026-12-09)
 
 This document describes how M2a works. `SPEC.md` (v1.20) describes what the product does. `DESIGN-M1.md` describes the tutor. If this document and `SPEC.md` do not agree, `SPEC.md` is correct. The ADRs in `adr/` record the reasons for the main decisions.
 

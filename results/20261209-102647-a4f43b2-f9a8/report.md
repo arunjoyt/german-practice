@@ -7,6 +7,7 @@
 - Provider model IDs: claude-haiku-5-5
 - Prompt versions: check `check-v1`, question `question-v5`, why `why-v1`
 - Experiment: [ci-a4f43b2-d729f362](https://aws.smith.langchain.com/o/3b6552f7-e6be-428d-a038-69643758b071/projects/p/62a4ceb9-d60d-4aea-be40-580f5d01792c)
+- This run is a baseline on `8f1ec18`
 - Baseline: run `20261208-093530-f0c08c2-6ffa` on `b1f2267`, experiment ci-f0c08c2-788b608c, [comparison](https://aws.smith.langchain.com/o/3b6552f7-e6be-428d-a038-69643758b071/datasets/baaf960d-bc53-4d27-b2e4-3d54ca647d6f/compare?selectedSessions=a41c27c8-7570-4c3e-bcfa-c38d1b80e232,62a4ceb9-d60d-4aea-be40-580f5d01792c)
 - Prices of 2026-12-04
 

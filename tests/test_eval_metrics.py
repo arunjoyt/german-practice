@@ -135,6 +135,13 @@ def test_sentence_count_skips_abbreviations_and_numbers():
     assert sentence_count("Verben wie sein, bleiben usw. nehmen den Nominativ, d. h. kein Akkusativ.") == 1
 
 
+def test_sentence_count_skips_gaps():
+    assert sentence_count('The full sentence should read "Gestern bin ich ... gefahren."') == 1
+    assert sentence_count('The verb must be split: "rufe ... an". You wrote the infinitive.') == 2
+    assert sentence_count('Use "(...)" for the gap. Then write the verb.') == 2
+    assert sentence_count("Ich weiß nicht... Vielleicht morgen.") == 2
+
+
 def test_no_data():
     assert code_metrics({}, None)["results"][0]["score"] is None
     results = {r["key"]: r for r in code_metrics({}, {"turns": [], "ai_calls": []})["results"]}

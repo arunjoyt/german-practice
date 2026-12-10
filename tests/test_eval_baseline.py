@@ -53,7 +53,7 @@ def project(id: str, metadata: dict, start: str = "2026-12-08T10:00:00") -> Simp
 
 
 def baseline(name: str, commit: str, started: str = "2026-12-08T10:00:00") -> Baseline:
-    return Baseline(name, "ci", commit, f"exp-{name}", f"ci-{name}", started)
+    return Baseline(name, "scripted", commit, f"exp-{name}", f"scripted-{name}", started)
 
 
 def head(root: Path, ref: str = "HEAD") -> str:
@@ -167,11 +167,11 @@ def test_a_failed_fetch_stops(repo):
 
 def test_list_baselines_keeps_the_baselines_of_the_suite():
     experiments = FakeExperiments(
-        project("1", {"baseline": True, "suite": "ci", "baseline_commit": "c1", "run_id": "r1"}),
-        project("2", {"baseline": True, "suite": "full", "baseline_commit": "c2", "run_id": "r2"}),
-        project("3", {"suite": "ci", "run_id": "r3"}),
+        project("1", {"baseline": True, "suite": "scripted", "baseline_commit": "c1", "run_id": "r1"}),
+        project("2", {"baseline": True, "suite": "ai", "baseline_commit": "c2", "run_id": "r2"}),
+        project("3", {"suite": "scripted", "run_id": "r3"}),
     )
-    found = list_baselines(experiments, "ci")
+    found = list_baselines(experiments, "scripted")
     assert [(b.run_id, b.baseline_commit, b.experiment_id) for b in found] == [("r1", "c1", "1")]
     assert experiments.listed == [{"dataset": DATASET, "metadata": {"baseline": True}}]
 
@@ -188,7 +188,7 @@ def test_a_baseline_needs_main_with_no_changes(repo):
 
 
 def test_a_baseline_run_has_the_baseline_metadata():
-    info = RunInfo("r", "ci", "abc", "main", "2026-12-08", {}, {})
+    info = RunInfo("r", "scripted", "abc", "main", "2026-12-08", {}, {})
     assert "baseline" not in info.metadata()
     info.baseline_commit = "abc"
     assert info.metadata()["baseline"] is True and info.metadata()["baseline_commit"] == "abc"
@@ -207,14 +207,14 @@ def merged_run(tmp_path, repo) -> tuple[Path, FakeExperiments]:
     folder.mkdir(parents=True)
     url = "https://smith.example/o/org/projects/p/exp-1"
     (folder / "run.json").write_text(json.dumps({"commit": run_commit, "code_key": key, "experiment_url": url}))
-    return folder, FakeExperiments(project("exp-1", {"suite": "ci", "run_id": "run-1"}))
+    return folder, FakeExperiments(project("exp-1", {"suite": "scripted", "run_id": "run-1"}))
 
 
 def test_post_marks_the_run_of_a_merged_pull_request(repo, merged_run):
     folder, experiments = merged_run
     assert BaselineMark(folder, experiments, repo).mark() == head(repo)
     metadata = experiments.projects["exp-1"].metadata
-    assert metadata == {"suite": "ci", "run_id": "run-1", "baseline": True, "baseline_commit": head(repo)}
+    assert metadata == {"suite": "scripted", "run_id": "run-1", "baseline": True, "baseline_commit": head(repo)}
     assert json.loads((folder / "run.json").read_text())["baseline_commit"] == head(repo)
 
 
@@ -303,10 +303,10 @@ def rows(tool_turns: int, model: str = "claude-haiku-5-5") -> list[RowResult]:
 
 
 def run_info(run_id: str, provider_models: list[str], **fields) -> RunInfo:
-    return RunInfo(run_id, "ci", "abc1234", "pr", "2026-12-08", {}, {}, provider_models=provider_models, **fields)
+    return RunInfo(run_id, "scripted", "abc1234", "pr", "2026-12-08", {}, {}, provider_models=provider_models, **fields)
 
 
-BASE = Baseline("base", "ci", "def5678", "exp-base", "ci-def5678", "2026-12-07")
+BASE = Baseline("base", "scripted", "def5678", "exp-base", "scripted-def5678", "2026-12-07")
 
 
 def test_the_report_shows_the_baseline_and_the_difference():
@@ -324,7 +324,7 @@ def test_the_report_shows_the_baseline_and_the_difference():
     assert "- ⚠ Turns with a tool call: margin 5 points" in text
     assert "Different topics in 30 questions: margin" not in text
     compare = "https://smith.example/o/org/datasets/ds/compare?selectedSessions=exp-base,exp-run"
-    assert f"- Baseline: run `base` on `def5678`, experiment ci-def5678, [comparison]({compare})" in text
+    assert f"- Baseline: run `base` on `def5678`, experiment scripted-def5678, [comparison]({compare})" in text
     assert "Model changed" not in text
 
 
@@ -361,7 +361,7 @@ def test_the_baseline_results_come_from_the_results_branch(tmp_path, repo):
     assert loaded is not None
     info, found = loaded
     assert info.run_id == "base" and len(found[0].ai_calls) == 2
-    assert load_baseline(Baseline("missing", "ci", "c", "e", "n", "t"), repo, empty) is None
+    assert load_baseline(Baseline("missing", "scripted", "c", "e", "n", "t"), repo, empty) is None
 
 
 def test_the_local_run_folder_comes_first(tmp_path, repo):

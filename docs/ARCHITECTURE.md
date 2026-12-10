@@ -140,7 +140,7 @@ python -m evals run ──> aevaluate (LangSmith) ──> runner.py ──> Prac
 | `judges.py`, `judge_check.py`, `agreement.py`, `candidates.py` | The lesson, tool call, and duplicate topics judges (`evals/judge.toml`), and their agreement with the labeled sets. | `DESIGN-M2a.md` §5 |
 | `run_judges.py`, `duplicates.py` | The duplicate topics judge in a run, its test state, and the duplicate topics metric (evaluation 9). | `DESIGN-M2b.md` §2 |
 
-- Suites: `ci` plays the scripted scenarios one time. `full` plays the scripted and the AI scenarios three times.
+- Suites: `scripted` plays the scripted scenarios one time. `ai` plays the AI scenarios three times. The `evals` check counts only a `scripted` report.
 - The runs use a separate database, `german_practice_eval`. Each scenario makes a new learner.
 - The inputs are in git. The results are LangSmith experiments, and the raw results are on the `eval-results` branch (ADR 0006, ADR 0009).
 - The developer runs the evals (ADR 0010). On a pull request that changes a watched path, `evals.yml` checks that a report comment has the code key of the head commit. The check does not block a merge.

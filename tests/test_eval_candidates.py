@@ -42,7 +42,7 @@ def row(scenario: str, n: int) -> RowResult:
 @pytest.fixture
 def run(tmp_path):
     folder = tmp_path / "results" / "run1"
-    info = RunInfo("run1", "ci", "abc", "main", "2026-12-06", {}, {}, experiment_name="ci-abc")
+    info = RunInfo("run1", "scripted", "abc", "main", "2026-12-06", {}, {}, experiment_name="scripted-abc")
     write_results(folder, info, [row("a1", 60), row("b1", 60)])
     return folder
 
@@ -102,7 +102,7 @@ async def test_duplicate_topics_takes_one_list_for_each_learner(run, tmp_path):
 
 async def test_tool_call_uses_the_input_from_the_trace(run, tmp_path):
     async def fetch(experiment_name):
-        assert experiment_name == "ci-abc"
+        assert experiment_name == "scripted-abc"
         return {"a1-call": ("answered_turns: 2\n\nlast_result: correct", QUESTION)}
 
     added = await add("tool_call", run, tmp_path, fetch)

@@ -38,7 +38,7 @@ class Suite:
         return "ai" in self.splits
 
 
-SUITES = {"ci": Suite(["scripted"], 1), "full": Suite(["scripted", "ai"], 3)}  # §3.4
+SUITES = {"scripted": Suite(["scripted"], 1), "ai": Suite(["ai"], 3)}  # DESIGN-M2b §2.9
 ROW_EVALUATORS = [answered_turns, code_metrics, tutor_cost]
 
 

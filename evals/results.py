@@ -81,7 +81,7 @@ class RowResult:
 
 def write_results(folder: Path, info: RunInfo, rows: list[RowResult]) -> None:
     """run.json, turns.jsonl, ai_calls.jsonl, scores.jsonl, and judges.jsonl. Simulated learners only.
-    A scenario of the full suite has a row for each repetition, so the learner ID tells the rows apart."""
+    A scenario of the `ai` suite has a row for each repetition, so the learner ID tells the rows apart."""
     folder.mkdir(parents=True, exist_ok=True)
     errors = [{"scenario": r.scenario, "learner_id": r.learner_id, "error": r.error} for r in rows if r.error]
     (folder / "run.json").write_text(json.dumps(asdict(info) | {"errors": errors}, indent=2) + "\n")

@@ -108,7 +108,7 @@ The traces go to the project in `LANGSMITH_PROJECT`.
 
 ## Run the evals
 
-The eval harness plays the scenarios of `evals/scenarios.yaml` and records an experiment in LangSmith (DESIGN-M2a §2). A `ci` run makes real AI calls. It costs about $0.17.
+The eval harness plays the scenarios of `evals/scenarios.yaml` and records an experiment in LangSmith (DESIGN-M2a §2). An eval run makes real AI calls. A `scripted` run costs about $0.17.
 
 1. Make sure that the database is running.
 2. Set `ANTHROPIC_API_KEY` and `LANGSMITH_API_KEY` in `.env`.
@@ -118,10 +118,10 @@ The eval harness plays the scenarios of `evals/scenarios.yaml` and records an ex
    uv sync --extra anthropic --group evals
    ```
 
-4. Run the `ci` suite:
+4. Run the `scripted` suite:
 
    ```sh
-   uv run --env-file .env python -m evals run --suite ci
+   uv run --env-file .env python -m evals run --suite scripted
    ```
 
 The run uses the database in `EVAL_DATABASE_URL`. The name of this database must end in `_eval`. Each scenario makes a new learner, so you do not reset the database.
@@ -134,12 +134,17 @@ docker compose exec db createdb -U german german_practice_eval
 
 The run writes its files to `evals/results/<run-id>/`: `report.md`, `run.json`, `turns.jsonl`, `ai_calls.jsonl`, `scores.jsonl`, and `judges.jsonl`. The command shows the path of the report and the link to the experiment. If a scenario or a judge call fails, the command exits with code 1.
 
-### The `full` suite
+### The suites
 
-The `full` suite plays all scenarios 3 times: the scripted scenarios and the three `ai_*` scenarios with AI learners (DESIGN-M2a §3.4). It is for manual runs and baselines, not for each pull request. The estimate is about $1.30 and 40 minutes, with no judges. The first run measures it.
+| Suite | Scenarios | Repetitions | Estimate | Use |
+|---|---|---|---|---|
+| `scripted` (the default) | The scripted scenarios | 1 | about $0.17 and 8 minutes | The report on each pull request, and the baseline after each merge |
+| `ai` | The three `ai_*` scenarios with AI learners | 3 | about $0.80 and 16 minutes | Manual runs and the weekly baseline |
+
+The first `ai` run measures its estimate (DESIGN-M2b §2.9).
 
 ```sh
-uv run --env-file .env python -m evals run --suite full
+uv run --env-file .env python -m evals run --suite ai
 ```
 
 The AI learner model is the `model` in `evals/learner.toml`. `LEARNER_MODEL` overrides it. Write it as `provider:model`. Before any AI call, the command stops if the model has no known provider, or if the provider key is not set. The AI learner calls write no `ai_calls` rows. Each turn row in `turns.jsonl` has a `learner_call` with the model, the tokens, and the latency. The report shows their cost on a separate line.
@@ -200,7 +205,7 @@ Before it makes an AI call, the command checks the labeled items. It stops and s
 
 ## Post the eval report
 
-CI does not run the evals. It makes no AI call and has no API keys. On a pull request that changes a watched path, the `evals` check passes only when the pull request has a report for its head commit (DESIGN-M2a §9).
+CI does not run the evals. It makes no AI call and has no API keys. On a pull request that changes a watched path, the `evals` check passes only when the pull request has a `scripted` report for its head commit (DESIGN-M2a §9, DESIGN-M2b §2.9). An `ai` report does not count. A report from before DESIGN-M2b has `suite=ci` and does not count. Run the `scripted` suite and post again.
 
 The watched paths are `prompts/`, `config/`, `src/german_practice/`, `evals/`, `data/`, `migrations/`, and `uv.lock`. The code key is a hash of their contents in a commit. `evals run` writes the code key to `run.json` and to the top of `report.md`.
 
@@ -209,7 +214,7 @@ The watched paths are `prompts/`, `config/`, `src/german_practice/`, `evals/`, `
 3. Run the evals:
 
    ```sh
-   uv run --env-file .env python -m evals run --suite ci
+   uv run --env-file .env python -m evals run --suite scripted
    ```
 
 4. Post the run. You must be logged in to the `gh` CLI:
@@ -228,7 +233,7 @@ On `main`, `evals post` does only step 2.
 
 If you push a new commit that changes a watched path, the code key changes. Run the evals and post again. A merge of `main` into the branch can also change the code key.
 
-The check reads only the newest report comment from the owner or a collaborator of the repo. In M2a the check does not block a merge.
+The check reads only the newest `scripted` report comment from the owner or a collaborator of the repo. In M2a the check does not block a merge.
 
 ### `evals post` stops with an error
 
@@ -240,23 +245,23 @@ The check reads only the newest report comment from the owner or a collaborator 
 
 A baseline is a run on `main` that the reports of later runs compare with (DESIGN-M2a §8). Make the baselines on `main`, with no uncommitted changes.
 
-After each merge that changes a watched path, make a `ci` baseline:
+After each merge that changes a watched path, make a `scripted` baseline:
 
 1. Update `main`: `git switch main && git pull`.
-2. If the newest report on the pull request has the code key of `HEAD`, mark the run of the pull request. This makes no AI call:
+2. If the newest `scripted` report on the pull request has the code key of `HEAD`, mark the run of the pull request. This makes no AI call:
 
    ```sh
    uv run --env-file .env python -m evals post evals/results/<run-id> --baseline
    ```
 
-3. If not, run the `ci` suite as a baseline, and post the run:
+3. If not, run the `scripted` suite as a baseline, and post the run:
 
    ```sh
-   uv run --env-file .env python -m evals run --suite ci --baseline
+   uv run --env-file .env python -m evals run --suite scripted --baseline
    uv run python -m evals post evals/results/<run-id>
    ```
 
-Each week, run the `full` suite with `--baseline` and post it. Then check each judge whose prompt, model, settings, or labels changed since its last baseline:
+Each week, run the `ai` suite with `--baseline` and post it. Then check each judge whose prompt, model, settings, or labels changed since its last baseline:
 
 ```sh
 uv run --env-file .env python -m evals judge-check --split test --baseline
@@ -279,7 +284,7 @@ The report shows the baseline value and the difference for each metric. If a met
 
 The report reads the raw results of the baseline from `evals/results/` or from the `eval-results` branch. Thus post each baseline run. `evals report` also finds the baseline in these places.
 
-To show the comparison in the LangSmith UI, set the newest `full` baseline as the baseline of the dataset `german-practice-scenarios`.
+To show the comparison in the LangSmith UI, set the newest `scripted` baseline as the baseline of the dataset `german-practice-scenarios`. The comparison shows only the rows of the `scripted` split.
 
 ## Troubleshooting
 

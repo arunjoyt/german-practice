@@ -56,7 +56,7 @@
     A2: "Gestern bin ich mit dem Bus zur Arbeit gefahren."
 
 # AI personas (DESIGN-M2a §3.2). A model plays the persona with evals/prompts/learner.md.
-# behavior tells the model how the learner answers. These personas run only in the full suite.
+# behavior tells the model how the learner answers. These personas run only in the ai suite.
 
 - id: ai_a1
   kind: ai

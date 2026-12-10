@@ -1,5 +1,5 @@
 # Scenarios (DESIGN-M2a §3.4). Each run copies this file to the LangSmith dataset german-practice-scenarios.
-# kind is the learner kind and the dataset split: the ci suite runs scripted, the full suite runs both.
+# kind is the learner kind and the dataset split: the scripted suite runs scripted, the ai suite runs ai.
 # evaluations: the main evaluations of SPEC §13, for reading only.
 
 - id: a1_beginner

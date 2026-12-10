@@ -1,10 +1,10 @@
 # German Practice: M2b Technical Design (Teacher labels and blocking)
 
-Status: Accepted v0.2 (2026-12-09)
+Status: Draft v0.3 (2026-12-10)
 
 This document describes the changes that M2b makes. `ARCHITECTURE.md` describes the system as it is now. `SPEC.md` (v1.22) describes what the product does. If this document and `SPEC.md` do not agree, `SPEC.md` is correct.
 
-This version describes only issue #58: the duplicate topics judge scores the eval runs. Later versions add the other parts of M2b.
+Version 0.2 describes issue #58: the duplicate topics judge scores the eval runs. Version 0.3 adds section 2.9: the eval suites `scripted` and `ai` replace `ci` and `full`. Later versions add the other parts of M2b.
 
 ## 1. Scope
 
@@ -13,7 +13,8 @@ In scope:
 - The duplicate topics judge scores the topic labels of each learner in an eval run (#58).
 - The duplicate topics metric (evaluation 9) in the report, with the state of the judge.
 - The judge results in the raw results, so that `evals report` makes the report again with no AI call.
-- New `ci` and `full` baselines.
+- The suites `scripted` and `ai` replace the suites `ci` and `full` (section 2.9).
+- New `scripted` and `ai` baselines.
 
 Out of scope:
 
@@ -27,7 +28,7 @@ Out of scope:
 
 ### 2.1 The judge input
 
-The judge scores one topic list for each scenario row. A row is one repetition of one scenario, with one learner. The `ci` suite has 8 rows. The `full` suite has 33 rows.
+The judge scores one topic list for each scenario row. A row is one repetition of one scenario, with one learner. The `scripted` suite has 8 rows. The `ai` suite has 9 rows.
 
 The topic list has the topic labels of all turns of the learner. It includes the seeded turns and the starter and safe questions. The tutor gets these labels in `topic_labels` (`DESIGN-M1.md` §4.3), so a new label that means the same as an old label is a duplicate. Each label is normalized with `normalize_topic`, the same function as the topic variety metric. The list has each label one time, in sorted order.
 
@@ -86,7 +87,7 @@ A difference larger than the margin shows a warning. It does not block a change.
 
 The judge prompt, `evals/judge.toml`, and the labels are in `evals/`, a watched path (DESIGN-M2a §9.1). A change to one of them changes the code key, so the pull request needs a new eval report.
 
-After the merge, make new `ci` and `full` baselines (RUNBOOK). Also run `judge-check duplicate_topics --split test --baseline` on `main`, if the judge key changed after the last `test` check.
+After the merge, make new `scripted` and `ai` baselines (RUNBOOK). Also run `judge-check duplicate_topics --split test --baseline` on `main`, if the judge key changed after the last `test` check.
 
 ### 2.8 Cost
 
@@ -94,10 +95,30 @@ The `dev` check of 2026-12-09 cost $0.03 for 20 topic lists, about $0.0015 for e
 
 | Suite | Judge calls | Judge cost |
 |---|---|---|
-| `ci` | 8 | about $0.01 |
-| `full` | 33 | about $0.05 |
+| `scripted` | 8 | about $0.01 |
+| `ai` | 9 | about $0.015 |
 
-The run lists can be longer than the labeled lists, so the real cost can be higher. The first `ci` run measures it.
+The run lists can be longer than the labeled lists, so the real cost can be higher. The first `scripted` run measures it.
+
+### 2.9 The suites
+
+The suites `scripted` and `ai` replace the suites `ci` and `full` of DESIGN-M2a §3.4. Each suite plays one split of the scenario dataset:
+
+| Suite | Split | Repetitions | Rows | Use |
+|---|---|---|---|---|
+| `scripted` | `scripted` | 1 | 8 | The report on each pull request, and the baseline after each merge |
+| `ai` | `ai` | 3 | 9 | Manual runs and the weekly baseline |
+
+`scripted` is the default suite of `evals run`.
+
+The reasons:
+
+- The name `ci` tells the reader that GitHub CI runs the suite. CI does not run any suite (ADR 0010).
+- A `full` report mixes the scripted and the AI results. It also plays the scripted scenarios again, and the `ci` runs already measure them.
+
+The `evals` check of DESIGN-M2a §9.2 counts only a report of the `scripted` suite. An `ai` report does not play the scripted scenarios, so it cannot show the change of a pull request in them. A newer `ai` report does not hide an older `scripted` report.
+
+A baseline belongs to one suite (DESIGN-M2a §8). The `ci` and `full` baselines do not count for the new suites. Before the first new baselines, a report shows "no baseline". The `full` baseline on `1ca25cc` keeps its mark in LangSmith, but no suite uses it.
 
 ## 3. Alternatives considered
 
@@ -108,6 +129,8 @@ The run lists can be longer than the labeled lists, so the real cost can be high
 | When the judge runs | A separate pass after `aevaluate`, with the scores added as LangSmith feedback | The row evaluator keeps the score with its row in the experiment, as DESIGN-M2a §2 describes. A separate pass needs its own code for concurrency and errors. |
 | Which `test` result counts | Only a baseline check from `main` | A pull request that changes the judge prompt would always show `not tested`. The judge key already makes sure that the result is for the same prompt, model, settings, and labels. |
 | A failed judge call | Call the judge again, or stop the run | One more call can fail again and adds cost. A stopped run loses the paid tutor calls. "No data" and no baseline keep the result honest. |
+| Suites | Rename `ci` to `pr` and keep `full`. Or keep `full` and add an `ai` suite. | A `full` report still mixes the scripted and the AI results. Two suites with one split each give one report for each kind of scenario. |
+| Scripted scenarios 3 times | Keep the 3 repetitions of the scripted scenarios in a weekly suite | The `scripted` baseline after each merge already gives many runs of the scripted scenarios. |
 | Normalized labels | The raw labels | The labeled set has normalized labels, and the other topic metric uses them. Two labels that differ only in case are not a duplicate that the judge must find. |
 
 ## 4. Data model
@@ -137,6 +160,8 @@ The run folder gets one new file, `judges.jsonl`. It has one line for each judge
 | `evals/runner.py` | Adds the row evaluator and the state lookup to a run |
 | `evals/results.py` | Writes and reads `judges.jsonl` and the `judges` object of `run.json` |
 | `evals/report.py` | The metric row with the state, the cost line, and the failed calls |
+| `evals/runner.py`, `evals/__main__.py` | The suites `scripted` and `ai` (section 2.9) |
+| `evals/ci.py` | The check counts only a `scripted` report |
 | `tests/` | Tests with a fake judge: the input, the cleaning, the metric, a failed call, and the state lookup |
 
 ## 6. Risks
@@ -145,7 +170,7 @@ The run folder gets one new file, `judges.jsonl`. It has one line for each judge
 |---|---|---|
 | The judge finds duplicates that are not duplicates, or misses real ones | The `test` agreement is below 90%, and the report shows `not tested` | Change the prompt with the `dev` split. Add labeled lists. |
 | The runs have almost no duplicates, so the metric is always about 0% | The M2a `full` baseline had 0 duplicates inside one learner | The metric still detects a change that makes duplicates. The long history scenario of #57 tests drift. |
-| The judge gives different groups for the same list | The `full` baseline shows a large standard deviation for the metric | Compare the spread with the 2-point margin before the check blocks a change. |
+| The judge gives different groups for the same list | The `ai` baseline shows a large standard deviation for the metric | Compare the spread with the 2-point margin before the check blocks a change. |
 | The judge output has labels that are not in the input | The report shows the number of removed labels | Change the prompt if the number is not small. |
 | LangSmith does not answer during the state lookup | The run stops before the first AI call | Run again. No money is lost. |
-| The cost is higher than section 2.8 | The cost line of the first `ci` run | The judge cost is small next to the tutor cost ($0.16 for `ci`). Check it again if it is more than $0.05 for `ci`. |
+| The cost is higher than section 2.8 | The cost line of the first `scripted` run | The judge cost is small next to the tutor cost ($0.16 for `scripted`). Check it again if it is more than $0.05 for `scripted`. |

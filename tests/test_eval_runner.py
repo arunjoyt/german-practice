@@ -69,11 +69,11 @@ async def test_raw_results(outputs, tmp_path):
     score = answered_turns(SCENARIO.model_dump(mode="json"), outputs) | {"comment": None}
     row = RowResult("five", outputs["learner_id"], outputs["turns"], outputs["ai_calls"], [score])
     failed = RowResult("broken", None, [], [], [], error="RuntimeError('fake model has no more replies')")
-    info = RunInfo("run1", "ci", "abc1234def", "main", "2026-12-06T10:00:00+00:00", {"question": "fake"}, {})
+    info = RunInfo("run1", "scripted", "abc1234def", "main", "2026-12-06T10:00:00+00:00", {"question": "fake"}, {})
     write_results(tmp_path, info, [row, failed])
     write_report(tmp_path, info, [row, failed], Prices("2026-12-04", {"fake": {"input": 1.0, "output": 1.0}}))
 
-    assert json.loads((tmp_path / "run.json").read_text())["suite"] == "ci"
+    assert json.loads((tmp_path / "run.json").read_text())["suite"] == "scripted"
     turns = [json.loads(line) for line in (tmp_path / "turns.jsonl").read_text().splitlines()]
     assert len(turns) == 5 and {t["scenario"] for t in turns} == {"five"}
     assert len((tmp_path / "ai_calls.jsonl").read_text().splitlines()) == 4
@@ -133,7 +133,7 @@ async def test_an_ai_scenario_needs_a_learner_model(db, starters):
 
 async def test_the_report_shows_the_ai_learner_on_its_own_line(ai_outputs, tmp_path):
     row = RowResult("ai_three", ai_outputs["learner_id"], ai_outputs["turns"], ai_outputs["ai_calls"], [])
-    info = RunInfo("run1", "full", "abc", "main", "2026-12-08", {"question": "fake"}, {}, learner_model="fake:learner")
+    info = RunInfo("run1", "ai", "abc", "main", "2026-12-08", {"question": "fake"}, {}, learner_model="fake:learner")
     prices = Prices(
         "2026-12-08", {"fake": {"input": 1.0, "output": 1.0}, "fake:learner": {"input": 10.0, "output": 10.0}}
     )
@@ -151,7 +151,7 @@ def test_the_raw_results_keep_the_repetitions_apart(tmp_path):
         RowResult("a1", None, [], [], [{"key": "k", "score": None, "comment": None}], error="first"),
         RowResult("a1", None, [], [], [{"key": "k", "score": None, "comment": None}], error="second"),
     ]
-    info = RunInfo("run1", "full", "abc", "main", "2026-12-08", {}, {})
+    info = RunInfo("run1", "ai", "abc", "main", "2026-12-08", {}, {})
     write_results(tmp_path, info, rows)
     _, loaded = load_results(tmp_path)
     assert [(r.learner_id, r.score("k"), r.error) for r in loaded] == [
@@ -164,7 +164,7 @@ def test_the_raw_results_keep_the_repetitions_apart(tmp_path):
 
 def test_old_raw_results_load(tmp_path):
     """Runs before slice 7 have a model profile and keep the errors as a map."""
-    info = RunInfo("run1", "ci", "abc", "main", "2026-12-06", {}, {})
+    info = RunInfo("run1", "scripted", "abc", "main", "2026-12-06", {}, {})
     write_results(tmp_path, info, [])
     run = json.loads((tmp_path / "run.json").read_text()) | {"profile": "anthropic", "errors": {"b1": "boom"}}
     (tmp_path / "run.json").write_text(json.dumps(run))
@@ -186,7 +186,14 @@ async def test_the_judge_calls_go_to_the_raw_results_and_the_report(outputs, tmp
     ]
     state = {"judge_key": "k" * 64, "state": "not tested", "experiment": None}
     info = RunInfo(
-        "run1", "ci", "abc1234def", "main", "2026-12-09", {"question": "fake"}, {}, judges={"duplicate_topics": state}
+        "run1",
+        "scripted",
+        "abc1234def",
+        "main",
+        "2026-12-09",
+        {"question": "fake"},
+        {},
+        judges={"duplicate_topics": state},
     )
     write_results(tmp_path, info, rows)
     write_report(tmp_path, info, rows, Prices("2026-12-04", {"fake": {"input": 1.0, "output": 1.0}}))
@@ -203,7 +210,7 @@ async def test_the_judge_calls_go_to_the_raw_results_and_the_report(outputs, tmp
 
 
 def test_a_report_without_judge_calls_has_no_judge_part(tmp_path):
-    info = RunInfo("run1", "ci", "abc", "main", "2026-12-09", {}, {})
+    info = RunInfo("run1", "scripted", "abc", "main", "2026-12-09", {}, {})
     write_results(tmp_path, info, [])
     write_report(tmp_path, info, [], Prices("2026-12-04", {}))
     report = (tmp_path / "report.md").read_text()

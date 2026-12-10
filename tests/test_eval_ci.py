@@ -94,8 +94,8 @@ KEY = "a" * 64
 OLD = "b" * 64
 
 
-def comment(key: str, author: str = "OWNER", n: int = 1) -> dict:
-    body = f"{marker(key, 'ci', 'anthropic')}\n# Eval run"
+def comment(key: str, author: str = "OWNER", n: int = 1, suite: str = "scripted") -> dict:
+    body = f"{marker(key, suite, 'anthropic')}\n# Eval run"
     return {"body": body, "author_association": author, "html_url": f"https://github.com/c/{n}"}
 
 
@@ -116,6 +116,12 @@ def test_the_newest_report_wins():
     result = check_report([comment(KEY, n=1), comment(OLD, n=2)], KEY)
     assert not result.passed
     assert result.url == "https://github.com/c/2"
+
+
+def test_only_a_scripted_report_counts():
+    assert not check_report([comment(KEY, suite="ai")], KEY).passed
+    # A newer ai report does not hide the scripted report.
+    assert check_report([comment(KEY), comment(OLD, suite="ai", n=2)], KEY).passed
 
 
 def test_a_collaborator_report_counts():

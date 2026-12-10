@@ -19,6 +19,7 @@ WATCHED_PATHS = ("prompts", "config", "src/german_practice", "evals", "data", "m
 RESULTS_BRANCH = "eval-results"
 WORKFLOW = "evals.yml"
 TRUSTED_AUTHORS = {"OWNER", "COLLABORATOR"}  # GitHub author_association values (§9.2)
+PR_SUITE = "scripted"  # the suite whose report a pull request needs (DESIGN-M2b §2.9)
 MARKER = re.compile(r"<!-- evals-report code-key=(?P<key>\S+) suite=(?P<suite>\S+) profile=(?P<profile>\S+) -->")
 
 
@@ -52,22 +53,29 @@ class CheckResult:
 
 
 def check_report(comments: list[dict], key: str) -> CheckResult:
-    """The newest report comment from a trusted author must have the code key of the head commit (§9)."""
+    """The newest `scripted` report comment from a trusted author must have the code key of the head commit (§9)."""
     report = newest_report(comments)
     if report is None:
-        return CheckResult(False, "the pull request has no eval report. Run the evals and `evals post`.")
+        return CheckResult(False, f"the pull request has no `{PR_SUITE}` eval report. Run the evals and `evals post`.")
     found = MARKER.search(report["body"])
     assert found is not None
     if found["key"] != key:
-        message = f"the newest eval report is for code key `{found['key'][:12]}`, not `{key[:12]}`. Run the evals."
+        found_key = found["key"][:12]
+        message = f"the newest `{PR_SUITE}` eval report is for code key `{found_key}`, not `{key[:12]}`. Run the evals."
         return CheckResult(False, message, report["html_url"])
-    return CheckResult(True, f"the newest eval report has the code key `{key[:12]}`.", report["html_url"])
+    return CheckResult(True, f"the newest `{PR_SUITE}` eval report has the code key `{key[:12]}`.", report["html_url"])
 
 
 def newest_report(comments: list[dict]) -> dict | None:
-    """GitHub lists the comments from old to new. A comment from any other author does not count."""
-    reports = [c for c in comments if c["author_association"] in TRUSTED_AUTHORS and MARKER.search(c["body"] or "")]
+    """GitHub lists the comments from old to new. A comment from any other author or suite does not count."""
+    trusted = [c for c in comments if c["author_association"] in TRUSTED_AUTHORS]
+    reports = [c for c in trusted if _suite(c["body"] or "") == PR_SUITE]
     return reports[-1] if reports else None
+
+
+def _suite(body: str) -> str | None:
+    found = MARKER.search(body)
+    return found["suite"] if found else None
 
 
 class ResultsBranch:

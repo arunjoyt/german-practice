@@ -35,7 +35,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="evals", description="The eval harness of German Practice.")
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("run", help="play a suite and record an experiment")
-    run.add_argument("--suite", choices=sorted(SUITES), default="ci")
+    run.add_argument("--suite", choices=sorted(SUITES), default="scripted")
     run.add_argument("--baseline", action="store_true", help="make the run a baseline; only on main")
     remake = commands.add_parser("report", help="make report.md again from the raw results of a run, with no AI call")
     remake.add_argument("folder", type=Path, help="a run folder in evals/results/")

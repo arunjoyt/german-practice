@@ -93,4 +93,4 @@ async def test_a_baseline_run_stops_off_main_before_any_ai_call(monkeypatch):
     monkeypatch.setattr(cli, "check_main", lambda: "A baseline needs the branch main.")
     monkeypatch.setattr(cli, "_check_keys", lambda settings: pytest.fail("checked the keys"))
     with pytest.raises(SystemExit, match="needs the branch main"):
-        await cli.run_suite("ci", baseline=True)
+        await cli.run_suite("scripted", baseline=True)

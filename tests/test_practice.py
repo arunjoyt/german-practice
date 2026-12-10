@@ -6,11 +6,12 @@ import pytest
 
 from german_practice.llm import AICallFailed
 from german_practice.mistakes import mistake_topics
-from german_practice.practice import NotFound, Practice, Rejected
+from german_practice.practice import NotFound, Practice, Rejected, TutorUnavailable
+from german_practice.safe import SafePicker
+from german_practice.schemas import CheckResult, WhyResult
 from german_practice.turns import Draft
-from german_practice.tutor import Tutor
 from tests.conftest import add_turn, question
-from tests.fakes import Slow, call, make_llm, reply
+from tests.fakes import Slow, StubTutor, call, make_llm, make_practice, reply
 
 Q = dict(
     type="fill_gap",
@@ -39,15 +40,28 @@ FREE = dict(
 )
 
 
-def check(correct: bool, correct_answer: str, reason: str = "") -> object:
-    return reply(call("CheckResult", correct=correct, correct_answer=correct_answer, reason=reason))
+def check(correct: bool, correct_answer: str, reason: str = "") -> CheckResult:
+    return CheckResult(correct=correct, correct_answer=correct_answer, reason=reason)
+
+
+@pytest.fixture
+def stub(db, starters):
+    """Practice with a plain stub tutor, for the rules of Practice itself."""
+
+    def make(**queued):
+        tutor = StubTutor(**queued)
+        return Practice(db, starters, tutor, SafePicker(db, starters)), tutor
+
+    return make
 
 
 @pytest.fixture
 def build(db, starters):
+    """Practice with the real Tutor and LLM around a fake chat model, for the AI call flow and its ai_calls rows."""
+
     def make(**replies):
         llm, fakes = make_llm(record=db.insert_ai_call, time_limits={"check": 0.2}, **replies)
-        return Practice(db, starters, Tutor(db, llm)), fakes
+        return make_practice(db, starters, llm), fakes
 
     return make
 
@@ -58,60 +72,71 @@ async def open_turn(db, learner, **fields):
     return await db.insert_turn(learner, Draft(question=question(**fields), source="tutor"))
 
 
-def ai_calls(fakes) -> int:
-    return sum(f.calls for f in fakes.values())
-
-
-async def test_first_question_is_starter_without_ai_call(build, db, learner, starters):
-    practice, fakes = build()
+async def test_first_question_is_starter_without_ai_call(stub, db, learner, starters):
+    practice, tutor = stub()
     card = await practice.open_app(learner)
     turn = await db.get_turn(learner, card.turn_id)
     assert turn.source == "starter" and not starters.get(turn.starter_id).preview
-    assert ai_calls(fakes) == 0
+    assert tutor.total_calls == 0
     assert (await practice.open_app(learner)).turn_id == card.turn_id  # the open card again
 
 
-async def test_unknown_learner(build):
-    practice, _ = build()
+async def test_create_learner_keeps_a_given_id(stub):
+    practice, _ = stub()
+    learner = uuid4()
+    assert await practice.create_learner(learner) == learner
+    assert await practice.create_learner(learner) == learner  # a second time changes nothing
+    assert (await practice.open_app(learner)).seq == 1
+
+
+async def test_create_learner_makes_a_new_id(stub):
+    practice, _ = stub()
+    first, second = await practice.create_learner(), await practice.create_learner()
+    assert first != second
+    assert (await practice.open_app(first)).seq == 1
+
+
+async def test_unknown_learner(stub):
+    practice, _ = stub()
     with pytest.raises(NotFound):
         await practice.open_app(uuid4())
 
 
-async def test_turn_of_other_learner(build, db, learner):
-    practice, _ = build()
+async def test_turn_of_other_learner(stub, db, learner):
+    practice, _ = stub()
     turn = await open_turn(db, await db.create_learner())
     with pytest.raises(NotFound):
         await practice.submit_answer(learner, turn.id, "bin")
 
 
-async def test_same_answer_twice_returns_saved_feedback(build, db, learner):
-    practice, fakes = build(check=[check(False, "bin", "With 'ich', use 'bin'.")])
+async def test_same_answer_twice_returns_saved_feedback(stub, db, learner):
+    practice, tutor = stub(check=[check(False, "bin", "With 'ich', use 'bin'.")])
     turn = await open_turn(db, learner)
     first = await practice.submit_answer(learner, turn.id, "habe")
     second = await practice.submit_answer(learner, turn.id, "habe")
     assert first == second and first.result == "wrong" and first.reason == "With 'ich', use 'bin'."
-    assert fakes["check"].calls == 1
+    assert tutor.calls["check"] == 1
 
 
-async def test_exact_and_spelling(build, db, learner):
-    practice, fakes = build()
+async def test_exact_and_spelling(stub, db, learner):
+    practice, tutor = stub()
     turn = await open_turn(db, learner, prompt="Er ___ nach Hause.", accepted_answers=["fährt"])
     fb = await practice.submit_answer(learner, turn.id, "faehrt")
     assert (fb.result, fb.checked_by, fb.correct_answer) == ("correct", "exact_spelling", "fährt")
-    assert ai_calls(fakes) == 0
+    assert tutor.total_calls == 0
 
 
 @pytest.mark.parametrize("answer, qtype", [("   ", {}), ("x" * 301, {}), ("x" * 1001, FREE)])
-async def test_empty_or_too_long_answer(build, db, learner, answer, qtype):
-    practice, fakes = build()
+async def test_empty_or_too_long_answer(stub, db, learner, answer, qtype):
+    practice, tutor = stub()
     turn = await open_turn(db, learner, **qtype)
     with pytest.raises(Rejected):
         await practice.submit_answer(learner, turn.id, answer)
-    assert ai_calls(fakes) == 0 and (await db.get_turn(learner, turn.id)).is_open
+    assert tutor.total_calls == 0 and (await db.get_turn(learner, turn.id)).is_open
 
 
-async def test_free_write_allows_long_answer(build, db, learner):
-    practice, _ = build(check=[check(True, "x" * 900)])
+async def test_free_write_allows_long_answer(stub, db, learner):
+    practice, _ = stub(check=[check(True, "x" * 900)])
     turn = await open_turn(db, learner, **FREE)
     assert (await practice.submit_answer(learner, turn.id, "x" * 900)).result == "correct"
 
@@ -119,7 +144,8 @@ async def test_free_write_allows_long_answer(build, db, learner):
 @pytest.mark.parametrize("fields, shown", [(FILL, "bin"), (TRANSLATE, "Ich fahre heute nach München."), (FREE, None)])
 @pytest.mark.parametrize("failure", ["timeout", "schema"])
 async def test_check_call_fails(build, db, learner, fields, shown, failure):
-    bad = Slow(1, check(True, "x")) if failure == "timeout" else reply(call("CheckResult", correct="maybe"))
+    good = reply(call("CheckResult", correct=True, correct_answer="x", reason=""))
+    bad = Slow(1, good) if failure == "timeout" else reply(call("CheckResult", correct="maybe"))
     practice, _ = build(check=[bad])
     turn = await open_turn(db, learner, **fields)
     fb = await practice.submit_answer(learner, turn.id, "something else")
@@ -135,35 +161,35 @@ async def test_check_call_fails(build, db, learner, fields, shown, failure):
     assert row["outcome"] == ("timeout" if failure == "timeout" else "error") and row["turn_id"] == turn.id
 
 
-async def test_tutor_correct_with_spelling_fix(build, db, learner):
-    practice, _ = build(check=[check(True, "Heute fahre ich nach München")])
+async def test_tutor_correct_with_spelling_fix(stub, db, learner):
+    practice, _ = stub(check=[check(True, "Heute fahre ich nach München")])
     turn = await open_turn(db, learner, **TRANSLATE)
     fb = await practice.submit_answer(learner, turn.id, "heute fahre ich nach Muenchen")
     assert (fb.result, fb.checked_by, fb.correct_answer) == ("correct", "tutor", "Heute fahre ich nach München")
 
 
-async def test_tutor_correct_without_spelling_fix(build, db, learner):
-    practice, _ = build(check=[check(True, "Heute fahre ich nach München")])
+async def test_tutor_correct_without_spelling_fix(stub, db, learner):
+    practice, _ = stub(check=[check(True, "Heute fahre ich nach München")])
     turn = await open_turn(db, learner, **TRANSLATE)
     fb = await practice.submit_answer(learner, turn.id, "Heute fahre ich nach München")
     assert (fb.result, fb.checked_by, fb.correct_answer, fb.reason) == ("correct", "tutor", None, None)
     assert (await db.get_turn(learner, turn.id)).correct_answer == "Heute fahre ich nach München"
 
 
-async def test_why_on_correct_turn_is_rejected(build, db, learner):
-    practice, fakes = build()
+async def test_why_on_correct_turn_is_rejected(stub, db, learner):
+    practice, tutor = stub()
     turn = await open_turn(db, learner)
     await practice.submit_answer(learner, turn.id, "bin")
     with pytest.raises(Rejected):
         await practice.ask_why(learner, turn.id)
-    assert ai_calls(fakes) == 0
+    assert tutor.total_calls == 0
 
 
 @pytest.mark.parametrize(
     "fields, shown, why", [(FILL, "bin", True), (TRANSLATE, "Ich fahre heute nach München.", True), (FREE, None, False)]
 )
-async def test_give_up(build, db, learner, fields, shown, why):
-    practice, fakes = build()
+async def test_give_up(stub, db, learner, fields, shown, why):
+    practice, tutor = stub()
     turn = await open_turn(db, learner, **fields)
     fb = await practice.give_up(learner, turn.id)
     assert (fb.result, fb.checked_by, fb.correct_answer, fb.reason, fb.can_ask_why) == (
@@ -173,7 +199,7 @@ async def test_give_up(build, db, learner, fields, shown, why):
         None,
         why,
     )
-    assert ai_calls(fakes) == 0
+    assert tutor.total_calls == 0
     assert (await db.get_turn(learner, turn.id)).answer is None
     for _ in range(10):  # move the topic out of the last 10 answered turns
         await add_turn(db, learner, topic="other")
@@ -183,22 +209,22 @@ async def test_give_up(build, db, learner, fields, shown, why):
             await practice.ask_why(learner, turn.id)
 
 
-async def test_second_why_uses_saved_text(build, db, learner):
-    why = reply(call("WhyResult", reason="'fahren' takes 'sein'.", example="Ich bin gefahren."))
-    practice, fakes = build(check=[check(False, "bin", "Use 'bin'.")], why=[why])
+async def test_second_why_uses_saved_text(stub, db, learner):
+    why = WhyResult(reason="'fahren' takes 'sein'.", example="Ich bin gefahren.")
+    practice, tutor = stub(check=[check(False, "bin", "Use 'bin'.")], why=[why])
     turn = await open_turn(db, learner)
     await practice.submit_answer(learner, turn.id, "habe")
     first = await practice.ask_why(learner, turn.id)
     second = await practice.ask_why(learner, turn.id)
     assert first == second and first.example == "Ich bin gefahren."
-    assert fakes["why"].calls == 1
+    assert tutor.calls["why"] == 1
 
 
-async def test_why_failure_saves_nothing(build, db, learner):
-    practice, _ = build(check=[check(False, "bin", "Use 'bin'.")], why=[RuntimeError("503")])
+async def test_why_failure_saves_nothing(stub, db, learner):
+    practice, _ = stub(check=[check(False, "bin", "Use 'bin'.")], why=[AICallFailed("error", "503")])
     turn = await open_turn(db, learner)
     await practice.submit_answer(learner, turn.id, "habe")
-    with pytest.raises(AICallFailed):
+    with pytest.raises(TutorUnavailable):
         await practice.ask_why(learner, turn.id)
     assert (await db.get_turn(learner, turn.id)).why_text is None
 

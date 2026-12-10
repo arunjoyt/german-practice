@@ -15,10 +15,10 @@ from evals.report import write_report
 from evals.results import RowResult, RunInfo, load_results, write_results
 from evals.runner import ScenarioPlayer, eval_database_url
 from evals.scenarios import Scenario
-from german_practice.practice import Practice
+from german_practice.app import App
 from german_practice.prompts import Prompt
-from german_practice.tutor import Tutor
-from tests.fakes import FakeModel, call, make_llm, reply
+from german_practice.records import Records
+from tests.fakes import FakeModel, call, make_llm, make_practice, reply
 
 PERSONA = Persona(id="test", level="A1", wrong_until=2, free_write={"A1": "Ich wohne in Berlin."})
 SCENARIO = Scenario(id="five", persona="test", kind="scripted", turns=5, evaluations=[5])
@@ -39,7 +39,7 @@ def tutor_reply(fields: dict):
 @pytest.fixture
 async def outputs(db, starters) -> dict:
     llm, _ = make_llm(record=db.insert_ai_call, question=[tutor_reply(q) for q in QUESTIONS])
-    player = ScenarioPlayer(Practice(db, starters, Tutor(db, llm)), {"test": PERSONA})
+    player = ScenarioPlayer(App(make_practice(db, starters, llm), Records(db)), {"test": PERSONA})
     return await player.play_scenario(SCENARIO.model_dump(mode="json"))
 
 
@@ -107,7 +107,11 @@ async def ai_outputs(db, starters) -> dict:
     answers = [None, "bist", "habe"]
     fake = FakeModel(replies=[reply(call("LearnerAnswer", answer=a)) for a in answers], seen=[], run_metadata=[])
     learners = LearnerFactory(LearnerConfig("fake:learner", {}), model=fake, prompt=Prompt("learner-test", "x"))
-    player = ScenarioPlayer(Practice(db, starters, Tutor(db, llm)), {"ai_test": AI_PERSONA}, learners)
+    player = ScenarioPlayer(
+        App(make_practice(db, starters, llm), Records(db)),
+        {"ai_test": AI_PERSONA},
+        learners,
+    )
     return await player.play_scenario(AI_SCENARIO.model_dump(mode="json"))
 
 
@@ -122,7 +126,7 @@ async def test_plays_an_ai_scenario(ai_outputs):
 
 async def test_an_ai_scenario_needs_a_learner_model(db, starters):
     llm, _ = make_llm(record=db.insert_ai_call)
-    player = ScenarioPlayer(Practice(db, starters, Tutor(db, llm)), {"ai_test": AI_PERSONA})
+    player = ScenarioPlayer(App(make_practice(db, starters, llm), Records(db)), {"ai_test": AI_PERSONA})
     with pytest.raises(RuntimeError, match="needs a learner model"):
         await player.play_scenario(AI_SCENARIO.model_dump(mode="json"))
 

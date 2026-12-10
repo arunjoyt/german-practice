@@ -8,7 +8,8 @@ from uuid import UUID
 
 from langchain.tools import ToolRuntime, tool
 
-from german_practice.db import Database, TopicStat
+from german_practice.db import Database
+from german_practice.domain import TopicStat
 
 MAX_SEARCH = 20
 MAX_TOPICS = 50

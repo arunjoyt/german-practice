@@ -22,7 +22,7 @@ from evals.results import RowResult, RunInfo
 from evals.run_judges import RunJudges
 from evals.scenarios import Scenario, load_all
 from evals.seed import History, seed_history
-from german_practice.practice import Practice
+from german_practice.app import App
 
 EVAL_DB = "postgresql://german:german@127.0.0.1:5433/german_practice_eval"
 MAX_CONCURRENCY = 1  # §2 allows 4; more than 1 goes over the Haiku rate limit of 500k input tokens a minute
@@ -45,16 +45,16 @@ ROW_EVALUATORS = [answered_turns, code_metrics, tutor_cost]
 class ScenarioPlayer:
     """Plays one scenario for aevaluate. Each call makes a new learner, so the runs need no reset (§12)."""
 
-    def __init__(self, practice: Practice, personas: dict[str, AnyPersona], learners: LearnerFactory | None = None):
-        self.practice = practice
-        self.db = practice.db
+    def __init__(self, app: App, personas: dict[str, AnyPersona], learners: LearnerFactory | None = None):
+        self.practice = app.practice
+        self.records = app.records
         self.personas = personas
         self.learners = learners  # None when the suite has no AI scenario
 
     async def play_scenario(self, inputs: dict) -> dict:
         """The target. aevaluate needs a coroutine function, not a callable object."""
         scenario = Scenario.model_validate(inputs)
-        learner_id = await self.db.create_learner()
+        learner_id = await self.practice.create_learner()
         seeded = await self._seed(learner_id, scenario)
         learner = self._learner(self.personas[scenario.persona])
         extras = [await self._play_turn(learner_id, learner, n) for n in range(1, scenario.turns + 1)]
@@ -72,7 +72,7 @@ class ScenarioPlayer:
         if path is None:
             return 0
         history = History.load(path)
-        await seed_history(self.db, learner_id, history)
+        await seed_history(self.practice.db, learner_id, history)
         return len(history.turns)
 
     async def _play_turn(self, learner_id: UUID, learner: ScriptedLearner | AiLearner, turn_no: int) -> dict:
@@ -83,7 +83,7 @@ class ScenarioPlayer:
             action, call = await learner.act(card)  # the AI learner sees only the card (§3.2)
             extra: dict = {"learner_call": call}
         else:
-            turn = await self.db.get_turn(learner_id, card.turn_id)  # only the runner reads the accepted answers
+            turn = await self.records.turn(learner_id, card.turn_id)  # only the runner reads the accepted answers
             assert turn is not None
             action = learner.act(turn_no, turn)
             extra = {"persona_rule": action.persona_rule}
@@ -94,7 +94,7 @@ class ScenarioPlayer:
         return extra
 
     async def _outputs(self, learner_id: UUID, seeded: int, extras: list[dict]) -> dict:
-        turns = sorted(await self.db.last_turns(learner_id, seeded + len(extras)), key=lambda t: t.seq)
+        turns = sorted(await self.records.last_turns(learner_id, seeded + len(extras)), key=lambda t: t.seq)
         rows = [t.model_dump(mode="json") | {"seeded": i < seeded} for i, t in enumerate(turns)]
         for row, extra in zip(rows[seeded:], extras, strict=True):
             row.update(extra)
@@ -102,7 +102,7 @@ class ScenarioPlayer:
             "learner_id": str(learner_id),
             "seeded_turns": seeded,
             "turns": rows,
-            "ai_calls": _plain(await self.db.ai_calls_for(learner_id)),
+            "ai_calls": _plain(await self.records.ai_calls(learner_id)),
         }
 
 
@@ -112,7 +112,7 @@ class Run:
     def __init__(
         self,
         suite: str,
-        practice: Practice,
+        app: App,
         client: Client,
         info: RunInfo,
         judges: RunJudges,
@@ -120,7 +120,7 @@ class Run:
         mark_baseline: bool = False,
     ):
         self.suite = suite
-        self.practice = practice
+        self.app = app
         self.client = client
         self.info = info
         self.judges = judges
@@ -135,7 +135,7 @@ class Run:
         # The aevaluate type of an async evaluator allows only (run, example), but it also takes (inputs, outputs).
         evaluators = cast(list[Any], [*ROW_EVALUATORS, self.judges.duplicate_topics])
         results = await aevaluate(
-            ScenarioPlayer(self.practice, personas, self.learners).play_scenario,
+            ScenarioPlayer(self.app, personas, self.learners).play_scenario,
             data=examples,
             evaluators=evaluators,
             summary_evaluators=[run_summary],

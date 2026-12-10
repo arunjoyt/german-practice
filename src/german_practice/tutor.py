@@ -6,12 +6,11 @@ from uuid import UUID
 from german_practice.checks import RECENT_QUESTIONS, normalize_topic, question_errors, question_key, repeats_topic
 from german_practice.db import Database
 from german_practice.llm import LLM, AICallFailed, QuestionOutput
-from german_practice.mistakes import mistake_topics
+from german_practice.mistakes import RECENT_TURNS, mistake_topics
 from german_practice.schemas import CheckResult, Question, WhyResult
 from german_practice.tools import TutorContext
 from german_practice.turns import Turn
 
-RECENT_TURNS = 10
 MAX_TOPIC_LABELS = 100
 CHECK_FIELDS = ("type", "difficulty", "prompt", "meaning_en", "accepted_answers", "learner_answer")
 WHY_FIELDS = ("type", "difficulty", "prompt", "learner_answer", "correct_answer", "reason")

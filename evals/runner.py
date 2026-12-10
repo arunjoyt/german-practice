@@ -72,7 +72,6 @@ class ScenarioPlayer:
         if path is None:
             return 0
         history = History.load(path)
-        # The seeding still writes to the database directly (issue #69, item 11).
         await seed_history(self.practice.db, learner_id, history)
         return len(history.turns)
 

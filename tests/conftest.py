@@ -9,6 +9,8 @@ from german_practice.schemas import Question
 from german_practice.starter import StarterBank
 from german_practice.turns import Draft
 
+pytest_plugins = ["tests.run_log"]
+
 TEST_DB = os.environ.get("TEST_DATABASE_URL", "postgresql://german:german@127.0.0.1:5433/german_practice_test")
 
 

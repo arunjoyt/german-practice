@@ -18,7 +18,7 @@ from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel
 
 from german_practice.config import Settings
-from german_practice.db import AICallRecord
+from german_practice.domain import AICallRecord
 from german_practice.prompts import Prompt, Prompts
 from german_practice.schemas import CheckResult, Question, WhyResult
 from german_practice.tools import TOOLS, TutorContext

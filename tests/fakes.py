@@ -10,7 +10,7 @@ from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from pydantic import PrivateAttr
 
-from german_practice.db import AICallRecord
+from german_practice.domain import AICallRecord
 from german_practice.llm import LLM, CallModel
 from german_practice.prompts import Prompt
 

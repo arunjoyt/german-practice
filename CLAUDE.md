@@ -31,6 +31,19 @@ uv run pytest
 
 Without `--env-file .env`, pytest skips the smoke tests, which call the real API.
 
+## Know if a run was done
+
+Do not say that a run was done, or that it passed, from memory or from an old message. Find the record:
+
+- Tests: each pytest run adds one line to `test-runs.jsonl`. The line has the commit, `dirty` (the working tree had changes), the arguments, and the counts. A line is a record of the current code only if `commit` is HEAD, `dirty` is false, and `args` select all tests. The `skipped` list gives the name and the reason of each skipped test.
+- Smoke tests: they ran only if `tests/test_smoke.py` is not in the `skipped` list. Without `--env-file .env` they skip with the reason "needs ANTHROPIC_API_KEY". If the database is not available, they and the database tests skip with the reason "test database not available".
+- Do not read the test result from `.pytest_cache`. It has no commit and can name tests that do not exist now.
+- The ruff and pyright checks write no record. They cost nothing, so run them again.
+- Pushed commits: use `gh run list` to see the CI result.
+- Evals: each run writes `evals/results/<run-id>/run.json`. Compare its `commit` and `suite` with HEAD and the suite that you need. LangSmith also has the experiment.
+
+`test-runs.jsonl` and `evals/results/` are on this computer only. A new clone or a cloud session does not have them.
+
 ## Commands that cost money
 
 `python -m evals run` makes real AI calls. A `ci` run costs about $0.17 and takes about 8 minutes. Ask before you start a run. To make a report again from old results, use `python -m evals report <run folder>`. It makes no AI call. See `docs/RUNBOOK.md`.

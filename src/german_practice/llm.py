@@ -1,4 +1,4 @@
-"""All LangChain code (design §3). Other modules get our own schemas back."""
+"""Models, the question agent, and `ai_calls` records (design §3). Other modules get our own schemas back."""
 
 import asyncio
 import logging

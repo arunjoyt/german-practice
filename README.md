@@ -39,7 +39,7 @@ The open bugs, for example [#9](https://github.com/arunjoyt/german-practice/issu
 1. [docs/adr/](docs/adr/): the main decisions and their reasons.
 2. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the modules, the AI calls, and the data model.
 3. [`src/german_practice/practice.py`](src/german_practice/practice.py): the entry point for each turn.
-4. [`src/german_practice/llm.py`](src/german_practice/llm.py): the only module that uses LangChain ([ADR 0001](docs/adr/0001-langchain-only-in-llm-module.md)).
+4. [`src/german_practice/llm.py`](src/german_practice/llm.py): the models and the question agent. LangChain code is only in this module, `tools.py`, and `usage.py` ([ADR 0011](docs/adr/0011-langchain-only-in-three-modules.md)).
 5. [docs/DESIGN-M2a.md](docs/DESIGN-M2a.md): the design of the eval harness.
 
 ## Documents

@@ -4,9 +4,8 @@ from uuid import uuid4
 
 import pytest
 
-from german_practice.llm import AICallFailed
 from german_practice.mistakes import mistake_topics
-from german_practice.practice import NotFound, Practice, Rejected
+from german_practice.practice import NotFound, Practice, Rejected, TutorUnavailable
 from german_practice.turns import Draft
 from german_practice.tutor import Tutor
 from tests.conftest import add_turn, question
@@ -213,7 +212,7 @@ async def test_why_failure_saves_nothing(build, db, learner):
     practice, _ = build(check=[check(False, "bin", "Use 'bin'.")], why=[RuntimeError("503")])
     turn = await open_turn(db, learner)
     await practice.submit_answer(learner, turn.id, "habe")
-    with pytest.raises(AICallFailed):
+    with pytest.raises(TutorUnavailable):
         await practice.ask_why(learner, turn.id)
     assert (await db.get_turn(learner, turn.id)).why_text is None
 

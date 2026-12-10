@@ -23,6 +23,10 @@ class Rejected(ValueError):
     """The request is not allowed, for example "why?" after a correct answer."""
 
 
+class TutorUnavailable(RuntimeError):
+    """The tutor could not answer now. Nothing is saved, so the learner can ask again."""
+
+
 class Practice:
     def __init__(self, db: Database, starters: StarterBank, tutor: Tutor):
         self.db = db
@@ -65,7 +69,10 @@ class Practice:
             raise Rejected("why? is only for a wrong answer with a correct answer")
         if turn.why_text is not None:
             return WhyResult(reason=turn.why_text, example=turn.why_example or "")
-        why = await self.tutor.why(turn)  # a failure is raised; nothing is saved
+        try:
+            why = await self.tutor.why(turn)
+        except AICallFailed as e:
+            raise TutorUnavailable("the tutor could not answer why") from e
         await self.db.save_why(turn.id, why.reason, why.example)
         return why
 

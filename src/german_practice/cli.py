@@ -10,8 +10,7 @@ from uuid import UUID
 
 from german_practice.app import open_practice
 from german_practice.config import Settings
-from german_practice.llm import AICallFailed
-from german_practice.practice import Practice, Rejected
+from german_practice.practice import Practice, Rejected, TutorUnavailable
 from german_practice.records import Records
 from german_practice.schemas import Feedback, QuestionCard
 
@@ -64,7 +63,7 @@ class Session:
         try:
             why = await self.practice.ask_why(self.learner_id, fb.turn_id)
             print(f"  {why.reason}\n  Example: {why.example}")
-        except AICallFailed:
+        except TutorUnavailable:
             print("  (The tutor could not answer now. Try again later.)")
         await self._show_calls()
 

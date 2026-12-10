@@ -30,6 +30,10 @@ class Practice:
         self.tutor = tutor
         self.safe = SafePicker(db, starters)
 
+    async def create_learner(self, learner_id: UUID | None = None) -> UUID:
+        """Make a learner. With a learner_id that exists already, nothing changes."""
+        return await self.db.create_learner(learner_id)
+
     async def open_app(self, learner_id: UUID) -> QuestionCard:
         return await self.next_question(learner_id)
 

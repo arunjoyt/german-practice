@@ -83,8 +83,8 @@ async def run_suite(suite: str, baseline: bool = False) -> int:
     info.baseline = chosen.to_json() if chosen else None
     info.learner_model = learner.model if learner else ""
     learners = LearnerFactory(learner) if learner else None
-    async with open_practice(settings) as (practice, _db):
-        rows = await Run(suite, practice, client, info, judges, learners, baseline).play()
+    async with open_practice(settings) as app:
+        rows = await Run(suite, app, client, info, judges, learners, baseline).play()
     folder = RESULTS_DIR / info.run_id
     write_results(folder, info, rows)
     path = write_report(folder, info, rows, baseline=load_baseline(chosen) if chosen else None)

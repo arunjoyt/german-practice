@@ -26,13 +26,13 @@ JUDGE_ITEMS = Path(__file__).parent / "judge_items.yaml"
 
 async def test_five_real_turns(db):
     settings = replace(Settings.from_env(), database_url=TEST_DB)
-    async with open_practice(settings) as (practice, app_db):
-        learner = await app_db.create_learner()
-        card = await practice.open_app(learner)
+    async with open_practice(settings) as app:
+        learner = await app.practice.create_learner()
+        card = await app.practice.open_app(learner)
         for _ in range(5):
-            await practice.submit_answer(learner, card.turn_id, ANSWER)
-            card = await practice.next_question(learner)
-        rows = await app_db.ai_calls_for(learner)
+            await app.practice.submit_answer(learner, card.turn_id, ANSWER)
+            card = await app.practice.next_question(learner)
+        rows = await app.records.ai_calls(learner)
 
     assert {r["kind"] for r in rows} >= {"check", "question"}
     ok = [r for r in rows if r["outcome"] in ("ok", "ok_repeated_topic")]

@@ -10,9 +10,9 @@ from uuid import UUID
 
 from german_practice.app import open_practice
 from german_practice.config import Settings
-from german_practice.db import Database
 from german_practice.llm import AICallFailed
 from german_practice.practice import Practice, Rejected
+from german_practice.records import Records
 from german_practice.schemas import Feedback, QuestionCard
 
 HELP = "Type your answer. Commands: ?  = I don't know,  why = longer reason,  q = quit"
@@ -20,9 +20,9 @@ ERROR_WIDTH = 200
 
 
 class Session:
-    def __init__(self, practice: Practice, db: Database, learner_id: UUID):
+    def __init__(self, practice: Practice, records: Records, learner_id: UUID):
         self.practice = practice
-        self.db = db
+        self.records = records
         self.learner_id = learner_id
         self.seen_calls = 0
         self.latency: dict[str, list[int]] = {"check": [], "question": [], "why": []}
@@ -80,7 +80,7 @@ class Session:
         return card
 
     async def _show_calls(self) -> None:
-        rows = await self.db.ai_calls_for(self.learner_id)
+        rows = await self.records.ai_calls(self.learner_id)
         for row in rows[self.seen_calls :]:
             self.latency[row["kind"]].append(row["latency_ms"])
             print(
@@ -119,13 +119,13 @@ def _show_feedback(fb: Feedback) -> None:
 
 
 async def main(settings: Settings, learner: UUID | None) -> None:
-    async with open_practice(settings) as (practice, db):
+    async with open_practice(settings) as app:
         if learner is None:
-            learner = await db.create_learner()
+            learner = await app.practice.create_learner()
             print(f"New learner: {learner}  (use --learner {learner} to continue later)")
-        elif not await db.learner_exists(learner):
-            await db.create_learner(learner)
-        await Session(practice, db, learner).run()
+        else:
+            await app.practice.create_learner(learner)
+        await Session(app.practice, app.records, learner).run()
 
 
 def run() -> None:

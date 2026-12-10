@@ -71,6 +71,21 @@ async def test_first_question_is_starter_without_ai_call(build, db, learner, sta
     assert (await practice.open_app(learner)).turn_id == card.turn_id  # the open card again
 
 
+async def test_create_learner_keeps_a_given_id(build):
+    practice, _ = build()
+    learner = uuid4()
+    assert await practice.create_learner(learner) == learner
+    assert await practice.create_learner(learner) == learner  # a second time changes nothing
+    assert (await practice.open_app(learner)).seq == 1
+
+
+async def test_create_learner_makes_a_new_id(build):
+    practice, _ = build()
+    first, second = await practice.create_learner(), await practice.create_learner()
+    assert first != second
+    assert (await practice.open_app(first)).seq == 1
+
+
 async def test_unknown_learner(build):
     practice, _ = build()
     with pytest.raises(NotFound):

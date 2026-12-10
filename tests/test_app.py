@@ -11,9 +11,10 @@ async def test_open_practice_serves_a_first_card(db, monkeypatch):
     # No AI call happens: the first card of a new learner is a starter question.
     monkeypatch.setenv("ANTHROPIC_API_KEY", "not-used")
     settings = replace(Settings.from_env(), database_url=TEST_DB)
-    async with open_practice(settings) as (practice, app_db):
-        learner = await app_db.create_learner()
-        card = await practice.open_app(learner)
+    async with open_practice(settings) as app:
+        learner = await app.practice.create_learner()
+        card = await app.practice.open_app(learner)
         assert card.seq == 1
-        assert await app_db.ai_calls_for(learner) == []
-    assert app_db.pool.closed
+        assert (await app.records.turn(learner, card.turn_id)).source == "starter"
+        assert await app.records.ai_calls(learner) == []
+    assert app.practice.db.pool.closed

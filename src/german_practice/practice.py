@@ -1,15 +1,15 @@
 """The module interface (design §13). M3 and M2 use only these methods."""
 
+from typing import Protocol
 from uuid import UUID
 
 from german_practice.db import Answer, Database
-from german_practice.llm import AICallFailed
+from german_practice.llm import AICallFailed, QuestionOutput
 from german_practice.match import find_match, match, nfc
 from german_practice.safe import SafePicker, starter_draft
-from german_practice.schemas import Feedback, QuestionCard, WhyResult
+from german_practice.schemas import CheckResult, Feedback, QuestionCard, WhyResult
 from german_practice.starter import StarterBank
 from german_practice.turns import Draft, Turn
-from german_practice.tutor import Tutor
 
 MAX_ANSWER = 300
 MAX_FREE_WRITE = 1000
@@ -27,12 +27,25 @@ class TutorUnavailable(RuntimeError):
     """The tutor could not answer now. Nothing is saved, so the learner can ask again."""
 
 
+class TutorProtocol(Protocol):
+    """The AI calls that Practice uses. Each method raises AICallFailed when its call fails.
+
+    tutor.Tutor is the real tutor. Tests can give a plain stub.
+    """
+
+    async def check(self, turn: Turn, answer: str) -> CheckResult: ...
+
+    async def why(self, turn: Turn) -> WhyResult: ...
+
+    async def question(self, learner_id: UUID) -> QuestionOutput: ...
+
+
 class Practice:
-    def __init__(self, db: Database, starters: StarterBank, tutor: Tutor):
+    def __init__(self, db: Database, starters: StarterBank, tutor: TutorProtocol, safe: SafePicker):
         self.db = db
         self.starters = starters
         self.tutor = tutor
-        self.safe = SafePicker(db, starters)
+        self.safe = safe
 
     async def create_learner(self, learner_id: UUID | None = None) -> UUID:
         """Make a learner. With a learner_id that exists already, nothing changes."""

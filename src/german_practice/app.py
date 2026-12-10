@@ -10,6 +10,7 @@ from german_practice.llm import LLM
 from german_practice.practice import Practice
 from german_practice.prompts import Prompts
 from german_practice.records import Records
+from german_practice.safe import SafePicker
 from german_practice.starter import StarterBank
 from german_practice.tutor import Tutor
 
@@ -32,6 +33,7 @@ async def open_practice(settings: Settings) -> AsyncIterator[App]:
     try:
         await db.migrate(settings.migrations_dir)
         llm = LLM.from_settings(settings, prompts, db.insert_ai_call)
-        yield App(Practice(db, starters, Tutor(db, llm)), Records(db))
+        practice = Practice(db, starters, Tutor(db, llm), SafePicker(db, starters))
+        yield App(practice, Records(db))
     finally:
         await db.close()

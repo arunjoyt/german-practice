@@ -6,10 +6,8 @@ from pydantic import ValidationError
 from evals.scenarios import HISTORIES_DIR
 from evals.seed import History, seed_history
 from german_practice.mistakes import mistake_topics
-from german_practice.practice import Practice
-from german_practice.tutor import Tutor
 from tests.conftest import add_turn
-from tests.fakes import call, make_llm, reply
+from tests.fakes import call, make_llm, make_practice, reply
 
 # The open mistake topics of old_mistakes.yaml, oldest practice first.
 OLD_MISTAKES = ["perfekt with sein", "dative articles", "separable verbs"]
@@ -44,7 +42,7 @@ async def test_practice_sees_the_history(db, learner, starters):
     assert await mistake_topics(db, learner) == OLD_MISTAKES
 
     llm, fakes = make_llm(record=db.insert_ai_call, question=[reply(call("Question", **NEXT))])
-    card = await Practice(db, starters, Tutor(db, llm)).next_question(learner)
+    card = await make_practice(db, starters, llm).next_question(learner)
 
     # A tutor question, not a first starter question, after the 40 seeded turns.
     assert card.seq == 41 and (await db.get_turn(learner, card.turn_id)).source == "tutor"

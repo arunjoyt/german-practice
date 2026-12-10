@@ -11,8 +11,12 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 from pydantic import PrivateAttr
 
 from german_practice.domain import AICallRecord
-from german_practice.llm import LLM, CallModel
+from german_practice.llm import LLM, CallModel, QuestionOutput
+from german_practice.practice import Practice
 from german_practice.prompts import Prompt
+from german_practice.safe import SafePicker
+from german_practice.schemas import CheckResult, WhyResult
+from german_practice.tutor import Tutor
 
 _ids = count(1)
 USAGE = {"input_tokens": 100, "output_tokens": 20, "total_tokens": 120}
@@ -98,3 +102,41 @@ def fake_db(**methods):
         return method
 
     return SimpleNamespace(**{name: wrap(value) for name, value in methods.items()})
+
+
+def make_practice(db, starters, llm: LLM) -> Practice:
+    """The real Practice and Tutor around the given LLM, built like open_practice builds them."""
+    return Practice(db, starters, Tutor(db, llm), SafePicker(db, starters))
+
+
+class StubTutor:
+    """A plain stand-in for the tutor in the Practice tests: no LLM, no database.
+
+    Each method gives the next queued result. A queued exception is raised. A call with an empty queue fails the test.
+    """
+
+    def __init__(self, check: list | None = None, why: list | None = None, question: list | None = None):
+        self.queued = {"check": check or [], "why": why or [], "question": question or []}
+        self.calls = {"check": 0, "why": 0, "question": 0}
+
+    @property
+    def total_calls(self) -> int:
+        return sum(self.calls.values())
+
+    async def check(self, turn, answer: str) -> CheckResult:
+        return self._next("check")
+
+    async def why(self, turn) -> WhyResult:
+        return self._next("why")
+
+    async def question(self, learner_id) -> QuestionOutput:
+        return self._next("question")
+
+    def _next(self, kind: str) -> Any:
+        self.calls[kind] += 1
+        if not self.queued[kind]:
+            raise AssertionError(f"unexpected {kind} call")
+        item = self.queued[kind].pop(0)
+        if isinstance(item, BaseException):
+            raise item
+        return item

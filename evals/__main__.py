@@ -24,7 +24,7 @@ from evals.report import write_report
 from evals.results import RESULTS_DIR, RunInfo, load_results, write_results
 from evals.run_judges import JUDGE, RunJudges, judge_state
 from evals.runner import SUITES, Run, eval_database_url
-from german_practice.cli import open_practice
+from german_practice.app import open_practice
 from german_practice.config import PROVIDER_KEYS, ROOT, Settings
 from german_practice.prompts import Prompts
 

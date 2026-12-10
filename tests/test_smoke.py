@@ -13,7 +13,7 @@ import yaml
 
 from evals.cost import Prices
 from evals.judges import SPECS, load_judges
-from german_practice.cli import open_practice
+from german_practice.app import open_practice
 from german_practice.config import Settings
 from tests.conftest import TEST_DB
 

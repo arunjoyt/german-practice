@@ -6,35 +6,17 @@ import logging
 import statistics
 import sys
 import time
-from contextlib import asynccontextmanager
 from uuid import UUID
 
+from german_practice.app import open_practice
 from german_practice.config import Settings
 from german_practice.db import Database
-from german_practice.llm import LLM, AICallFailed
+from german_practice.llm import AICallFailed
 from german_practice.practice import Practice, Rejected
-from german_practice.prompts import Prompts
 from german_practice.schemas import Feedback, QuestionCard
-from german_practice.starter import StarterBank
-from german_practice.tutor import Tutor
 
 HELP = "Type your answer. Commands: ?  = I don't know,  why = longer reason,  q = quit"
 ERROR_WIDTH = 200
-
-
-@asynccontextmanager
-async def open_practice(settings: Settings):
-    """Load and check everything at start. A bad starter file or prompt stops the app."""
-    starters = StarterBank.load(settings.starter_path)
-    prompts = Prompts.load(settings.prompts_dir)
-    db = Database(settings.database_url)
-    await db.open()
-    try:
-        await db.migrate(settings.migrations_dir)
-        llm = LLM.from_settings(settings, prompts, db.insert_ai_call)
-        yield Practice(db, starters, Tutor(db, llm)), db
-    finally:
-        await db.close()
 
 
 class Session:

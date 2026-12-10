@@ -1,6 +1,6 @@
 # German Practice: Architecture
 
-Current as of: M2a (tag `m2a`, 2026-12-09)
+Current as of: M2a (tag `m2a`, 2026-12-09), with the changes of issue #69 (2026-12-10)
 
 This document describes the system as it is now. `SPEC.md` describes what the product does. The design documents describe the changes of each milestone, and the ADRs in `adr/` record the reasons for the main decisions. If this document and the code do not agree, the code is correct and this document has an error.
 
@@ -22,19 +22,28 @@ The system now is a Python package with a CLI, a Postgres database, and AI calls
 A separate package, `evals`, is the eval harness. It plays simulated learners through `Practice` and writes a report for each run (section 8).
 
 ```
-cli.py ──> Practice (practice.py) ──> tutor.py ──> llm.py ──> model provider
-                 │                        │
-                 │                        └──> tools.py ──┐
-                 └──> match, checks, safe, mistakes ──────┴──> db.py ──> Postgres
+cli.py, evals ──> open_practice (app.py) ──> App: Practice, Records
+
+Practice (practice.py) ──> Tutor (tutor.py) ──> llm.py ──> model provider
+       │                        │
+       │                        └──> tools.py ──┐
+       └──> match, checks, SafePicker, mistakes ┴──> db.py ──> Postgres
 ```
+
+- `open_practice` is the composition root. It builds `Database`, `LLM`, `Tutor`, and `SafePicker`, and gives them to `Practice`. A client gets `App` and does not use `Database`.
+- `Practice` declares the tutor interface that it uses (`TutorProtocol`) and does not import `tutor.py`. The `Practice` tests use plain stubs for the tutor and the safe picker.
+- `domain.py` holds the plain data types that `db.py`, `llm.py`, and `tools.py` share (`AICallRecord`, `TopicStat`). It imports nothing from the project, so `llm.py` does not import `db.py`.
+- LangChain code is only in `llm.py`, `tools.py`, and `usage.py` (ADR 0011).
 
 ## 2. Modules
 
 | Module | Does | Details |
 |---|---|---|
-| `practice.py` | The only entry point for other parts of the system: `open_app`, `submit_answer`, `next_question`, `give_up`, `ask_why`. | `DESIGN-M1.md` §13 |
+| `app.py` | `open_practice` loads the settings, starts the database, and returns `App` (`practice`, `records`). Each client starts here. | Issue #69 |
+| `practice.py` | The learner interface: `create_learner`, `open_app`, `submit_answer`, `next_question`, `give_up`, `ask_why`. `ask_why` raises `TutorUnavailable` when the why call fails. | `DESIGN-M1.md` §13 |
+| `records.py` | `Records`: read access to the saved turns and AI calls (`turn`, `last_turns`, `ai_calls`), for the CLI, the evals, and the tests. A turn here includes its accepted answers. | Issue #69 |
 | `tutor.py` | The three AI calls: check, question, why. | `DESIGN-M1.md` §4 |
-| `llm.py` | All LangChain code: models, the question agent, `ai_calls` records. | `DESIGN-M1.md` §3, ADR 0001 |
+| `llm.py` | Models, the question agent, `ai_calls` records. With `tools.py` and `usage.py`, the only LangChain code. | `DESIGN-M1.md` §3, ADR 0011 |
 | `usage.py` | Counts the tokens of each model call, also when a call fails. | `DESIGN-M1.md` §3.4 |
 | `tools.py` | `search_turn_log` and `list_topics`, for the question call. | `DESIGN-M1.md` §6 |
 | `match.py` | Exact match of an answer with the accepted answers. | `DESIGN-M1.md` §7 |
@@ -44,6 +53,7 @@ cli.py ──> Practice (practice.py) ──> tutor.py ──> llm.py ──> mo
 | `starter.py` | Loads and checks `data/starter_questions.yaml`. | `DESIGN-M1.md` §12 |
 | `turns.py` | Turn records and the turn format for the model. | `DESIGN-M1.md` §6.3 |
 | `db.py` | The connection pool, all SQL, and the migration runner. | ADR 0003 |
+| `domain.py` | `AICallRecord` and `TopicStat`. Imports nothing from the project. | Issue #69 |
 | `config.py`, `prompts.py`, `schemas.py` | Settings, prompt loader, Pydantic schemas. | `DESIGN-M1.md` §3.1, §10, §11 |
 | `cli.py` | Plays turns in the terminal and shows the latency of each AI call. | `DESIGN-M1.md` §14 |
 

@@ -31,6 +31,10 @@ uv run pytest
 
 Without `--env-file .env`, pytest skips the smoke tests, which call the real API.
 
+The pre-commit hook runs only ruff. Before a commit that changes code, run pyright and pytest too.
+
+When a ruff `S` (security) rule gives a false positive in `src`, add `# noqa: <code> - <reason>` on that line. Do not add the rule to the ignore list in `pyproject.toml`: the rule must stay active for new code in `src`.
+
 ## Know if a run was done
 
 Do not say that a run was done, or that it passed, from memory or from an old message. Find the record:

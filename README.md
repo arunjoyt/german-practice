@@ -71,8 +71,8 @@ If a design document and `SPEC.md` do not agree, `SPEC.md` is correct.
 CI runs these checks on each pull request. Run them before you push:
 
 ```sh
-uv run ruff check src tests
-uv run ruff format --check src tests
+uv run ruff check src tests evals
+uv run ruff format --check src tests evals
 uv run pyright
 uv run --env-file .env pytest
 ```

@@ -3,16 +3,19 @@
 from typing import Protocol
 from uuid import UUID
 
-from german_practice.db import Answer, Database
+from german_practice.db import Answer, AnsweredTurn, Database
 from german_practice.llm import AICallFailed, QuestionOutput
 from german_practice.match import clean_input, find_match, match
 from german_practice.safe import SafePicker, starter_draft
-from german_practice.schemas import CheckResult, Feedback, QuestionCard, WhyResult
+from german_practice.schemas import CheckResult, Feedback, HistoryTurn, QuestionCard, WhyResult
 from german_practice.starter import StarterBank
 from german_practice.turns import Draft, Turn
 
 MAX_ANSWER = 300
 MAX_FREE_WRITE = 1000
+MAX_HISTORY = 50
+HISTORY_PAGE = 20  # answered turns on the chat page at start, and in each older page
+MILESTONE_EVERY = 10
 
 
 class NotFound(LookupError):
@@ -66,32 +69,46 @@ class Practice:
 
     async def submit_answer(self, learner_id: UUID, turn_id: int, answer: str) -> Feedback:
         turn = await self._turn(learner_id, turn_id)
-        if not turn.is_open:
-            return feedback(turn)  # a repeated send gets the saved feedback
-        answer = _valid_answer(clean_input(answer), turn)
-        saved = await self.db.save_answer(turn.id, await self._judge(turn, answer))
-        return feedback(saved or await self._turn(learner_id, turn_id))
+        if turn.is_open:
+            answer = _valid_answer(clean_input(answer), turn)
+            await self.db.save_answer(turn.id, await self._judge(turn, answer))
+        # A repeated send, or a send that a different request saved first, gets the saved feedback.
+        return await self._feedback(turn)
 
     async def give_up(self, learner_id: UUID, turn_id: int) -> Feedback:
         turn = await self._turn(learner_id, turn_id)
         if turn.is_open:
-            turn = await self.db.save_answer(
-                turn.id, Answer(None, "wrong", "gave_up", _first_accepted(turn), None)
-            ) or await self._turn(learner_id, turn_id)
-        return feedback(turn)
+            await self.db.save_answer(turn.id, Answer(None, "wrong", "gave_up", _first_accepted(turn), None))
+        return await self._feedback(turn)
 
     async def ask_why(self, learner_id: UUID, turn_id: int) -> WhyResult:
         turn = await self._turn(learner_id, turn_id)
         if not _can_ask_why(turn):
             raise Rejected("why? is only for a wrong answer with a correct answer")
-        if turn.why_text is not None:
-            return WhyResult(reason=turn.why_text, example=turn.why_example or "")
+        if saved := _saved_why(turn):
+            return saved
         try:
             why = await self.tutor.why(turn)
         except AICallFailed as e:
             raise TutorUnavailable("the tutor could not answer why") from e
         await self.db.save_why(turn.id, why.reason, why.example)
         return why
+
+    async def get_history(
+        self, learner_id: UUID, before_seq: int | None = None, limit: int = HISTORY_PAGE
+    ) -> list[HistoryTurn]:
+        """The answered turns before before_seq, oldest first (SPEC §8). No AI call.
+
+        Without before_seq, the newest answered turns. Never the open turn: open_app returns it.
+        """
+        rows = await self.db.answered_turns(learner_id, before_seq, max(1, min(limit, MAX_HISTORY)))
+        return [_history_turn(a) for a in reversed(rows)]
+
+    async def _feedback(self, turn: Turn) -> Feedback:
+        """The saved feedback of an answered turn, with its milestone."""
+        answered = await self.db.answered_turn(turn.learner_id, turn.seq)
+        assert answered is not None, "feedback needs an answered turn"
+        return feedback(answered)
 
     async def _new_question(self, learner_id: UUID) -> tuple[Draft, list[UUID]]:
         if not await self.db.has_turns(learner_id):
@@ -123,8 +140,9 @@ class Practice:
         return turn
 
 
-def feedback(turn: Turn) -> Feedback:
-    """The feedback of an answered turn. The same for a new answer and a repeated send."""
+def feedback(answered: AnsweredTurn) -> Feedback:
+    """The feedback of an answered turn. The same for a new answer, a repeated send, and the history."""
+    turn = answered.turn
     assert turn.checked_by is not None, "feedback needs an answered turn"
     return Feedback(
         turn_id=turn.id,
@@ -134,7 +152,26 @@ def feedback(turn: Turn) -> Feedback:
         correct_answer=_shown_answer(turn),
         reason=turn.reason or None,
         can_ask_why=_can_ask_why(turn),
+        milestone=_milestone(answered),
     )
+
+
+def _milestone(answered: AnsweredTurn) -> tuple[int, int] | None:
+    """(correct, 10) after every 10 answers (SPEC §6.2, item 7). An unchecked answer is not correct."""
+    if answered.number % MILESTONE_EVERY:
+        return None
+    return (answered.correct_in_last_10, MILESTONE_EVERY)
+
+
+def _history_turn(answered: AnsweredTurn) -> HistoryTurn:
+    turn = answered.turn
+    return HistoryTurn(question=_card(turn), answer=turn.answer, feedback=feedback(answered), why=_saved_why(turn))
+
+
+def _saved_why(turn: Turn) -> WhyResult | None:
+    if turn.why_text is None:
+        return None
+    return WhyResult(reason=turn.why_text, example=turn.why_example or "")
 
 
 def _shown_answer(turn: Turn) -> str | None:

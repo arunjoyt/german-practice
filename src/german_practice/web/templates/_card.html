@@ -1,11 +1,6 @@
 {# The open question card (SPEC §6.4). It gets only a QuestionCard, which has no accepted answers. #}
-{% set labels = {"fill_gap": "Fill the gap", "translate": "Translate", "free_write": "Free write"} %}
 <article class="turn" id="turn-{{ card.turn_id }}">
-  <div class="bubble tutor card">
-    <p class="meta">{{ labels[card.type] }} · {{ card.difficulty }}</p>
-    <p class="prompt">{{ card.prompt }}</p>
-    {% if card.meaning_en %}<p class="meaning">({{ card.meaning_en }})</p>{% endif %}
-  </div>
+  {% include "_question.html" %}
   <form class="answer-form" hx-post="/turns/{{ card.turn_id }}/answer" hx-target="this" hx-swap="outerHTML"
         hx-disable="find fieldset" hx-status:4xx="target:#error-{{ card.turn_id }} swap:innerHTML">
     <fieldset>

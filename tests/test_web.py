@@ -11,7 +11,7 @@ from german_practice.config import CallConfig, Settings
 from german_practice.llm import AICallFailed, QuestionOutput
 from german_practice.schemas import WhyResult
 from german_practice.web.server import build_app, create_app
-from tests.conftest import TEST_DB, add_open_turn, add_turn, question
+from tests.conftest import TEST_DB, add_answers, add_open_turn, add_turn, question
 from tests.fakes import StubTutor, check, stub_practice
 
 SECRET = "Geheimwort"  # an accepted answer that must never show while its turn is open
@@ -178,6 +178,65 @@ async def test_learner_html_shows_as_text(chat, db, learner):
     r = await c.http.post(f"/turns/{turn.id}/answer", data={"answer": "<script>alert(1)</script>"})
     assert "<script>alert(1)</script>" not in r.text and "&lt;script&gt;alert(1)&lt;/script&gt;" in r.text
     assert "<b>bold</b>" not in r.text and "&lt;b&gt;bold&lt;/b&gt;" in r.text
+
+
+# Milestones and chat history (DESIGN-M3 §2.6)
+
+
+async def test_tenth_answer_shows_the_milestone(chat, db, learner):
+    await add_answers(db, learner, ["correct"] * 8)
+    turn = await open_turn(db, learner)  # one more answered turn, then the open turn
+    r = await chat().http.post(f"/turns/{turn.id}/answer", data={"answer": SECRET})
+    assert "10 of 10 correct! 🎉" in r.text
+
+
+async def test_ninth_answer_shows_no_milestone(chat, db, learner):
+    await add_answers(db, learner, ["correct"] * 7)
+    turn = await open_turn(db, learner)
+    r = await chat().http.post(f"/turns/{turn.id}/answer", data={"answer": SECRET})
+    assert "correct! 🎉" not in r.text
+
+
+async def test_page_shows_the_history_above_the_open_card(chat, db, learner):
+    await add_answers(db, learner, ["correct"] * 2)
+    turn = await open_turn(db, learner, prompt="Offene Frage")
+    r = await chat().http.get("/")
+    order = [r.text.index(text) for text in ("Frage 1", "Antwort 1", "Frage 2", "Hallo!", "Offene Frage")]
+    assert order == sorted(order)
+    assert turn_id(r.text) == turn.id  # the history turns are not cards with a form
+    assert SECRET not in r.text and "/history" not in r.text  # less than one full page: no older turns
+
+
+async def test_page_with_a_full_history_page_asks_for_older_turns(chat, db, learner):
+    await add_answers(db, learner, ["correct"] * 24)
+    await open_turn(db, learner)
+    r = await chat().http.get("/")
+    assert 'hx-get="/history?before_seq=6"' in r.text and 'hx-trigger="intersect once"' in r.text
+    assert "Frage 5<" not in r.text and "Frage 6<" in r.text
+
+
+async def test_older_turns_are_a_fragment(chat, db, learner):
+    await add_answers(db, learner, ["correct"] * 3)
+    await open_turn(db, learner)
+    r = await chat().http.get("/history", params={"before_seq": 3})
+    assert r.status_code == 200 and "<html" not in r.text and "/history" not in r.text
+    assert "Frage 1<" in r.text and "Frage 2<" in r.text and "Frage 3<" not in r.text
+
+
+async def test_history_shows_the_saved_why_and_the_why_button(chat, db, learner):
+    await add_answers(db, learner, ["wrong"] * 2, correct_answer="bin")  # this allows "why?"
+    first, second = reversed(await db.recent_answered(learner))
+    await db.save_why(first.id, "Movement takes sein.", "Ich bin gegangen.")
+    await open_turn(db, learner)
+    r = await chat().http.get("/")
+    assert "Movement takes sein." in r.text and "Ich bin gegangen." in r.text
+    assert f'hx-post="/turns/{first.id}/why"' not in r.text and f'hx-post="/turns/{second.id}/why"' in r.text
+
+
+@pytest.mark.parametrize("params", [{}, {"before_seq": "abc"}, {"before_seq": 0}])
+async def test_older_turns_need_a_valid_before_seq(chat, params):
+    r = await chat().http.get("/history", params=params)
+    assert r.status_code == 422 and "This request is not valid." in r.text
 
 
 # "why?"

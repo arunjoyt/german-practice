@@ -115,6 +115,8 @@ def _show_feedback(fb: Feedback) -> None:
             print(f"  One correct answer: {fb.correct_answer}")
     if fb.reason:
         print(f"  {fb.reason}")
+    if fb.milestone:
+        print(f"  {fb.milestone[0]} of {fb.milestone[1]} correct! 🎉")
 
 
 async def main(settings: Settings, learner: UUID | None) -> None:

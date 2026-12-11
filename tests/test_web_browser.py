@@ -17,7 +17,7 @@ from playwright.async_api import Error as PlaywrightError
 from german_practice.llm import QuestionOutput
 from german_practice.schemas import CheckResult, WhyResult
 from german_practice.web.server import HOST, build_app
-from tests.conftest import add_open_turn, question
+from tests.conftest import add_answers, add_open_turn, question
 from tests.fakes import StubTutor
 from tests.stub_server import stub_lifespan
 
@@ -194,6 +194,21 @@ async def test_reload_between_feedback_and_next_card(page, server, tutor, db):
     await page.get_by_role("button", name="try again").click()
     await expect(page.get_by_text(NEXT)).to_be_visible()
     assert (await db.open_turn(LEARNER)) is not None
+
+
+async def test_page_opens_at_the_bottom_and_loads_older_turns_at_the_top(page, server, tutor, db):
+    """The newest turn is at the bottom. Older turns load when the learner scrolls up (SPEC §8)."""
+    await add_answers(db, LEARNER, ["correct"] * 30)
+    await open_card(db)
+    tutor()
+    await page.set_viewport_size({"width": 390, "height": 700})
+    await page.goto(server.url)
+    await expect(page.get_by_label("Your answer")).to_be_in_viewport()
+    await expect(page.get_by_text("Frage 1", exact=True)).to_have_count(0)
+    await page.evaluate("window.scrollTo(0, 0)")
+    await expect(page.get_by_text("Frage 1", exact=True)).to_have_count(1)
+    assert await page.evaluate("window.scrollY") > 0  # the view stays on the turn that was at the top
+    await expect(page.locator(".older")).to_have_count(0)  # no more older turns
 
 
 def _free_port() -> int:

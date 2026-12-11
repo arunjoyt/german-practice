@@ -20,7 +20,7 @@ The rules for how work is done are in these files. Read the file before you answ
 
 ## Checks
 
-Run these before a commit. CI runs the same checks (`.github/workflows/tests.yml`):
+Run these before a commit that changes code. A commit that changes only documents (for example, files in `docs/` or Markdown files) does not need them. CI runs the same checks (`.github/workflows/tests.yml`):
 
 ```sh
 uv run ruff check src tests evals

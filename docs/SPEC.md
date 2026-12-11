@@ -1,6 +1,6 @@
 # German Practice: Product Spec
 
-Status: Draft v1.23 (2026-12-11)
+Status: Draft v1.24 (2026-12-11)
 
 This is a high-level product document. It describes what the app does and why. A separate technical design will describe how.
 
@@ -128,7 +128,7 @@ The "why?" button:
 | Translate | An English sentence. The learner writes it in German. | I work in a hospital. |
 | Free write | A short task | Write 2 sentences about your work. |
 
-All question types use the same card: the question text, one text input, a row of buttons for ä, ö, ü, and ß above the input, a "send" button, and an "I don't know" link.
+All question types use the same card: the question text, one text input, a row of buttons for ä, ö, ü, and ß, a "send" button, and an "I don't know" link.
 
 "I don't know": the answer is wrong, with no tutor check. For fill-the-gap and translate questions, the app shows one correct answer, with no reason. For free write, the app shows no answer and goes to the next question. The topic becomes a mistake topic.
 

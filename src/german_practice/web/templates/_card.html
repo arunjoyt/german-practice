@@ -4,25 +4,30 @@
   <form class="answer-form" hx-post="/turns/{{ card.turn_id }}/answer" hx-target="this" hx-swap="outerHTML"
         hx-disable="find fieldset" hx-status:4xx="target:#error-{{ card.turn_id }} swap:innerHTML">
     <fieldset>
-      <div class="keys">
-        {% for letter in ["ä", "ö", "ü", "ß"] %}
-        {# mousedown does not take the focus, so a phone keeps its keyboard open. #}
-        <button type="button" class="key" onmousedown="event.preventDefault()"
-                onclick="let i = this.form.elements.answer; i.setRangeText('{{ letter }}', i.selectionStart, i.selectionEnd, 'end'); i.focus()">{{ letter }}</button>
-        {% endfor %}
-      </div>
-      <div class="input-row">
+      <div class="composer">
         {% if card.type == "free_write" %}
         <textarea name="answer" rows="3" maxlength="{{ MAX_FREE_WRITE }}" aria-label="Your answer" autofocus></textarea>
         {% else %}
         <input name="answer" type="text" maxlength="{{ MAX_ANSWER }}" aria-label="Your answer" autocomplete="off"
                autocapitalize="off" spellcheck="false" autofocus>
         {% endif %}
-        <button type="submit" class="send">send</button>
+        <div class="composer-bar">
+          <div class="keys">
+            {% for letter in ["ä", "ö", "ü", "ß"] %}
+            {# mousedown does not take the focus, so a phone keeps its keyboard open. #}
+            <button type="button" class="key" onmousedown="event.preventDefault()"
+                    onclick="let i = this.form.elements.answer; i.setRangeText('{{ letter }}', i.selectionStart, i.selectionEnd, 'end'); i.focus()">{{ letter }}</button>
+            {% endfor %}
+          </div>
+          <button type="button" class="link" hx-post="/turns/{{ card.turn_id }}/give-up" hx-target="closest form"
+                  hx-swap="outerHTML" hx-disable="closest fieldset"
+                  hx-status:4xx="target:#error-{{ card.turn_id }} swap:innerHTML">I don't know</button>
+          <button type="submit" class="send" aria-label="send">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"
+                 stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+          </button>
+        </div>
       </div>
-      <button type="button" class="link" hx-post="/turns/{{ card.turn_id }}/give-up" hx-target="closest form"
-              hx-swap="outerHTML" hx-disable="closest fieldset"
-              hx-status:4xx="target:#error-{{ card.turn_id }} swap:innerHTML">I don't know</button>
     </fieldset>
     <p class="error" id="error-{{ card.turn_id }}" role="alert"></p>
   </form>

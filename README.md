@@ -40,7 +40,7 @@ This project is a work in progress. The tutor works as a chat page and a CLI on 
 
 ### Known problems
 
-The open bugs, for example [#9](https://github.com/arunjoyt/german-practice/issues/9) and [#11](https://github.com/arunjoyt/german-practice/issues/11), now have the results of the first `full` baseline. Each fix gets a measured before and after ([ADR 0008](docs/adr/0008-tutor-changes-after-the-harness.md)).
+The open bugs, for example [#9](https://github.com/arunjoyt/german-practice/issues/9) and [#11](https://github.com/arunjoyt/german-practice/issues/11), have results from the first eval baseline. That baseline used the old `full` suite. New baselines use the `scripted` and `ai` suites. Each fix gets a measured before and after ([ADR 0008](docs/adr/0008-tutor-changes-after-the-harness.md)).
 
 ### Where to start reading
 

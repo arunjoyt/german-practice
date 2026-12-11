@@ -1,6 +1,6 @@
 # German Practice: Product Spec
 
-Status: Draft v1.24 (2026-12-11)
+Status: Draft v1.25 (2026-12-11)
 
 This is a high-level product document. It describes what the app does and why. A separate technical design will describe how.
 
@@ -8,7 +8,7 @@ This is a high-level product document. It describes what the app does and why. A
 
 This product is a web chat app for casual German practice. It is for people who already learn German somewhere else. The app does not teach new topics. It gives practice questions, so that the learner uses and remembers what they learned.
 
-1. A person opens the app. The app shows an easy question immediately.
+1. A person signs in with Google. The app shows an easy question immediately.
 2. After each answer, the tutor says if it is correct. If it is wrong, the tutor shows the correct answer and a short reason in English.
 3. The app remembers every question, answer, and response.
 4. The tutor (an AI) selects the next question. It uses the learner's recent answers to set the difficulty, and it returns to old mistakes.
@@ -60,8 +60,7 @@ Most users use a phone browser. Many users have a slow or unstable network conne
 | Term | Meaning |
 |---|---|
 | Learner | A person who practices German in the app with an account. |
-| Visitor | A person who is not signed in. A visitor can only answer preview questions. |
-| Preview | The first 5 questions for a visitor. The app checks them in code, with no tutor. |
+| Visitor | A person who is not signed in. A visitor sees only the Sign in page. |
 | Tutor | The AI that checks answers that do not match an accepted answer, writes feedback, and selects the next question. It does not teach. |
 | Question card | A practice question shown as an interactive card in the chat. |
 | Turn | One question, the learner's answer, and the tutor's response to it. |
@@ -70,7 +69,7 @@ Most users use a phone browser. Many users have a slow or unstable network conne
 | Mistake topic | A topic whose most recent checked answer was wrong. One correct answer on the topic closes it. |
 | Theme | The real-life setting of a question, for example work or shopping. A theme is not a topic. |
 | Difficulty | The CEFR level of one question: A1, A2, B1, or B2. It describes the question, not the learner. |
-| Starter question | One of about 10 fixed, easy A1 questions, each with accepted answers and a fixed reason. The preview uses only starter questions. |
+| Starter question | One of about 10 fixed, easy A1 questions, each with accepted answers and a fixed reason. |
 
 ## 6. User experience
 
@@ -78,10 +77,9 @@ Most users use a phone browser. Many users have a slow or unstable network conne
 
 There is no onboarding and no setup.
 
-1. A person opens the app. The chat shows a short greeting of one sentence and a question card.
-2. A first-time visitor gets the preview (section 8.1). The first question is a random starter question, so it shows immediately.
-3. After sign-in, the first question of a new learner is a random starter question that is not a preview question. It shows immediately, with no AI call. The tutor selects every question after it (section 7).
-4. The tutor does not ask about the learner's goal, experience, or level.
+1. A visitor sees the Sign in page (section 8.1). After sign-in, the chat shows a short greeting of one sentence and a question card.
+2. The first question of a new learner is a random starter question. It shows immediately, with no AI call. The tutor selects every question after it (section 7).
+3. The tutor does not ask about the learner's goal, experience, or level.
 
 ### 6.2 Practice
 
@@ -104,7 +102,6 @@ The learner cannot write free messages. The learner can only do these actions:
 - Answer the open question card.
 - Tap "I don't know" on the open question card.
 - Tap "why?" on a feedback message.
-- Tap the button on the sign-in card (section 8.2).
 
 Reasons:
 
@@ -132,7 +129,7 @@ All question types use the same card: the question text, one text input, a row o
 
 "I don't know": the answer is wrong, with no tutor check. For fill-the-gap and translate questions, the app shows one correct answer, with no reason. For free write, the app shows no answer and goes to the next question. The topic becomes a mistake topic.
 
-Each question has a list of accepted answers. The app compares the learner's answer with this list (exact match). If the answer matches, the app shows "correct" immediately. If it does not match, the tutor checks the answer. In the preview there is no tutor (section 8.1), so an answer that does not match is wrong.
+Each question has a list of accepted answers. The app compares the learner's answer with this list (exact match). If the answer matches, the app shows "correct" immediately. If it does not match, the tutor checks the answer.
 
 Free write questions have no list of accepted answers. The tutor always checks them.
 
@@ -232,30 +229,19 @@ The tutor decides the difficulty of each question from the learner's recent answ
 
 Pages:
 
-- **Chat:** the main page. It opens with a question. Visitors see the preview. Learners see full practice.
-- **Sign in:** one "Continue with Google" button. Visitors open it from a "Sign in" link in the chat header, at any time.
+- **Chat:** the main page. It opens with a question. Only learners see this page.
+- **Sign in:** one "Continue with Google" button. A visitor sees only this page.
 - **Settings:** display name, log out, delete account. Only learners see this page.
 
-There is no landing page. The first screen is the chat with the first question.
+There is no landing page. The first screen of a visitor is the Sign in page. The first screen of a learner is the chat with the open question.
 
 The newest turn is at the bottom of the chat. Older turns load when the learner scrolls up.
 
-### 8.1 Preview
-
-1. A first-time visitor gets the preview automatically. There is no sign-in screen before it.
-2. The preview has 5 starter questions in random order. Only fill-the-gap and translate questions with few correct answers. No free write. Some starter questions are marked for the preview. The preview uses only these questions, and the first question after sign-in uses only the other starter questions.
-3. The app checks each answer against the accepted answers, in code. The app does not use the tutor in the preview.
-4. If the answer does not match, the app shows "Not quite. One correct answer: …" and the fixed reason for that question. A teacher writes these reasons. The preview has no "why?" button.
-5. The app keeps preview answers in the browser only. The server stores nothing for visitors.
-6. After the last preview question, the app shows the sign-in card: "Sign in with Google to keep practicing. From now on, your answers are saved." The visitor cannot close this card.
-7. When the visitor signs in, the app does not keep the preview answers. The turn log of the learner starts empty. The browser sends no preview data to the server.
-8. If a visitor returns without signing in, the chat shows the sign-in card. If the browser data is cleared, the preview starts again. This costs nothing.
-
-### 8.2 Sign-in
+### 8.1 Sign-in
 
 1. Google sign-in is the only sign-in method in v1. There are no passwords and no email links.
 2. The first sign-in creates the account. There is no separate sign-up form.
-3. The sign-in card and the Sign in page show the privacy note (section 9).
+3. The Sign in page shows the privacy note (section 9). M6 adds the note (section 13).
 
 ## 9. Privacy, safety, and cost
 
@@ -266,7 +252,7 @@ The newest turn is at the bottom of the chat. Older turns load when the learner 
 - The app never shows the correct answer before the learner answers.
 - The tutor can only see the history of the current learner.
 - A learner can delete the account and all its history, including the AI call traces in the tracing service.
-- The sign-in card and the Sign in page show a short privacy note. The note says that answers go to an AI provider and are stored for a limited time in a tracing service, for quality checks. Learners see it before their first AI call.
+- The Sign in page shows a short privacy note. The note says that answers go to an AI provider and are stored for a limited time in a tracing service, for quality checks. Learners see it before their first AI call.
 - The team tracks AI cost per learner and gets an alert for unusual use.
 - The live quality checks (section 10, item 12) use the same AI provider and see only learner answers, with no names or emails. Their cost is outside the daily cost limit for learners.
 
@@ -329,6 +315,6 @@ A margin in points is a difference in percentage points. These are starting valu
 2. **M2a, Eval harness:** simulated learners for evaluations 5 to 9, with the tool call check in evaluation 8. Each run reports its results, its AI cost, and its latency. The developer runs the automatic check (section 10, item 13), and CI checks that its results are for the current code. The check does not block a change. Use the results to improve the tutor and to set the section 11 targets.
 3. **M2b, Teacher labels and blocking:** answer checks (evaluation 1), and the AI judge for evaluations 2, 3, and 4, tested against sets that a teacher labeled. The duplicate topics judge (evaluation 9) scores the runs. The lesson judge and the tool call judge do not score the runs yet. The automatic check starts to block changes. Improve the tutor until the section 11 targets that do not need real learners are close. M2b starts when a teacher is available.
 4. **M3, Chat page:** chat with a text-input question card and "why?". One test user.
-5. **M4, Preview and sign-in:** the preview, the sign-in card, Google sign-in.
+5. **M4, Sign-in:** Google sign-in and the Sign in page.
 6. **M5, Accounts:** settings.
 7. **M6, Beta launch:** usage limits, the daily cost limit, the privacy note, live quality checks, speed (evaluation 11), launch to 50 test learners. Run evaluation 10 with 30 of them.

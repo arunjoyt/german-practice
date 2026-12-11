@@ -9,7 +9,10 @@
 </head>
 <body hx-on:htmx:error="document.getElementById('offline').hidden = false"
       hx-on:htmx:response:error="if (event.detail.ctx.response.status >= 500 && event.detail.ctx.response.status !== 503) document.getElementById('offline').hidden = false">
-  <header><h1>German Practice</h1></header>
+  <header>
+    <h1>German Practice</h1>
+    <form method="post" action="/logout"><button type="submit" class="logout">Log out</button></form>
+  </header>
   <main id="chat">
     {% if card %}
     <div id="history">{% include "_history.html" %}</div>

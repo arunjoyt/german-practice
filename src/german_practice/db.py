@@ -62,6 +62,17 @@ class Database:
             await conn.execute("insert into learners (id) values (%s) on conflict do nothing", (learner_id,))
         return learner_id
 
+    async def google_learner(self, google_sub: str) -> UUID:
+        """The learner of a Google account. The first sign-in makes it (DESIGN-M4 §2.2)."""
+        made = await self._one(
+            "insert into learners (id, google_sub) values (%s, %s) on conflict (google_sub) do nothing returning id",
+            (uuid4(), google_sub),
+        )
+        # On a conflict, the insert returns no row: the learner exists already.
+        row = made or await self._one("select id from learners where google_sub = %s", (google_sub,))
+        assert row is not None
+        return row[0]
+
     async def learner_exists(self, learner_id: UUID) -> bool:
         row = await self._one("select 1 from learners where id = %s", (learner_id,))
         return row is not None

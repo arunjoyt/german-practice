@@ -1,4 +1,6 @@
-"""The chat page with a stub tutor and the test database: check the page in a browser with no AI calls.
+"""The chat page with a stub tutor, a stub Google, and the test database: check the page with no AI calls.
+
+"Continue with Google" signs in at once, with no call to Google.
 
 Start it with `uv run python -m tests.stub_server`. See docs/RUNBOOK.md.
 """
@@ -19,7 +21,8 @@ from german_practice.llm import QuestionOutput
 from german_practice.schemas import CheckResult, WhyResult
 from german_practice.starter import StarterBank
 from german_practice.web.server import HOST, build_app
-from tests.conftest import TEST_DB, question
+from tests.conftest import SESSION_KEY, TEST_DB, question
+from tests.fake_google import FakeGoogle
 from tests.fakes import stub_practice
 
 # A short wait, so that the page shows its "waiting" state as with a real AI call.
@@ -50,8 +53,19 @@ class LoopTutor:
         return QuestionOutput(question=question(**next(self._questions)), call_id=uuid4())
 
 
-def stub_lifespan(tutor, learner_id: UUID | None = None):
-    """The test database and a Practice with the given tutor. Without learner_id, a new learner at each start."""
+def stub_app(tutor, base_url: str, account: str | None = None) -> FastAPI:
+    """The app with the test database, the given tutor, and a fake Google whose Google page is on this server.
+
+    Without an account, each start has a new account, so the first sign-in after a start makes a new learner.
+    """
+    google = FakeGoogle(account or f"stub-{uuid4()}", authorize_url=f"{base_url}/fake-google/authorize")
+    app = build_app(SESSION_KEY, stub_lifespan(tutor, google))
+    app.add_api_route("/fake-google/authorize", google.authorize_page)
+    return app
+
+
+def stub_lifespan(tutor, google: FakeGoogle):
+    """The test database, a Practice with the given tutor, and the fake Google."""
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -60,7 +74,7 @@ def stub_lifespan(tutor, learner_id: UUID | None = None):
         try:
             await db.migrate(Settings.migrations_dir)
             app.state.practice = stub_practice(db, StarterBank.load(Settings.starter_path), tutor)
-            app.state.learner_id = learner_id or await db.create_learner()
+            app.state.google = google.client()
             yield
         finally:
             await db.close()
@@ -72,7 +86,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Start the chat page with a stub tutor.")
     parser.add_argument("--port", type=int, default=8001)
     args = parser.parse_args()
-    uvicorn.run(build_app(stub_lifespan(LoopTutor())), host=HOST, port=args.port)
+    uvicorn.run(stub_app(LoopTutor(), f"http://{HOST}:{args.port}"), host=HOST, port=args.port)
 
 
 if __name__ == "__main__":

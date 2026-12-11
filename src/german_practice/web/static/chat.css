@@ -52,6 +52,13 @@ header {
   background: color-mix(in srgb, var(--bg) 85%, transparent);
   backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
 }
+header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+header form { margin: 0; }
+.logout {
+  min-height: 44px; border: 0; border-radius: 8px; padding: 0 12px;
+  background: transparent; color: var(--muted); font-size: 14px;
+}
+.logout:hover { color: var(--text); }
 header h1 { margin: 0; font-family: var(--serif); font-size: 18px; line-height: 24px; font-weight: 500; }
 
 main {
@@ -154,3 +161,13 @@ button:disabled { opacity: 0.45; cursor: default; }
 
 .older { color: var(--muted); align-self: center; font-size: 14px; }
 #history { display: contents; }  /* its turns use the layout of #chat */
+
+/* The Sign in page (SPEC §8) */
+.signin { padding-top: 15vh; align-items: flex-start; gap: 16px; }
+.signin h2 { margin: 0; font-family: var(--serif); font-size: 28px; line-height: 36px; font-weight: 500; }
+.google {
+  display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; margin-top: 8px;
+  border-radius: 12px; background: var(--accent); color: var(--accent-text);
+  font-weight: 600; text-decoration: none; box-shadow: var(--shadow);
+}
+.google:hover { filter: brightness(1.08); }

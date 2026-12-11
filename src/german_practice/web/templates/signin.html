@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · German Practice</title>
+  <link rel="stylesheet" href="/static/chat.css">
+</head>
+<body>
+  <header><h1>German Practice</h1></header>
+  <main class="signin">
+    <h2>Practice German, one question at a time.</h2>
+    <p class="message">Sign in with your Google account to start.</p>
+    {% if error %}
+    <p class="message error" role="alert">{{ error }}</p>
+    {% endif %}
+    <a class="google" href="/signin/google">Continue with Google</a>
+  </main>
+</body>
+</html>

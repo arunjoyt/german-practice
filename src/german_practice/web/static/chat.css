@@ -1,52 +1,156 @@
-/* The chat page (SPEC §6, §8). Small and plain: no build step, no web fonts. */
+/* The chat page (SPEC §6, §8). Small and plain: no build step, no web fonts.
+   Tutor text is on the page in a serif font; only the learner's answers are in bubbles. */
 :root {
-  --bg: #f6f6f4;
-  --tutor: #ffffff;
-  --learner: #dcecff;
-  --text: #1f2328;
-  --muted: #5b636b;
-  --accent: #1f6feb;
+  color-scheme: light dark;
+  --bg: #f5f6f1;
+  --surface: #fdfdfb;
+  --user: #e6eade;
+  --text: #1c2119;
+  --muted: #5f6858;
+  --line: #dde2d4;
+  --accent: #2f5d46;
+  --accent-text: #ffffff;
+  --good: #2f7d4f;
+  --bad: #b5452f;
   --error: #b42318;
-  --line: #d9dcdf;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  font-size: 17px;
-  line-height: 1.45;
+  --shadow: 0 1px 2px rgb(28 33 25 / 0.04), 0 6px 20px rgb(28 33 25 / 0.05);
+  --serif: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
+  --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 24px;
   color: var(--text);
   background: var(--bg);
+  -webkit-font-smoothing: antialiased;
 }
 
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #181c18;
+    --surface: #212721;
+    --user: #2b342b;
+    --text: #e9ede4;
+    --muted: #9ca796;
+    --line: #323b31;
+    --accent: #8cc5a2;
+    --accent-text: #142017;
+    --good: #8cc5a2;
+    --bad: #ef8f7a;
+    --error: #ff8a80;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  }
+}
+
+* { box-sizing: border-box; }
 body { margin: 0; }
-header { position: sticky; top: 0; background: var(--bg); border-bottom: 1px solid var(--line); padding: 0.5rem 1rem; }
-header h1 { margin: 0; font-size: 1.05rem; }
-main { max-width: 40rem; margin: 0 auto; padding: 1rem 1rem 6rem; display: flex; flex-direction: column; gap: 0.6rem; }
+p { margin: 0; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.turn { display: flex; flex-direction: column; gap: 0.6rem; }
-.bubble { max-width: 85%; padding: 0.6rem 0.85rem; border-radius: 0.9rem; margin: 0; }
-.bubble p { margin: 0.2rem 0; }
-.tutor { align-self: flex-start; background: var(--tutor); border: 1px solid var(--line); }
-.learner { align-self: flex-end; background: var(--learner); white-space: pre-wrap; overflow-wrap: anywhere; }
+header {
+  position: sticky; top: 0; z-index: 1; padding: 14px 24px;
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+header h1 { margin: 0; font-family: var(--serif); font-size: 18px; line-height: 24px; font-weight: 500; }
 
-.card .meta { color: var(--muted); font-size: 0.85rem; }
-.card .prompt { font-size: 1.1rem; font-weight: 600; }
-.card .meaning { color: var(--muted); }
+main {
+  max-width: 720px; margin: 0 auto; padding: 16px 24px 120px; overflow-x: clip;
+  display: flex; flex-direction: column; gap: 20px;
+}
 
-.answer-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 0.4rem; }
-.keys { display: flex; gap: 0.4rem; }
-.key { min-width: 2.6rem; min-height: 2.6rem; font-size: 1.05rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--tutor); }
-.input-row { display: flex; gap: 0.4rem; }
-.input-row input, .input-row textarea { flex: 1; min-width: 0; font: inherit; padding: 0.55rem 0.7rem; border: 1px solid var(--line); border-radius: 0.6rem; }
-.send { font: inherit; padding: 0 1rem; min-height: 2.6rem; border: 0; border-radius: 0.6rem; background: var(--accent); color: white; }
+/* Turns and messages */
+.turn { display: flex; flex-direction: column; gap: 20px; }
+.turn + .turn, #history + .bubble, .turn + .pending { padding-top: 12px; }
+.bubble { display: flex; flex-direction: column; gap: 8px; }
+.tutor {
+  align-self: stretch; font-family: var(--serif); font-size: 17px; line-height: 28px;
+}
+.learner {
+  align-self: flex-end; max-width: 80%; padding: 10px 16px; border-radius: 16px;
+  background: var(--user); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+
+/* The question of a turn */
+.card { gap: 2px; }
+.card .meta {
+  font-family: var(--sans); color: var(--muted); font-size: 12px; line-height: 16px;
+  font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; padding-bottom: 4px;
+}
+.card .prompt { font-weight: 500; }
+.card .meaning { color: var(--muted); font-size: 16px; }
+/* The open question is the one thing to answer, so it is a card. */
+.turn:has(.answer-form) .card {
+  padding: 20px 24px; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 16px; box-shadow: var(--shadow);
+}
+.turn:has(.answer-form) .card .prompt { font-size: 22px; line-height: 32px; }
+
+/* The answer box */
+.answer-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.composer {
+  display: flex; flex-direction: column; gap: 4px; padding: 14px 10px 10px 18px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow);
+  transition: border-color 0.12s;
+}
+.composer:focus-within { border-color: color-mix(in srgb, var(--text) 30%, transparent); }
+.composer input, .composer textarea {
+  font: inherit; font-size: 17px; color: inherit; background: none;
+  border: 0; outline: none; padding: 2px 0; resize: none; min-width: 0;
+}
+.composer-bar { display: flex; align-items: center; gap: 4px; margin-left: -8px; }
+.keys { display: flex; gap: 2px; margin-right: auto; }
 /* 44px tall, the smallest touch target that is easy to hit on a phone. */
-.link { align-self: flex-start; min-height: 44px; font: inherit; font-size: 0.95rem; border: 0; background: none; color: var(--accent); padding: 0.5rem 0.75rem 0.5rem 0; text-decoration: underline; cursor: pointer; }
-button:disabled { opacity: 0.5; }
+.key {
+  flex-shrink: 0; width: 40px; height: 44px; font-size: 17px; border: 0; border-radius: 10px;
+  background: none; color: var(--muted);
+}
+.key:hover { background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); }
+.link {
+  min-height: 44px; padding: 0 12px; font-size: 14px; border: 0; border-radius: 10px;
+  background: none; color: var(--muted);
+}
+.link:hover { background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); }
+.send {
+  flex-shrink: 0; width: 44px; height: 44px; border: 0; border-radius: 12px;
+  display: grid; place-items: center; background: var(--accent); color: var(--accent-text);
+}
+.send svg { width: 20px; height: 20px; }
+button:disabled { opacity: 0.45; cursor: default; }
 
-.why { margin-top: 0.3rem; }
-.error { color: var(--error); margin: 0; min-height: 1em; }
-.pending { color: var(--muted); align-self: flex-start; }
+/* Feedback: text on the page, with a thin color line for the result. */
+.feedback { padding-left: 16px; border-left: 3px solid var(--line); }
+.feedback.correct { border-left-color: var(--good); }
+.feedback.wrong { border-left-color: var(--bad); }
+.feedback strong { font-weight: 650; }
+.why { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.why .link {
+  position: relative; isolation: isolate; padding: 0 14px; margin-left: -2px;
+  font-family: var(--sans); font-size: 14px; color: var(--text); background: none;
+}
+.why .link::before {
+  content: ""; position: absolute; inset: 7px 0; z-index: -1; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface);
+}
+.why .link:hover::before { border-color: color-mix(in srgb, var(--text) 30%, transparent); }
 
-.offline { position: fixed; left: 0; right: 0; bottom: 0; padding: 0.8rem 1rem; background: #fff4e5; border-top: 1px solid #f0c36d; text-align: center; }
+.milestone {
+  align-self: center; font-family: var(--sans); font-size: 14px; font-weight: 600; color: var(--muted);
+}
 
-.past .card .prompt { font-weight: 400; }
-.milestone { font-weight: 600; }
-.older { color: var(--muted); align-self: center; font-size: 0.9rem; }
+.error { color: var(--error); font-size: 15px; }
+.error:empty { display: none; }
+.answer-form .error { padding: 8px 4px 0; }
+.pending { color: var(--muted); align-self: flex-start; letter-spacing: 0.1em; }
+.message { color: var(--muted); }
+
+.offline {
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 18px;
+  background: var(--text); color: var(--bg); border-radius: 14px; box-shadow: var(--shadow); font-size: 15px;
+}
+.offline[hidden] { display: none; }
+.offline button { border: 0; border-radius: 8px; padding: 6px 14px; background: var(--bg); color: var(--text); font-size: 14px; }
+
+.older { color: var(--muted); align-self: center; font-size: 14px; }
 #history { display: contents; }  /* its turns use the layout of #chat */

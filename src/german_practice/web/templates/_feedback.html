@@ -2,7 +2,7 @@
 {# The saved answer, not the sent one: a repeated send gets the feedback of the first answer. #}
 {# `why` is the saved "why?" reason of a history turn, if any. #}
 <p class="bubble learner">{% if fb.answer is none %}<em>I don't know</em>{% else %}{{ fb.answer }}{% endif %}</p>
-<div class="bubble tutor feedback">
+<div class="bubble tutor feedback {{ 'gave_up' if fb.checked_by == 'gave_up' else fb.result }}">
   <p>
   {%- if fb.result == "correct" -%}
     ✅ Correct!{% if fb.correct_answer %} Spelling: <strong>{{ fb.correct_answer }}</strong>{% endif %}

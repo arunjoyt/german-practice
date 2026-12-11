@@ -4,6 +4,7 @@ Only the page route returns a full page. The other routes return a fragment that
 The templates get only QuestionCard, Feedback, WhyResult, and HistoryTurn,
 so an open turn never shows its accepted answers.
 NotFound, Rejected, framework errors, and unexpected errors become a short message (§2.7): see ERRORS.
+A request with no valid sign-in session is from a visitor and goes to the Sign in page (DESIGN-M4 §2.1).
 """
 
 from pathlib import Path
@@ -12,8 +13,9 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Form, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
+from markupsafe import Markup
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from german_practice.practice import (
@@ -32,19 +34,38 @@ templates.env.trim_blocks = True
 templates.env.lstrip_blocks = True
 templates.env.globals.update(MAX_ANSWER=MAX_ANSWER, MAX_FREE_WRITE=MAX_FREE_WRITE, HISTORY_PAGE=HISTORY_PAGE)
 router = APIRouter()
+LEARNER_KEY = "learner"  # the learner ID in the session
+SIGNED_OUT = Markup('You are signed out. <a href="/signin">Sign in</a>')
 
 
-def current_learner(request: Request) -> UUID:
-    """The learner of a request. M3 has one test learner. M4 replaces only this function (§2.2)."""
-    return request.app.state.learner_id
+class Visitor(Exception):
+    """The request has no valid sign-in session. It never reaches Practice (SPEC §9)."""
 
 
 def current_practice(request: Request) -> Practice:
     return request.app.state.practice
 
 
-LearnerDep = Annotated[UUID, Depends(current_learner)]
 PracticeDep = Annotated[Practice, Depends(current_practice)]
+
+
+async def current_learner(request: Request, practice: PracticeDep) -> UUID:
+    """The learner of the sign-in session (DESIGN-M4 §2.1). A cookie whose learner does not exist is a visitor."""
+    learner = session_learner(request)
+    if learner is None or not await practice.learner_exists(learner):
+        raise Visitor
+    return learner
+
+
+def session_learner(request: Request) -> UUID | None:
+    """The learner ID in the session cookie (ADR 0013). SessionMiddleware checks the signature and the age."""
+    try:
+        return UUID(request.session.get(LEARNER_KEY, ""))
+    except (TypeError, ValueError):
+        return None
+
+
+LearnerDep = Annotated[UUID, Depends(current_learner)]
 
 
 @router.get("/", response_class=HTMLResponse)
@@ -94,9 +115,18 @@ async def ask_why(request: Request, practice: PracticeDep, learner: LearnerDep, 
     return templates.TemplateResponse(request, "_why.html", {"turn_id": turn_id, "why": why})
 
 
-async def learner_not_found(request: Request, exc: Exception) -> HTMLResponse:
-    # The server makes the test learner at start, so a reload does not help.
-    return message(request, "The test learner is not in the database. Restart the server.", 404)
+async def visitor(request: Request, exc: Exception) -> Response:
+    """Send a visitor to the Sign in page, and take a learner that does not exist out of the session.
+
+    LearnerNotFound comes here too: the learner of the session no longer exists.
+    htmx 4 has no redirect header, so an htmx request gets a message with a link.
+    """
+    if is_htmx(request):
+        response: Response = HTMLResponse(render_message(SIGNED_OUT), 401)
+    else:
+        response = RedirectResponse("/signin", 303)
+    request.session.pop(LEARNER_KEY, None)
+    return response
 
 
 async def not_found(request: Request, exc: Exception) -> HTMLResponse:
@@ -126,13 +156,22 @@ async def server_error(request: Request, exc: Exception) -> HTMLResponse:
 
 def message(request: Request, text: str, status: int) -> HTMLResponse:
     """A short message: a fragment for htmx, or the full page when the browser loads the URL itself."""
-    if request.headers.get("HX-Request") == "true":
-        return HTMLResponse(templates.get_template("_message.html").render(message=text), status)
+    if is_htmx(request):
+        return HTMLResponse(render_message(text), status)
     return templates.TemplateResponse(request, "page.html", {"card": None, "message": text}, status)
 
 
+def render_message(text: str) -> str:
+    return templates.get_template("_message.html").render(message=text)
+
+
+def is_htmx(request: Request) -> bool:
+    return request.headers.get("HX-Request") == "true"
+
+
 ERRORS = {
-    LearnerNotFound: learner_not_found,
+    Visitor: visitor,
+    LearnerNotFound: visitor,
     NotFound: not_found,
     Rejected: rejected,
     RequestValidationError: framework_error,

@@ -1,5 +1,6 @@
 """Database tests: tools, mistake topics, topic labels (design §15, item 3)."""
 
+import asyncio
 import json
 from types import SimpleNamespace
 
@@ -120,3 +121,11 @@ async def test_mistake_topics_skip_recent_and_cap(db, learner):
     await _fill_recent(db, learner, 9)
     # m6 is in the last 10 answered turns, so it is left out.
     assert await mistake_topics(db, learner) == ["m0", "m1", "m2", "m3", "m4"]
+
+
+async def test_google_learner_is_made_once_for_each_account(db):
+    """The first sign-in makes the learner. Two sign-ins at the same time get the same learner (DESIGN-M4 §2.2)."""
+    first = await asyncio.gather(*(db.google_learner("account-a") for _ in range(4)))
+    assert len(set(first)) == 1 and await db.learner_exists(first[0])
+    assert await db.google_learner("account-a") == first[0]
+    assert await db.google_learner("account-b") != first[0]

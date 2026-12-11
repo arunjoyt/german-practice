@@ -1,47 +1,23 @@
-"""Route tests for the chat page (DESIGN-M3 §7, item 1). A stub tutor, so no AI calls."""
+"""Route tests for the chat page (DESIGN-M3 §7, item 1). A stub tutor, so no AI calls.
+
+Each client has the session cookie of its learner. tests/test_web_signin.py tests the visitor and sign-in.
+"""
 
 import re
-from dataclasses import dataclass
-from uuid import UUID, uuid4
+from uuid import uuid4
 
-import httpx
 import pytest
 
 from german_practice.config import CallConfig, Settings
 from german_practice.llm import AICallFailed, QuestionOutput
 from german_practice.schemas import WhyResult
-from german_practice.web.server import build_app, create_app
-from tests.conftest import TEST_DB, add_answers, add_open_turn, add_turn, question
-from tests.fakes import StubTutor, check, stub_practice
+from german_practice.web.google import GoogleSignIn
+from german_practice.web.server import create_app
+from tests.conftest import TEST_DB, add_answers, add_open_turn, add_turn, counts, question
+from tests.fakes import check
 
 SECRET = "Geheimwort"  # an accepted answer that must never show while its turn is open
 FREE = dict(type="free_write", prompt="Write 2 sentences about your work.", meaning_en=None, accepted_answers=[])
-
-
-@dataclass
-class Chat:
-    http: httpx.AsyncClient
-    tutor: StubTutor
-    learner: UUID
-
-
-@pytest.fixture
-async def chat(db, starters, learner):
-    """An httpx client on the app, with the Practice of the test database and a stub tutor."""
-    clients: list[httpx.AsyncClient] = []
-
-    def make(learner_id: UUID = learner, **queued) -> Chat:
-        tutor = StubTutor(**queued)
-        app = build_app()
-        app.state.practice = stub_practice(db, starters, tutor)
-        app.state.learner_id = learner_id
-        transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
-        clients.append(httpx.AsyncClient(transport=transport, base_url="http://test"))
-        return Chat(clients[-1], tutor, learner_id)
-
-    yield make
-    for client in clients:
-        await client.aclose()
 
 
 async def open_turn(db, learner, **fields):
@@ -301,12 +277,6 @@ async def test_turn_of_a_different_learner_is_404(chat, db):
     assert (await db.get_turn(other, turn.id)).is_open
 
 
-async def test_missing_learner_page_says_to_restart(chat):
-    r = await chat(learner_id=uuid4()).http.get("/")
-    assert r.status_code == 404 and "<!DOCTYPE html>" in r.text
-    assert "Restart the server." in r.text and "Reload" not in r.text
-
-
 async def test_error_for_htmx_is_a_fragment(chat):
     r = await chat().http.post("/turns/999999/give-up", headers={"HX-Request": "true"})
     assert r.status_code == 404 and r.text.startswith('<span class="message">')
@@ -333,14 +303,15 @@ async def test_static_files_are_served(chat):
     assert (await c.http.get("/static/chat.css")).status_code == 200
 
 
-# Start (DESIGN-M3 §2.2)
+# Start (DESIGN-M4 §2)
 
 
-async def test_start_makes_the_test_learner(db):
-    learner_id = uuid4()
+async def test_start_sets_up_sign_in_and_makes_no_learner(db):
     model = CallConfig(model="anthropic:claude-haiku-5-5")
-    settings = Settings(database_url=TEST_DB, check=model, question=model, why=model, test_learner_id=learner_id)
+    settings = Settings(
+        database_url=TEST_DB, check=model, question=model, why=model, google_client_id="id", session_key="key"
+    )
     app = create_app(settings)
     async with app.router.lifespan_context(app):
-        assert app.state.learner_id == learner_id
-    assert await db.learner_exists(learner_id)
+        assert isinstance(app.state.google, GoogleSignIn) and app.state.google.client_id == "id"
+    assert (await counts(db))[0] == 0

@@ -58,6 +58,13 @@ class Practice:
         """Make a learner. With a learner_id that exists already, nothing changes."""
         return await self.db.create_learner(learner_id)
 
+    async def google_learner(self, google_sub: str) -> UUID:
+        """The learner of a Google account. The first sign-in makes the learner (DESIGN-M4 §2.2)."""
+        return await self.db.google_learner(google_sub)
+
+    async def learner_exists(self, learner_id: UUID) -> bool:
+        return await self.db.learner_exists(learner_id)
+
     async def open_app(self, learner_id: UUID) -> QuestionCard:
         return await self.next_question(learner_id)
 

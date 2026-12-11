@@ -4,13 +4,10 @@ import os
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
-from uuid import UUID
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MODEL = "anthropic:claude-haiku-5-5"
 DEFAULT_DB = "postgresql://german:german@127.0.0.1:5433/german_practice"
-# The one learner of the chat page until M4 adds sign-in (DESIGN-M3 §2.2).
-DEFAULT_TEST_LEARNER = UUID("00000000-0000-4000-8000-000000000001")
 # The provider packages read these keys from the environment only when they call the API.
 PROVIDER_KEYS = {
     "anthropic": "ANTHROPIC_API_KEY",
@@ -31,7 +28,9 @@ class Settings:
     check: CallConfig
     question: CallConfig
     why: CallConfig
-    test_learner_id: UUID = DEFAULT_TEST_LEARNER
+    google_client_id: str = ""
+    google_client_secret: str = field(default="", repr=False)
+    session_key: str = field(default="", repr=False)
     prompts_dir: Path = ROOT / "prompts"
     starter_path: Path = ROOT / "data" / "starter_questions.yaml"
     migrations_dir: Path = ROOT / "migrations"
@@ -44,7 +43,9 @@ class Settings:
             check=_call("CHECK_MODEL", params.get("check", {})),
             question=_call("QUESTION_MODEL", params.get("question", {})),
             why=_call("WHY_MODEL", params.get("why", {})),
-            test_learner_id=_test_learner(),
+            google_client_id=os.environ.get("GOOGLE_CLIENT_ID", ""),
+            google_client_secret=os.environ.get("GOOGLE_CLIENT_SECRET", ""),
+            session_key=os.environ.get("SESSION_KEY", ""),
         )
 
     def missing_keys(self) -> list[str]:
@@ -58,16 +59,16 @@ class Settings:
         if missing := self.missing_keys():
             raise SystemExit(f"Not set: {', '.join(missing)}. See .env.example.")
 
+    def require_sign_in(self) -> None:
+        """Stop the web server if a sign-in key is not set. The CLI and the evals do not need them."""
+        keys = {
+            "GOOGLE_CLIENT_ID": self.google_client_id,
+            "GOOGLE_CLIENT_SECRET": self.google_client_secret,
+            "SESSION_KEY": self.session_key,
+        }
+        if missing := [name for name, value in keys.items() if not value]:
+            raise SystemExit(f"Not set: {', '.join(missing)}. See .env.example and docs/RUNBOOK.md.")
+
 
 def _call(env_name: str, params: dict) -> CallConfig:
     return CallConfig(model=os.environ.get(env_name, DEFAULT_MODEL), params=params)
-
-
-def _test_learner() -> UUID:
-    value = os.environ.get("TEST_LEARNER_ID")
-    if not value:
-        return DEFAULT_TEST_LEARNER
-    try:
-        return UUID(value)
-    except ValueError:
-        raise SystemExit(f"TEST_LEARNER_ID is not a UUID: {value!r}. See .env.example.") from None

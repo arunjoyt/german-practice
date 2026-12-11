@@ -1,16 +1,27 @@
+import json
 import os
+from base64 import b64encode
+from dataclasses import dataclass
+from uuid import UUID
 
+import httpx
 import psycopg
 import pytest
+from itsdangerous import TimestampSigner
 
 from german_practice.config import ROOT
 from german_practice.db import Answer, Database
 from german_practice.schemas import Question
 from german_practice.starter import StarterBank
 from german_practice.turns import Draft
+from german_practice.web.routes import LEARNER_KEY
+from german_practice.web.server import build_app
+from tests.fake_google import FakeGoogle
+from tests.fakes import StubTutor, stub_practice
 
 pytest_plugins = ["tests.run_log"]
 
+SESSION_KEY = "test-session-key"
 TEST_DB = os.environ.get("TEST_DATABASE_URL", "postgresql://german:german@127.0.0.1:5433/german_practice_test")
 
 
@@ -96,3 +107,53 @@ async def add_open_turn(db: Database, learner_id, **question_fields):
     """One answered turn, then an open turn with the given question. Practice then makes no question call."""
     await add_turn(db, learner_id, topic="warm up", prompt="Er ___ hier.", accepted_answers=["ist"])
     return await add_turn(db, learner_id, open_turn=True, **question_fields)
+
+
+async def counts(db) -> tuple[int, int, int]:
+    """The rows of learners, turns, and ai_calls."""
+    async with db.pool.connection() as conn:
+        cur = await conn.execute(
+            "select (select count(*) from learners), (select count(*) from turns), (select count(*) from ai_calls)"
+        )
+        row = await cur.fetchone()
+    assert row is not None
+    return row
+
+
+# The web app (DESIGN-M3 §7, DESIGN-M4 §7)
+
+
+@dataclass
+class Chat:
+    http: httpx.AsyncClient
+    tutor: StubTutor
+    google: FakeGoogle
+
+
+@pytest.fixture
+async def chat(db, starters, learner):
+    """An httpx client on the app, with the Practice of the test database, a stub tutor, and a fake Google.
+
+    The client has the session cookie of learner_id. With learner_id=None, the client is a visitor.
+    """
+    clients: list[httpx.AsyncClient] = []
+
+    def make(learner_id: UUID | None = learner, google: FakeGoogle | None = None, **queued) -> Chat:
+        tutor, google = StubTutor(**queued), google or FakeGoogle()
+        app = build_app(SESSION_KEY)
+        app.state.practice = stub_practice(db, starters, tutor)
+        app.state.google = google.client()
+        transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+        clients.append(httpx.AsyncClient(transport=transport, base_url="http://test"))
+        if learner_id:
+            clients[-1].cookies.set("session", session_cookie({LEARNER_KEY: str(learner_id)}))
+        return Chat(clients[-1], tutor, google)
+
+    yield make
+    for client in clients:
+        await client.aclose()
+
+
+def session_cookie(session: dict, key: str = SESSION_KEY) -> str:
+    """A session cookie as Starlette's SessionMiddleware makes it: signed base64 JSON."""
+    return TimestampSigner(key).sign(b64encode(json.dumps(session).encode())).decode()

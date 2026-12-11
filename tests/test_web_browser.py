@@ -16,10 +16,11 @@ from playwright.async_api import Error as PlaywrightError
 
 from german_practice.llm import QuestionOutput
 from german_practice.schemas import CheckResult, WhyResult
-from german_practice.web.server import HOST, build_app
-from tests.conftest import add_answers, add_open_turn, question
+from german_practice.web.routes import LEARNER_KEY
+from german_practice.web.server import HOST
+from tests.conftest import add_answers, add_open_turn, question, session_cookie
 from tests.fakes import StubTutor
-from tests.stub_server import stub_lifespan
+from tests.stub_server import stub_app
 
 LEARNER = UUID("00000000-0000-4000-8000-0000000000b7")
 NEXT = "Wir ___ nach Köln geflogen."
@@ -29,8 +30,8 @@ class Server:
     """The web app on a free local port, with a Practice that the tests can give a new tutor."""
 
     def __init__(self):
-        self.app = build_app(stub_lifespan(StubTutor(), LEARNER))
         self.port = _free_port()
+        self.app = stub_app(StubTutor(), self.url, "browser-account")
         self.uvicorn = uvicorn.Server(uvicorn.Config(self.app, host=HOST, port=self.port, log_level="warning"))
         self.thread = threading.Thread(target=self.uvicorn.run, daemon=True)
 
@@ -76,12 +77,21 @@ async def browser() -> AsyncIterator[Browser]:
 
 
 @pytest.fixture
-async def page(db, server, browser) -> AsyncIterator[Page]:
-    await db.create_learner(LEARNER)
+async def visitor(server, browser) -> AsyncIterator[Page]:
+    """A page with no session cookie."""
     context = await browser.new_context()
     p = await context.new_page()
     yield p
     await context.close()
+
+
+@pytest.fixture
+async def page(db, server, visitor) -> AsyncIterator[Page]:
+    """A page with the session cookie of LEARNER."""
+    await db.create_learner(LEARNER)
+    cookie = session_cookie({LEARNER_KEY: str(LEARNER)})
+    await visitor.context.add_cookies([{"name": "session", "value": cookie, "url": server.url}])
+    return visitor
 
 
 @pytest.fixture
@@ -209,6 +219,35 @@ async def test_page_opens_at_the_bottom_and_loads_older_turns_at_the_top(page, s
     await expect(page.get_by_text("Frage 1", exact=True)).to_have_count(1)
     assert await page.evaluate("window.scrollY") > 0  # the view stays on the turn that was at the top
     await expect(page.locator(".older")).to_have_count(0)  # no more older turns
+
+
+# Sign-in and log out (DESIGN-M4 §7)
+
+
+async def test_visitor_signs_in_and_logs_out(visitor, server, tutor):
+    t = tutor()
+    await visitor.goto(server.url)
+    await expect(visitor).to_have_url(f"{server.url}/signin")
+    await visitor.get_by_role("link", name="Continue with Google").click()
+    await expect(visitor).to_have_url(f"{server.url}/")
+    await expect(visitor.get_by_label("Your answer")).to_be_editable()  # a starter question, with no AI call
+    await visitor.get_by_role("button", name="Log out").click()
+    await expect(visitor).to_have_url(f"{server.url}/signin")
+    await visitor.goto(server.url)
+    await expect(visitor.get_by_role("link", name="Continue with Google")).to_be_visible()
+    assert t.total_calls == 0
+
+
+async def test_signed_out_during_practice_shows_a_sign_in_link(page, server, tutor, db):
+    await open_card(db)
+    t = tutor()
+    await page.goto(server.url)
+    await page.context.clear_cookies()
+    await page.get_by_label("Your answer").fill("bin")
+    await page.get_by_role("button", name="send").click()
+    await page.get_by_role("link", name="Sign in").click()
+    await expect(page).to_have_url(f"{server.url}/signin")
+    assert t.total_calls == 0
 
 
 def _free_port() -> int:

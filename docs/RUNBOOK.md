@@ -69,6 +69,31 @@ If no learner has this ID, the app makes a learner with this ID.
 
 After each AI call, the app prints a line in square brackets. This line shows the call kind, the time in ms, the outcome, the token counts, and the tool calls.
 
+## Set up Google sign-in
+
+The chat page needs a Google OAuth client and a cookie key. Do these steps one time.
+
+1. In the Google Cloud console, open "APIs & Services", then "Credentials".
+2. If the console asks for it, set up the OAuth consent screen. Use the "External" user type and the "Testing" status. Add your Google account as a test user.
+3. Create an "OAuth client ID" of the type "Web application".
+4. Add this URI to "Authorized redirect URIs":
+
+   ```text
+   http://127.0.0.1:8000/signin/google/callback
+   ```
+
+   The URI must match exactly. Use `127.0.0.1`, not `localhost`. If you use a different port, add the URI with that port too.
+5. Put the client ID and the client secret in `.env`, in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+6. Make a cookie key and put it in `SESSION_KEY` in `.env`:
+
+   ```sh
+   python -c "import secrets; print(secrets.token_urlsafe(32))"
+   ```
+
+The app asks Google only for the account ID (scope `openid`). It does not get the name or the email address.
+
+If you change `SESSION_KEY`, all browsers must sign in again.
+
 ## Run the chat page
 
 1. Start the server:
@@ -81,7 +106,9 @@ After each AI call, the app prints a line in square brackets. This line shows th
 
 The server listens on `127.0.0.1` only. To use a different port, add `--port <port>`.
 
-The chat page has no sign-in. All answers go to one test learner, `TEST_LEARNER_ID` in `.env`. The server makes this learner when it starts. To start again with no turns, set a new UUID in `TEST_LEARNER_ID`.
+The server stops if a value of "Set up Google sign-in" is not set.
+
+A browser with no sign-in sees the Sign in page. The first sign-in with a Google account makes a learner, and a later sign-in opens the same learner. "Log out" on the chat page makes the browser a visitor again. The sign-in stays for 30 days after the last visit.
 
 ## Check the chat page with no AI calls
 
@@ -98,7 +125,9 @@ The stub server shows the chat page with a stub tutor. The stub tutor makes no A
 
 To use a different port, add `--port <port>`.
 
-The stub server uses the test database (`TEST_DATABASE_URL`). It makes a new learner each time it starts. Do not run pytest while the stub server runs: pytest deletes all the data in the test database.
+The stub server needs no Google client. "Continue with Google" signs in at once, with no call to Google.
+
+The stub server uses the test database (`TEST_DATABASE_URL`). After each start, the first sign-in makes a new learner. Do not run pytest while the stub server runs: pytest deletes all the data in the test database.
 
 ## Change the models
 

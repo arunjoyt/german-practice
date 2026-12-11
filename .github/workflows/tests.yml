@@ -46,6 +46,10 @@ jobs:
       - name: Install
         run: uv sync --locked --extra anthropic --group evals
 
+      # The browser tests of the chat page (DESIGN-M3 §7, item 4).
+      - name: Install the browser
+        run: uv run playwright install --with-deps chromium-headless-shell
+
       - name: Lint
         run: uv run ruff check src tests evals
 

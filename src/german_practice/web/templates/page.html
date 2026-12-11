@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>German Practice</title>
+  <link rel="stylesheet" href="/static/chat.css">
+  <script src="/static/htmx-4.0.2.min.js"></script>
+</head>
+<body hx-on:htmx:error="document.getElementById('offline').hidden = false"
+      hx-on:htmx:response:error="if (event.detail.ctx.response.status >= 500 && event.detail.ctx.response.status !== 503) document.getElementById('offline').hidden = false"
+      hx-on:htmx:after:settle="window.scrollTo(0, document.body.scrollHeight)">
+  <header><h1>German Practice</h1></header>
+  <main id="chat">
+    {% if card %}
+    <p class="bubble tutor">Hallo! Here is a question for you.</p>
+    {% include "_card.html" %}
+    {% else %}
+    <p class="message" role="alert">{{ message }}</p>
+    {% endif %}
+  </main>
+  <div id="offline" class="offline" role="alert" hidden>
+    Could not reach the server. <button type="button" onclick="location.reload()">try again</button>
+  </div>
+</body>
+</html>

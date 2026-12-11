@@ -132,9 +132,7 @@ def run() -> None:
     parser.add_argument("--learner", type=UUID, help="continue with this learner ID")
     args = parser.parse_args()
     settings = Settings.from_env()
-    if missing := settings.missing_keys():
-        # Without a key, every AI call fails and the app only shows safe questions.
-        raise SystemExit(f"Not set: {', '.join(missing)}. See .env.example.")
+    settings.require_keys()
     _show_failed_calls()
     try:
         asyncio.run(main(settings, args.learner))

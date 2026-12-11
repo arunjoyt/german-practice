@@ -64,7 +64,7 @@ class Database:
         return await self._turn("where learner_id = %s and id = %s", (learner_id, turn_id))
 
     async def open_turn(self, learner_id: UUID) -> Turn | None:
-        return await self._turn("where learner_id = %s and answered_at is null", (learner_id,))
+        return await self._turn(_OPEN_TURN, (learner_id,))
 
     async def recent_answered(self, learner_id: UUID, limit: int = 10) -> list[Turn]:
         """Newest first."""
@@ -131,10 +131,18 @@ class Database:
         return await self._one("select 1 from turns where learner_id = %s limit 1", (learner_id,)) is not None
 
     async def insert_turn(self, learner_id: UUID, draft: Draft, call_ids: Sequence[UUID] = ()) -> Turn:
-        """Save a new open turn and link its question calls to it, in one transaction (§4.5, §8.2)."""
+        """Save a new open turn and link its question calls to it, in one transaction (§4.5, §8.2).
+
+        If a different request made an open turn first, return that turn and save nothing (DESIGN-M3 §2.5).
+        """
         q = draft.question
         async with self.pool.connection() as conn, conn.transaction():
             cur = conn.cursor(row_factory=class_row(Turn))
+            # The lock makes requests of one learner wait here, so the check below sees the turn of the first one.
+            await conn.execute("select 1 from learners where id = %s for update", (learner_id,))
+            await cur.execute(f"select * from turns {_OPEN_TURN}", (learner_id,))
+            if open_turn := await cur.fetchone():
+                return open_turn
             await cur.execute(
                 _INSERT_TURN,
                 (
@@ -238,6 +246,8 @@ async def _apply(conn: AsyncConnection, path: Path) -> None:
 def _escape_like(text: str) -> str:
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
+
+_OPEN_TURN = "where learner_id = %s and answered_at is null"  # at most one (turns_one_open)
 
 _INSERT_TURN = """
 insert into turns (learner_id, seq, source, starter_id, type, difficulty, topic, theme,

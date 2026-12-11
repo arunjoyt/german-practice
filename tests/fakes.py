@@ -109,6 +109,15 @@ def make_practice(db, starters, llm: LLM) -> Practice:
     return Practice(db, starters, Tutor(db, llm), SafePicker(db, starters))
 
 
+def stub_practice(db, starters, tutor) -> Practice:
+    """The real Practice around a stub tutor."""
+    return Practice(db, starters, tutor, SafePicker(db, starters))
+
+
+def check(correct: bool, correct_answer: str, reason: str = "") -> CheckResult:
+    return CheckResult(correct=correct, correct_answer=correct_answer, reason=reason)
+
+
 class StubTutor:
     """A plain stand-in for the tutor in the Practice tests: no LLM, no database.
 

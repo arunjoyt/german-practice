@@ -1,0 +1,21 @@
+{# The answer and its feedback, in place of the answer form. Then the page asks for the next card (DESIGN-M3 §2.4). #}
+{# The saved answer, not the sent one: a repeated send gets the feedback of the first answer. #}
+<p class="bubble learner">{% if fb.answer is none %}<em>I don't know</em>{% else %}{{ fb.answer }}{% endif %}</p>
+<div class="bubble tutor feedback">
+  <p>
+  {%- if fb.result == "correct" -%}
+    ✅ Correct!{% if fb.correct_answer %} Spelling: <strong>{{ fb.correct_answer }}</strong>{% endif %}
+  {%- elif fb.result == "wrong" and fb.checked_by == "gave_up" -%}
+    {% if fb.correct_answer %}One correct answer: <strong>{{ fb.correct_answer }}</strong>{% else %}No problem.{% endif %}
+  {%- elif fb.result == "wrong" -%}
+    ❌ {% if fb.correct_answer %}Correct answer: <strong>{{ fb.correct_answer }}</strong>{% else %}Not correct.{% endif %}
+  {%- else -%}
+    The tutor could not check your answer now.{% if fb.correct_answer %} One correct answer: <strong>{{ fb.correct_answer }}</strong>{% endif %}
+  {%- endif -%}
+  </p>
+  {% if fb.reason %}<p>{{ fb.reason }}</p>{% endif %}
+  {% if fb.can_ask_why %}{% with turn_id = fb.turn_id %}{% include "_why.html" %}{% endwith %}{% endif %}
+</div>
+<hx-partial hx-target="#chat" hx-swap="beforeend">
+  <p class="pending" hx-post="/next" hx-trigger="load" hx-swap="outerHTML">…</p>
+</hx-partial>

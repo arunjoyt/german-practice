@@ -80,3 +80,9 @@ async def add_turn(
     if open_turn:
         return turn
     return await db.save_answer(turn.id, Answer(answer, result, checked_by, None, None))
+
+
+async def add_open_turn(db: Database, learner_id, **question_fields):
+    """One answered turn, then an open turn with the given question. Practice then makes no question call."""
+    await add_turn(db, learner_id, topic="warm up", prompt="Er ___ hier.", accepted_answers=["ist"])
+    return await add_turn(db, learner_id, open_turn=True, **question_fields)

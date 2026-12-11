@@ -69,6 +69,37 @@ If no learner has this ID, the app makes a learner with this ID.
 
 After each AI call, the app prints a line in square brackets. This line shows the call kind, the time in ms, the outcome, the token counts, and the tool calls.
 
+## Run the chat page
+
+1. Start the server:
+
+   ```sh
+   uv run --env-file .env german-practice-web
+   ```
+
+2. Open `http://127.0.0.1:8000` in a browser.
+
+The server listens on `127.0.0.1` only. To use a different port, add `--port <port>`.
+
+The chat page has no sign-in. All answers go to one test learner, `TEST_LEARNER_ID` in `.env`. The server makes this learner when it starts. To start again with no turns, set a new UUID in `TEST_LEARNER_ID`.
+
+## Check the chat page with no AI calls
+
+The stub server shows the chat page with a stub tutor. The stub tutor makes no AI calls. It repeats 3 questions, and it marks each answer wrong if the answer is not an exact match.
+
+1. Make sure that the database is running.
+2. Start the stub server:
+
+   ```sh
+   uv run python -m tests.stub_server
+   ```
+
+3. Open `http://127.0.0.1:8001` in a browser.
+
+To use a different port, add `--port <port>`.
+
+The stub server uses the test database (`TEST_DATABASE_URL`). It makes a new learner each time it starts. Do not run pytest while the stub server runs: pytest deletes all the data in the test database.
+
 ## Change the models
 
 Each AI call has its own model setting in `.env`:
@@ -90,7 +121,13 @@ The limits of each call, such as `max_tokens` and `timeout`, are in `config/mode
 ## Run the tests
 
 1. Make sure that the database is running.
-2. Run the tests:
+2. One time only, install the browser for the browser tests of the chat page:
+
+   ```sh
+   uv run playwright install chromium-headless-shell
+   ```
+
+3. Run the tests:
 
    ```sh
    uv run --env-file .env pytest

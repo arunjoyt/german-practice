@@ -30,9 +30,15 @@ async def test_seq_counts_per_learner(db, learner):
 
 
 async def test_one_open_turn_per_learner(db, learner):
-    await add_turn(db, learner, open_turn=True)
+    first = await add_turn(db, learner, open_turn=True)
     with pytest.raises(UniqueViolation):
-        await add_turn(db, learner, open_turn=True)
+        async with db.pool.connection() as conn:
+            await conn.execute(
+                "insert into turns (learner_id, seq, source, type, difficulty, topic, theme, prompt, accepted_answers)"
+                " values (%s, 99, 'tutor', 'fill_gap', 'A1', 't', 't', 'p', '{}')",
+                (learner,),
+            )
+    assert await add_turn(db, learner, open_turn=True, prompt="other") == first
 
 
 async def test_save_answer_only_once(db, learner):

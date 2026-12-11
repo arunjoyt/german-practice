@@ -1,6 +1,6 @@
 # German Practice: M3 Technical Design (Chat page)
 
-Status: Draft v0.5 (2026-12-11)
+Status: Implemented v0.5 (2026-12-11). M3 is merged and tagged `m3`. This document does not change. `ARCHITECTURE.md` describes the system as it is now.
 
 This document describes the changes that M3 makes. `ARCHITECTURE.md` describes the system as it is now. `SPEC.md` (v1.23) describes what the product does. If this document and `SPEC.md` do not agree, `SPEC.md` is correct.
 

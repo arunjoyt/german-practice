@@ -1,6 +1,6 @@
 # German Practice: Architecture
 
-Current as of: M2a (tag `m2a`, 2026-12-09), with the changes of issue #69 (2026-12-10)
+Current as of: M3 (tag `m3`, 2026-12-11)
 
 This document describes the system as it is now. `SPEC.md` describes what the product does. The design documents describe the changes of each milestone, and the ADRs in `adr/` record the reasons for the main decisions. If this document and the code do not agree, the code is correct and this document has an error.
 
@@ -17,12 +17,13 @@ How to keep this document current:
 
 German Practice is an AI tutor for German learners at levels A1 to B2. The tutor asks one short question at a time, checks the answer, and chooses the next question from the learner's history.
 
-The system now is a Python package with a CLI, a Postgres database, and AI calls through LangChain. It has no server and no UI. One person uses the CLI at a time.
+The system now is a Python package with a chat page, a CLI, a Postgres database, and AI calls through LangChain. The chat page is a web server that runs on the developer's computer only. It has no sign-in: all answers go to one test learner (section 9).
 
 A separate package, `evals`, is the eval harness. It plays simulated learners through `Practice` and writes a report for each run (section 8).
 
 ```
-cli.py, evals ──> open_practice (app.py) ──> App: Practice, Records
+browser (htmx) ──> web (FastAPI, Jinja2) ──┐
+cli.py, evals ────────────────────────────┴──> open_practice (app.py) ──> App: Practice, Records
 
 Practice (practice.py) ──> Tutor (tutor.py) ──> llm.py ──> model provider
        │                        │
@@ -40,7 +41,7 @@ Practice (practice.py) ──> Tutor (tutor.py) ──> llm.py ──> model pro
 | Module | Does | Details |
 |---|---|---|
 | `app.py` | `open_practice` loads the settings, starts the database, and returns `App` (`practice`, `records`). Each client starts here. | Issue #69 |
-| `practice.py` | The learner interface: `create_learner`, `open_app`, `submit_answer`, `next_question`, `give_up`, `ask_why`. `ask_why` raises `TutorUnavailable` when the why call fails. | `DESIGN-M1.md` §13 |
+| `practice.py` | The learner interface: `create_learner`, `open_app`, `submit_answer`, `next_question`, `give_up`, `ask_why`, `get_history`. `ask_why` raises `TutorUnavailable` when the why call fails. A feedback has a milestone after every 10 answers. | `DESIGN-M1.md` §13, §18.2 |
 | `records.py` | `Records`: read access to the saved turns and AI calls (`turn`, `last_turns`, `ai_calls`), for the CLI, the evals, and the tests. A turn here includes its accepted answers. | Issue #69 |
 | `tutor.py` | The three AI calls: check, question, why. | `DESIGN-M1.md` §4 |
 | `llm.py` | Models, the question agent, `ai_calls` records. With `tools.py` and `usage.py`, the only LangChain code. | `DESIGN-M1.md` §3, ADR 0011 |
@@ -56,6 +57,7 @@ Practice (practice.py) ──> Tutor (tutor.py) ──> llm.py ──> model pro
 | `domain.py` | `AICallRecord` and `TopicStat`. Imports nothing from the project. | Issue #69 |
 | `config.py`, `prompts.py`, `schemas.py` | Settings, prompt loader, Pydantic schemas. | `DESIGN-M1.md` §3.1, §10, §11 |
 | `cli.py` | Plays turns in the terminal and shows the latency of each AI call. | `DESIGN-M1.md` §14 |
+| `web/` | The chat page (section 3.1). `server.py` builds the FastAPI app and starts it. `routes.py` has the routes and the error pages. `templates/` and `static/` have the HTML, the CSS, and the pinned htmx file. | `DESIGN-M3.md` §2, ADR 0012 |
 
 ## 3. How a turn works
 
@@ -66,6 +68,28 @@ Practice (practice.py) ──> Tutor (tutor.py) ──> llm.py ──> model pro
 5. The app saves the question as a new open turn.
 
 `DESIGN-M1.md` §4.1 has the full flow, with "I don't know" and "why?".
+
+Two requests for the same learner at the same time give one result. An answer saves only on an open turn: a second send gets the saved feedback. A new turn locks the learner row: a second request gets the open turn (`DESIGN-M3.md` §2.5).
+
+### 3.1 Chat page
+
+Each route gets the learner from one function and calls one `Practice` method. Only `GET /` returns a full page: the newest 20 answered turns and the open card. The other routes return an HTML fragment that htmx puts into the page.
+
+| Route | `Practice` method |
+|---|---|
+| `GET /` | `open_app`, `get_history` |
+| `GET /history?before_seq=<n>` | `get_history` |
+| `POST /turns/{turn_id}/answer` | `submit_answer` |
+| `POST /turns/{turn_id}/give-up` | `give_up` |
+| `POST /next` | `next_question` |
+| `POST /turns/{turn_id}/why` | `ask_why` |
+
+- The page asks for the feedback first and the next card after it, in two requests (`DESIGN-M3.md` §2.4).
+- The templates get only `QuestionCard`, `Feedback`, `WhyResult`, and `HistoryTurn`. The routes do not use `Records`.
+- Jinja2 escapes all text. The server listens on `127.0.0.1` only.
+- `page.html` has htmx and one short script that controls the scroll.
+- `NotFound` gives 404, `Rejected` gives 400, and a failed why call gives a message in place of the reason (`DESIGN-M3.md` §2.7).
+- `tests/stub_server.py` runs the page with a stub tutor and the test database, with no AI calls (`RUNBOOK.md`).
 
 ## 4. AI calls
 
@@ -116,6 +140,7 @@ These rules hold in all modules. A change that breaks one needs a SPEC or ADR ch
 | Model provider (Anthropic now) | The three AI calls | The call fails. The app uses an unchecked answer or a safe question. |
 | LangSmith | Traces. For the evals: the datasets and the experiments. | The app works with no traces. An eval run stops. |
 | Postgres 16 | All data | The app does not start. |
+| htmx 4 | Page updates. A pinned file in the repository, not a network service. | — |
 
 The LangSmith traces contain learner answers. Their deletion and retention are not built yet (issues #22, #23).
 
@@ -151,6 +176,5 @@ python -m evals run ──> aevaluate (LangSmith) ──> runner.py ──> Prac
 | Part | Milestone | Where |
 |---|---|---|
 | Teacher labels, blocking eval check | M2b | SPEC §13, issues #55 to #57 |
-| Chat page, requests at the same time, chat history | M3 | `DESIGN-M1.md` §18.2, issues #16 to #18 |
-| Preview, sign-in, accounts | M4, M5 | `DESIGN-M1.md` §18.3, issues #19 to #21 |
+| Preview, sign-in, accounts. Until M4, the chat page uses `TEST_LEARNER_ID`. | M4, M5 | `DESIGN-M1.md` §18.3, issues #19 to #21 |
 | Usage limits, daily cost limit, privacy, live checks | M6 | `DESIGN-M1.md` §18.4, issues #22 to #24 |

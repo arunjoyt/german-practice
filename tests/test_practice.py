@@ -144,6 +144,33 @@ async def test_next_question_at_the_same_time_makes_one_open_turn(build, db, lea
     first, second = await asyncio.gather(practice.next_question(learner), practice.next_question(learner))
     assert first == second
     assert [t.id for t in await db.last_turns(learner) if t.is_open] == [first.turn_id]
+    # Both requests made a question call. Only the call of the saved turn is linked to it (DESIGN-M3 §2.5).
+    rows = await db.ai_calls_for(learner)
+    assert sorted([r["turn_id"] for r in rows], key=str) == sorted([first.turn_id, None], key=str)
+
+
+async def test_answers_at_the_same_time_save_one_result(build, db, learner):
+    """A double tap: both requests read the open turn and make a check call, but only one result is saved."""
+    wrong = call("CheckResult", correct=False, correct_answer="bin", reason="With 'ich', use 'bin'.")
+    right = call("CheckResult", correct=True, correct_answer="habe", reason="")
+    practice, fakes = build(check=[Slow(0.1, reply(wrong)), Slow(0.1, reply(right))])
+    turn = await add_open_turn(db, learner)
+    first, second = await asyncio.gather(
+        practice.submit_answer(learner, turn.id, "habe"), practice.submit_answer(learner, turn.id, "habe")
+    )
+    saved = await db.get_turn(learner, turn.id)
+    assert fakes["check"].calls == 2
+    assert first == second and (first.result, first.checked_by) == (saved.result, "tutor")
+
+
+async def test_give_up_while_an_answer_is_checked(build, db, learner):
+    """The give up saves first, so the answer gets the give up feedback and its own result is not saved."""
+    practice, _ = build(check=[Slow(0.1, reply(call("CheckResult", correct=True, correct_answer="x", reason="")))])
+    turn = await add_open_turn(db, learner)
+    answered, gave_up = await asyncio.gather(
+        practice.submit_answer(learner, turn.id, "habe"), practice.give_up(learner, turn.id)
+    )
+    assert answered == gave_up and (gave_up.checked_by, gave_up.answer) == ("gave_up", None)
 
 
 @pytest.mark.parametrize("fields, shown", [(FILL, "bin"), (TRANSLATE, "Ich fahre heute nach München."), (FREE, None)])

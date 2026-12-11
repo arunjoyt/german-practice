@@ -1,6 +1,6 @@
 # German Practice: M4 Technical Design (Sign-in)
 
-Status: Accepted v0.1 (2026-12-11)
+Status: Implemented v0.1 (2026-12-11). M4 is merged and tagged `m4`. This document does not change. `ARCHITECTURE.md` describes the system as it is now.
 
 This document describes the changes that M4 makes. `ARCHITECTURE.md` describes the system as it is now. `SPEC.md` (v1.25) describes what the product does. If this document and `SPEC.md` do not agree, `SPEC.md` is correct.
 

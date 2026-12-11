@@ -4,7 +4,7 @@ German Practice is an AI tutor for German learners at levels A1 to B2. The tutor
 
 ## Status
 
-This project is a work in progress. The tutor works as a chat page and a CLI on the developer's computer, and an eval harness tests it with simulated learners. M2b waits for a German teacher. The next milestone is M4.
+This project is a work in progress. The tutor works as a chat page and a CLI on the developer's computer, and an eval harness tests it with simulated learners. M2b waits for a German teacher. The next milestone is M5.
 
 | Milestone | Status | What it adds |
 |---|---|---|
@@ -12,7 +12,8 @@ This project is a work in progress. The tutor works as a chat page and a CLI on 
 | M2a, Eval harness | Done: tag `m2a` (2026-12-09) ([DESIGN-M2a](docs/DESIGN-M2a.md)) | Simulated learners, the code metrics, AI judges checked against labeled sets, and the cost and latency of each run. |
 | M2b, Teacher labels and blocking | Waits for a German teacher ([#1](https://github.com/arunjoyt/german-practice/issues/1)) | Answer checks against teacher labels. The eval check in CI starts to block a change. |
 | M3, Chat page | Done: tag `m3` (2026-12-11) ([DESIGN-M3](docs/DESIGN-M3.md)) | A chat page for one test user. |
-| M4 to M6 | Not started | Google sign-in, accounts, usage and cost limits, and a beta with 50 test learners. |
+| M4, Sign-in | Done: tag `m4` (2026-12-11) ([DESIGN-M4](docs/DESIGN-M4.md)) | Google sign-in on the chat page. |
+| M5 and M6 | Not started | Accounts, usage and cost limits, and a beta with 50 test learners. |
 
 ### What works now (M1)
 
@@ -36,7 +37,12 @@ This project is a work in progress. The tutor works as a chat page and a CLI on 
 - After every 10 answers, the feedback shows a milestone, for example "8 of 10 correct! 🎉".
 - The page opens with the newest 20 answered turns. It loads older turns when the learner scrolls to the top.
 - Two requests at the same time, for example a double tap on "send", save one answer.
-- The page has no sign-in. All answers go to one test learner.
+
+### What works now (M4)
+
+- A visitor sees only the Sign in page, with "Continue with Google".
+- The first Google sign-in makes a learner. A later sign-in opens the same learner. The app gets only the Google account ID, not the name or the email address.
+- "Log out" on the chat page makes the browser a visitor again.
 
 ### Known problems
 

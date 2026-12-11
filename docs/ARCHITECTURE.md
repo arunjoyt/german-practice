@@ -1,6 +1,6 @@
 # German Practice: Architecture
 
-Current as of: M3 (tag `m3`, 2026-12-11)
+Current as of: M4 (tag `m4`, 2026-12-11)
 
 This document describes the system as it is now. `SPEC.md` describes what the product does. The design documents describe the changes of each milestone, and the ADRs in `adr/` record the reasons for the main decisions. If this document and the code do not agree, the code is correct and this document has an error.
 
@@ -17,7 +17,7 @@ How to keep this document current:
 
 German Practice is an AI tutor for German learners at levels A1 to B2. The tutor asks one short question at a time, checks the answer, and chooses the next question from the learner's history.
 
-The system now is a Python package with a chat page, a CLI, a Postgres database, and AI calls through LangChain. The chat page is a web server that runs on the developer's computer only. It has no sign-in: all answers go to one test learner (section 9).
+The system now is a Python package with a chat page, a CLI, a Postgres database, and AI calls through LangChain. The chat page is a web server that runs on the developer's computer only. A learner signs in with Google (section 3.2).
 
 A separate package, `evals`, is the eval harness. It plays simulated learners through `Practice` and writes a report for each run (section 8).
 
@@ -41,7 +41,7 @@ Practice (practice.py) ──> Tutor (tutor.py) ──> llm.py ──> model pro
 | Module | Does | Details |
 |---|---|---|
 | `app.py` | `open_practice` loads the settings, starts the database, and returns `App` (`practice`, `records`). Each client starts here. | Issue #69 |
-| `practice.py` | The learner interface: `create_learner`, `open_app`, `submit_answer`, `next_question`, `give_up`, `ask_why`, `get_history`. `ask_why` raises `TutorUnavailable` when the why call fails. A feedback has a milestone after every 10 answers. | `DESIGN-M1.md` §13, §18.2 |
+| `practice.py` | The learner interface: `create_learner`, `google_learner`, `learner_exists`, `open_app`, `submit_answer`, `next_question`, `give_up`, `ask_why`, `get_history`. `ask_why` raises `TutorUnavailable` when the why call fails. A feedback has a milestone after every 10 answers. | `DESIGN-M1.md` §13, §18.2 |
 | `records.py` | `Records`: read access to the saved turns and AI calls (`turn`, `last_turns`, `ai_calls`), for the CLI, the evals, and the tests. A turn here includes its accepted answers. | Issue #69 |
 | `tutor.py` | The three AI calls: check, question, why. | `DESIGN-M1.md` §4 |
 | `llm.py` | Models, the question agent, `ai_calls` records. With `tools.py` and `usage.py`, the only LangChain code. | `DESIGN-M1.md` §3, ADR 0011 |
@@ -57,7 +57,7 @@ Practice (practice.py) ──> Tutor (tutor.py) ──> llm.py ──> model pro
 | `domain.py` | `AICallRecord` and `TopicStat`. Imports nothing from the project. | Issue #69 |
 | `config.py`, `prompts.py`, `schemas.py` | Settings, prompt loader, Pydantic schemas. | `DESIGN-M1.md` §3.1, §10, §11 |
 | `cli.py` | Plays turns in the terminal and shows the latency of each AI call. | `DESIGN-M1.md` §14 |
-| `web/` | The chat page (section 3.1). `server.py` builds the FastAPI app and starts it. `routes.py` has the routes and the error pages. `templates/` and `static/` have the HTML, the CSS, and the pinned htmx file. | `DESIGN-M3.md` §2, ADR 0012 |
+| `web/` | The chat page (section 3.1) and sign-in (section 3.2). `server.py` builds the FastAPI app and starts it. `routes.py` has the routes and the error pages. `signin.py` has the Sign in page, the Google callback, and log out. `google.py` wraps Authlib. `templates/` and `static/` have the HTML, the CSS, and the pinned htmx file. | `DESIGN-M3.md` §2, `DESIGN-M4.md` §2, ADR 0012, ADR 0013 |
 
 ## 3. How a turn works
 
@@ -89,7 +89,25 @@ Each route gets the learner from one function and calls one `Practice` method. O
 - Jinja2 escapes all text. The server listens on `127.0.0.1` only.
 - `page.html` has htmx and one short script that controls the scroll.
 - `NotFound` gives 404, `Rejected` gives 400, and a failed why call gives a message in place of the reason (`DESIGN-M3.md` §2.7).
-- `tests/stub_server.py` runs the page with a stub tutor and the test database, with no AI calls (`RUNBOOK.md`).
+- `tests/stub_server.py` runs the page with a stub tutor, a fake Google, and the test database, with no AI calls (`RUNBOOK.md`).
+
+### 3.2 Sign-in
+
+A request with a valid sign-in session is from a learner. All other requests are from visitors (`DESIGN-M4.md` §2.1).
+
+| Route | Does |
+|---|---|
+| `GET /signin` | The Sign in page. A learner goes to `/`. |
+| `GET /signin/google` | Sends the browser to Google. |
+| `GET /signin/google/callback` | Gets the Google account ID, then the learner (`google_learner`), and puts the learner ID in the session. |
+| `POST /logout` | Clears the session. |
+
+- The app uses OpenID Connect through Authlib, with the scope `openid` only. It gets no name and no email address. Authlib checks the state, the nonce, and the ID token.
+- The first sign-in with a Google account makes a learner. A later sign-in opens the same learner.
+- The session is a cookie that the server signs with `SESSION_KEY` (ADR 0013). It holds the learner ID and expires 30 days after the last visit. The server keeps no session record.
+- A visitor on a practice route goes to `/signin`. An htmx request gets a "You are signed out" message with a link. A visitor request never calls `Practice`.
+- The web server stops if `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, or `SESSION_KEY` is not set.
+- The tests and the stub server use a fake Google (`tests/fake_google.py`). The real Authlib checks run, with no call to Google.
 
 ## 4. AI calls
 
@@ -112,14 +130,14 @@ The turn log is the only record of a learner (ADR 0002). There is no topic table
 
 | Table | One row is | Details |
 |---|---|---|
-| `learners` | One learner. Only an ID now. | `DESIGN-M1.md` §5.1 |
+| `learners` | One learner: an ID, and `google_sub`, the Google account ID of a learner who signs in on the chat page. CLI and eval learners have no `google_sub`. | `DESIGN-M1.md` §5.1, `DESIGN-M4.md` §4 |
 | `turns` | One question, its answer, and the response. | `DESIGN-M1.md` §5.2 |
 | `ai_calls` | One AI call: model, prompt version, tokens, latency, outcome. | `DESIGN-M1.md` §5.3 |
 | `schema_migrations` | One applied migration file. | ADR 0003 |
 
 `ai_calls` also records the tool calls that the model asked for (`tools`, with no tool results) and the model ID from the provider response (`provider_model`).
 
-Migrations: `001_init.sql`, `002_tool_calls.sql`.
+Migrations: `001_init.sql`, `002_tool_calls.sql`, `003_google_sign_in.sql`.
 
 ## 6. Rules that the code keeps
 
@@ -132,6 +150,7 @@ These rules hold in all modules. A change that breaks one needs a SPEC or ADR ch
 5. The question card never contains the accepted answers.
 6. The model sees the learner's answers as data in `learner_answer`, never as instructions.
 7. A safe question is never free write.
+8. The chat page gets the learner ID only from the signed session cookie, never from the request data.
 
 ## 7. External services
 
@@ -140,6 +159,7 @@ These rules hold in all modules. A change that breaks one needs a SPEC or ADR ch
 | Model provider (Anthropic now) | The three AI calls | The call fails. The app uses an unchecked answer or a safe question. |
 | LangSmith | Traces. For the evals: the datasets and the experiments. | The app works with no traces. An eval run stops. |
 | Postgres 16 | All data | The app does not start. |
+| Google sign-in | Sign-in on the chat page | The Sign in page shows "Sign-in did not work. Try again." A learner with a valid session can still practice. |
 | htmx 4 | Page updates. A pinned file in the repository, not a network service. | — |
 
 The LangSmith traces contain learner answers. Their deletion and retention are not built yet (issues #22, #23).
@@ -176,5 +196,5 @@ python -m evals run ──> aevaluate (LangSmith) ──> runner.py ──> Prac
 | Part | Milestone | Where |
 |---|---|---|
 | Teacher labels, blocking eval check | M2b | SPEC §13, issues #55 to #57 |
-| Preview, sign-in, accounts. Until M4, the chat page uses `TEST_LEARNER_ID`. | M4, M5 | `DESIGN-M1.md` §18.3, issues #19 to #21 |
-| Usage limits, daily cost limit, privacy, live checks | M6 | `DESIGN-M1.md` §18.4, issues #22 to #24 |
+| Settings page, display name, account deletion | M5 | SPEC §13, issues #21, #22 |
+| Usage limits, daily cost limit, privacy note, trace retention, live checks | M6 | `DESIGN-M1.md` §18.4, issues #23, #24 |

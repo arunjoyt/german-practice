@@ -77,6 +77,10 @@ uv run pyright
 uv run --env-file .env pytest
 ```
 
+To see the lines that no test runs, add `--cov` to the pytest command. CI shows this report in the log of the "Tests" step.
+
+To run ruff on the staged files before each commit, set up the Git hook once: `uv run pre-commit install`.
+
 ## How we work
 
 1. Each change goes to `main` through a pull request. Nobody pushes to `main` directly.

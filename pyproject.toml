@@ -41,9 +41,11 @@ build-backend = "uv_build"
 dev = [
     "httpx>=0.29.0",
     "playwright>=1.66.0",
+    "pre-commit>=4.7.0",
     "pyright>=1.1.414",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
+    "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
 ]
 evals = [
@@ -56,13 +58,30 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
 
+# `pytest --cov` shows the lines that no test runs. It is a report, not a gate.
+[tool.coverage.run]
+source = ["src/german_practice", "evals"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+
 [tool.ruff]
 line-length = 120
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM"]
-ignore = ["SIM102"]  # a nested if with its own comment often reads better
+select = ["E", "F", "I", "UP", "B", "SIM", "S"]
+ignore = [
+    "SIM102",  # a nested if with its own comment often reads better
+    "S101",  # assert states a fact the code relies on; it never checks user input
+]
+
+[tool.ruff.lint.per-file-ignores]
+# The evals and the tests call git and gh with fixed arguments, and use random only to pick samples.
+"evals/**" = ["S311", "S603", "S607"]
+"tests/**" = ["S105", "S311", "S603", "S607"]
 
 [tool.pyright]
 include = ["src", "evals"]

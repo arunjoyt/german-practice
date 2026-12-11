@@ -22,7 +22,7 @@ class SafePicker:
         for tier in (self._mistake_tier, self._proven_tier):
             candidates = await tier(learner_id, recent)
             if candidates:
-                return Draft.copy_of(random.choice(candidates))
+                return Draft.copy_of(random.choice(candidates))  # noqa: S311 - picks a question, not a secret
         return starter_draft(await self._starter(learner_id, recent))
 
     async def _mistake_tier(self, learner_id: UUID, recent: set) -> list[Turn]:
@@ -41,7 +41,7 @@ class SafePicker:
     async def _starter(self, learner_id: UUID, recent: set[tuple[str, str]]) -> StarterQuestion:
         fresh = [q for q in self.starters.active if question_key(q.type, q.prompt) not in recent]
         if fresh:
-            return random.choice(fresh)
+            return random.choice(fresh)  # noqa: S311 - picks a question, not a secret
         last_seq = await self.db.starter_last_seq(learner_id)
         return min(self.starters.active, key=lambda q: last_seq.get(q.id, 0))
 

@@ -41,7 +41,7 @@ class StarterBank:
 
     def random_first(self) -> StarterQuestion:
         """The first question of a new learner: never a preview question."""
-        return random.choice([q for q in self.active if not q.preview])
+        return random.choice([q for q in self.active if not q.preview])  # noqa: S311 - picks a question, not a secret
 
 
 def _validate(questions: list[StarterQuestion]) -> None:

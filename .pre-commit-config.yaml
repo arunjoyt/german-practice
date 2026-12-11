@@ -1,0 +1,17 @@
+# Runs ruff on the staged files before each commit. Set up once: `uv run pre-commit install`.
+# The hooks use the ruff version in uv.lock, so they give the same result as CI.
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: uv run ruff check --fix
+        language: system
+        types_or: [python, pyi]
+        files: ^(src|tests|evals)/
+      - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format
+        language: system
+        types_or: [python, pyi]
+        files: ^(src|tests|evals)/

@@ -5,3 +5,6 @@ __pycache__/
 .env
 evals/results/
 test-runs.jsonl
+.coverage
+.coverage.*
+htmlcov/

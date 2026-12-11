@@ -11,7 +11,7 @@ M3 adds a chat page. Most users use a phone browser, and many have a slow or uns
 
 ## Decision
 
-The web server is FastAPI. The server makes the HTML pages, and htmx updates parts of a page. The app is not a single-page app: the browser keeps no second copy of the app state. See `DESIGN-M3.md` §1.
+The web server is FastAPI. The server makes the HTML pages, and htmx updates parts of a page. The app is not a single-page app: the browser keeps no second copy of the app state. See `DESIGN-M3.md` §2.1.
 
 ## Consequences
 

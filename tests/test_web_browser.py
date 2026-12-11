@@ -17,7 +17,7 @@ from playwright.async_api import Error as PlaywrightError
 from german_practice.llm import QuestionOutput
 from german_practice.schemas import CheckResult, WhyResult
 from german_practice.web.server import HOST, build_app
-from tests.conftest import add_open_turn, question
+from tests.conftest import add_answers, add_open_turn, question
 from tests.fakes import StubTutor
 from tests.stub_server import stub_lifespan
 
@@ -103,19 +103,19 @@ def next_question() -> QuestionOutput:
 
 
 async def test_answer_shows_feedback_then_next_card(page, server, tutor, db):
-    await open_card(db)
+    turn = await open_card(db)
     tutor(question=[next_question()])
     await page.goto(server.url)
     await expect(page.get_by_text("Ich ___ müde.")).to_be_visible()
     await page.get_by_label("Your answer").fill("bin")
     await page.get_by_role("button", name="send").click()
-    await expect(page.get_by_text("✅ Correct!")).to_be_visible()
+    await expect(page.locator(f"#turn-{turn.id}").get_by_text("✅ Correct!")).to_be_visible()
     await expect(page.get_by_text(NEXT)).to_be_visible()
     await expect(page.get_by_label("Your answer")).to_have_count(1)  # only the new card has an input
 
 
 async def test_umlaut_buttons_type_into_the_answer(page, server, tutor, db):
-    await open_card(db, prompt="Er ___ nach Hause.", accepted_answers=["fährt"])
+    turn = await open_card(db, prompt="Er ___ nach Hause.", accepted_answers=["fährt"])
     tutor(question=[next_question()])
     await page.goto(server.url)
     answer = page.get_by_label("Your answer")
@@ -126,7 +126,7 @@ async def test_umlaut_buttons_type_into_the_answer(page, server, tutor, db):
     await answer.press_sequentially("hrt")
     await expect(answer).to_have_value("fährt")
     await answer.press("Enter")
-    await expect(page.get_by_text("✅ Correct!")).to_be_visible()
+    await expect(page.locator(f"#turn-{turn.id}").get_by_text("✅ Correct!")).to_be_visible()
     await expect(page.get_by_text("Spelling")).to_have_count(0)
 
 
@@ -182,18 +182,33 @@ async def test_empty_answer_shows_a_message_at_the_card(page, server, tutor, db)
 
 async def test_reload_between_feedback_and_next_card(page, server, tutor, db):
     """The request for the next card does not reach the server. A reload gets the card (DESIGN-M3 §2.4, §2.7)."""
-    await open_card(db)
+    turn = await open_card(db)
     tutor(question=[next_question()])
     await page.route("**/next", lambda route: route.abort())
     await page.goto(server.url)
     await page.get_by_label("Your answer").fill("bin")
     await page.get_by_role("button", name="send").click()
-    await expect(page.get_by_text("✅ Correct!")).to_be_visible()
+    await expect(page.locator(f"#turn-{turn.id}").get_by_text("✅ Correct!")).to_be_visible()
     await expect(page.get_by_text("Could not reach the server.")).to_be_visible()
     await page.unroute("**/next")
     await page.get_by_role("button", name="try again").click()
     await expect(page.get_by_text(NEXT)).to_be_visible()
     assert (await db.open_turn(LEARNER)) is not None
+
+
+async def test_page_opens_at_the_bottom_and_loads_older_turns_at_the_top(page, server, tutor, db):
+    """The newest turn is at the bottom. Older turns load when the learner scrolls up (SPEC §8)."""
+    await add_answers(db, LEARNER, ["correct"] * 30)
+    await open_card(db)
+    tutor()
+    await page.set_viewport_size({"width": 390, "height": 700})
+    await page.goto(server.url)
+    await expect(page.get_by_label("Your answer")).to_be_in_viewport()
+    await expect(page.get_by_text("Frage 1", exact=True)).to_have_count(0)
+    await page.evaluate("window.scrollTo(0, 0)")
+    await expect(page.get_by_text("Frage 1", exact=True)).to_have_count(1)
+    assert await page.evaluate("window.scrollY") > 0  # the view stays on the turn that was at the top
+    await expect(page.locator(".older")).to_have_count(0)  # no more older turns
 
 
 def _free_port() -> int:

@@ -45,3 +45,8 @@ button:disabled { opacity: 0.5; }
 .pending { color: var(--muted); align-self: flex-start; }
 
 .offline { position: fixed; left: 0; right: 0; bottom: 0; padding: 0.8rem 1rem; background: #fff4e5; border-top: 1px solid #f0c36d; text-align: center; }
+
+.past .card .prompt { font-weight: 400; }
+.milestone { font-weight: 600; }
+.older { color: var(--muted); align-self: center; font-size: 0.9rem; }
+#history { display: contents; }  /* its turns use the layout of #chat */

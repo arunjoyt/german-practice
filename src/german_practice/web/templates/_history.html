@@ -1,0 +1,11 @@
+{# Answered turns, oldest first (SPEC §8). A full page has a marker above it that loads the turns before it. #}
+{% if history|length == HISTORY_PAGE %}
+<p class="older" hx-get="/history?before_seq={{ history[0].question.seq }}" hx-trigger="intersect once"
+   hx-swap="outerHTML">Older turns…</p>
+{% endif %}
+{% for h in history %}
+<article class="turn past">
+  {% with card = h.question %}{% include "_question.html" %}{% endwith %}
+  {% with fb = h.feedback, why = h.why %}{% include "_feedback.html" %}{% endwith %}
+</article>
+{% endfor %}

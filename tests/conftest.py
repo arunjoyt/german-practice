@@ -71,6 +71,7 @@ async def add_turn(
     source="tutor",
     starter_id=None,
     answer="x",
+    correct_answer=None,
     open_turn=False,
     **question_fields,
 ):
@@ -79,7 +80,16 @@ async def add_turn(
     turn = await db.insert_turn(learner_id, draft)
     if open_turn:
         return turn
-    return await db.save_answer(turn.id, Answer(answer, result, checked_by, None, None))
+    return await db.save_answer(turn.id, Answer(answer, result, checked_by, correct_answer, None))
+
+
+async def add_answers(db: Database, learner_id, results: list[str | None], **fields):
+    """Answered turns "Frage n" with the answers "Antwort n" and the given results. None is an unchecked answer."""
+    for i, result in enumerate(results, 1):
+        checked_by = {"correct": "exact", "wrong": "tutor", None: "none"}[result]
+        await add_turn(
+            db, learner_id, result=result, checked_by=checked_by, prompt=f"Frage {i}", answer=f"Antwort {i}", **fields
+        )
 
 
 async def add_open_turn(db: Database, learner_id, **question_fields):

@@ -1,7 +1,8 @@
 """The routes of the chat page (DESIGN-M3 §2.3). Each route calls one Practice method and returns HTML.
 
 Only the page route returns a full page. The other routes return a fragment that htmx puts into the chat.
-The templates get only QuestionCard, Feedback, and WhyResult, so an open turn never shows its accepted answers.
+The templates get only QuestionCard, Feedback, WhyResult, and HistoryTurn,
+so an open turn never shows its accepted answers.
 NotFound, Rejected, framework errors, and unexpected errors become a short message (§2.7): see ERRORS.
 """
 
@@ -9,13 +10,14 @@ from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Form, Request
+from fastapi import APIRouter, Depends, Form, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from german_practice.practice import (
+    HISTORY_PAGE,
     MAX_ANSWER,
     MAX_FREE_WRITE,
     LearnerNotFound,
@@ -28,7 +30,7 @@ from german_practice.practice import (
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")  # escapes all text (§2.8)
 templates.env.trim_blocks = True
 templates.env.lstrip_blocks = True
-templates.env.globals.update(MAX_ANSWER=MAX_ANSWER, MAX_FREE_WRITE=MAX_FREE_WRITE)
+templates.env.globals.update(MAX_ANSWER=MAX_ANSWER, MAX_FREE_WRITE=MAX_FREE_WRITE, HISTORY_PAGE=HISTORY_PAGE)
 router = APIRouter()
 
 
@@ -48,7 +50,17 @@ PracticeDep = Annotated[Practice, Depends(current_practice)]
 @router.get("/", response_class=HTMLResponse)
 async def chat_page(request: Request, practice: PracticeDep, learner: LearnerDep):
     card = await practice.open_app(learner)
-    return templates.TemplateResponse(request, "page.html", {"card": card})
+    history = await practice.get_history(learner)
+    return templates.TemplateResponse(request, "page.html", {"card": card, "history": history})
+
+
+@router.get("/history", response_class=HTMLResponse)
+async def older_turns(
+    request: Request, practice: PracticeDep, learner: LearnerDep, before_seq: Annotated[int, Query(ge=1)]
+):
+    """The answered turns before the oldest turn on the page (SPEC §8)."""
+    history = await practice.get_history(learner, before_seq)
+    return templates.TemplateResponse(request, "_history.html", {"history": history})
 
 
 @router.post("/turns/{turn_id}/answer", response_class=HTMLResponse)

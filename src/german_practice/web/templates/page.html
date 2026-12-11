@@ -8,11 +8,11 @@
   <script src="/static/htmx-4.0.2.min.js"></script>
 </head>
 <body hx-on:htmx:error="document.getElementById('offline').hidden = false"
-      hx-on:htmx:response:error="if (event.detail.ctx.response.status >= 500 && event.detail.ctx.response.status !== 503) document.getElementById('offline').hidden = false"
-      hx-on:htmx:after:settle="window.scrollTo(0, document.body.scrollHeight)">
+      hx-on:htmx:response:error="if (event.detail.ctx.response.status >= 500 && event.detail.ctx.response.status !== 503) document.getElementById('offline').hidden = false">
   <header><h1>German Practice</h1></header>
   <main id="chat">
     {% if card %}
+    <div id="history">{% include "_history.html" %}</div>
     <p class="bubble tutor">Hallo! Here is a question for you.</p>
     {% include "_card.html" %}
     {% else %}
@@ -22,5 +22,22 @@
   <div id="offline" class="offline" role="alert" hidden>
     Could not reach the server. <button type="button" onclick="location.reload()">try again</button>
   </div>
+  <script>
+    // The newest turn is at the bottom of the chat (SPEC §8). After a swap, the page goes to the bottom,
+    // but older turns keep the view where it was, and a "why?" reason does not move the page.
+    let fromBottom = null, stay = false;
+    const height = () => document.documentElement.scrollHeight;
+    document.addEventListener("htmx:before:swap", e => {
+      fromBottom = e.target.matches?.(".older") ? height() - window.scrollY : null;
+      stay = Boolean(e.target.closest?.(".why"));
+    });
+    document.addEventListener("htmx:after:settle", () => {
+      if (fromBottom !== null) window.scrollTo(0, height() - fromBottom);
+      else if (!stay) window.scrollTo(0, height());
+      fromBottom = null;
+      stay = false;
+    });
+    window.scrollTo(0, height());
+  </script>
 </body>
 </html>

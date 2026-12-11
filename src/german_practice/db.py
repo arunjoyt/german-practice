@@ -26,6 +26,15 @@ class Answer:
     reason: str | None
 
 
+@dataclass
+class AnsweredTurn:
+    """An answered turn with its place in the learner's answers, for the milestone (DESIGN-M1 §18.2)."""
+
+    turn: Turn
+    number: int  # 1 for the first answered turn of the learner
+    correct_in_last_10: int  # correct answers in the last 10 answered turns, up to and including this one
+
+
 class Database:
     def __init__(self, url: str):
         self.pool = AsyncConnectionPool(url, open=False, min_size=1, max_size=4)
@@ -72,6 +81,21 @@ class Database:
             "where learner_id = %s and answered_at is not null order by seq desc limit %s",
             (learner_id, limit),
         )
+
+    async def answered_turns(self, learner_id: UUID, before_seq: int | None, limit: int) -> list[AnsweredTurn]:
+        """Answered turns with seq less than before_seq (all without it), newest first."""
+        async with self.pool.connection() as conn:
+            cur = conn.cursor(row_factory=dict_row)
+            await cur.execute(_ANSWERED_TURNS, {"learner": learner_id, "before": before_seq, "limit": limit})
+            rows = await cur.fetchall()
+        return [
+            AnsweredTurn(Turn.model_validate(row), row["answered_number"], row["correct_in_last_10"]) for row in rows
+        ]
+
+    async def answered_turn(self, learner_id: UUID, seq: int) -> AnsweredTurn | None:
+        """The answered turn with this seq. None when that turn is open."""
+        rows = await self.answered_turns(learner_id, seq + 1, 1)
+        return rows[0] if rows and rows[0].turn.seq == seq else None
 
     async def search_turns(
         self, learner_id: UUID, topic: str | None, result: str | None, since_days: int | None, limit: int
@@ -255,6 +279,20 @@ insert into turns (learner_id, seq, source, starter_id, type, difficulty, topic,
 values (%s, (select coalesce(max(seq), 0) + 1 from turns where learner_id = %s),
         %s, %s, %s, %s, %s, %s, %s, %s, %s)
 returning *
+"""
+
+# The window looks only at earlier turns, so the seq filter goes before it and the index stops the scan there.
+_ANSWERED_TURNS = """
+select t.*,
+       row_number() over w as answered_number,
+       count(*) filter (where result = 'correct') over (w rows between 9 preceding and current row)
+           as correct_in_last_10
+from turns t
+where learner_id = %(learner)s and answered_at is not null
+  and (%(before)s::int is null or seq < %(before)s)
+window w as (order by seq)
+order by seq desc
+limit %(limit)s
 """
 
 _TOPIC_STATS = """

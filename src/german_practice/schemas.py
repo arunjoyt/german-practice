@@ -57,3 +57,13 @@ class Feedback(BaseModel):
     correct_answer: str | None
     reason: str | None
     can_ask_why: bool
+    milestone: tuple[int, int] | None  # (correct, 10) after every 10 answers (DESIGN-M1 §18.2)
+
+
+class HistoryTurn(BaseModel):
+    """One answered turn in the chat history. Never the open turn, so never its accepted answers."""
+
+    question: QuestionCard
+    answer: str | None  # None after "I don't know"
+    feedback: Feedback
+    why: WhyResult | None  # set when the learner tapped "why?"

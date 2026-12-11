@@ -9,7 +9,7 @@ from german_practice.llm import AICallFailed
 from german_practice.mistakes import mistake_topics
 from german_practice.practice import NotFound, Rejected, TutorUnavailable
 from german_practice.schemas import WhyResult
-from tests.conftest import add_open_turn, add_turn
+from tests.conftest import add_answers, add_open_turn, add_turn
 from tests.fakes import Slow, StubTutor, call, check, make_llm, make_practice, reply, stub_practice
 
 Q = dict(
@@ -348,3 +348,69 @@ async def test_a1_rule_for_new_learners(build, db, learner):
     card = await practice.next_question(learner)
     assert (await db.ai_calls_for(learner))[0]["outcome"] == "invalid_question"
     assert card.difficulty == "A1"
+
+
+# Milestones and chat history (DESIGN-M1 §18.2)
+
+
+async def test_milestone_after_10_answers(stub, db, learner):
+    practice, _ = stub()
+    await add_answers(db, learner, ["correct"] * 5 + ["wrong"] * 2 + [None] * 2)
+    [ninth_turn] = await db.recent_answered(learner, limit=1)
+    ninth = await practice.submit_answer(learner, ninth_turn.id, "x")  # the saved feedback
+    turn = await add_turn(db, learner, open_turn=True)
+    tenth = await practice.submit_answer(learner, turn.id, "bin")
+    assert tenth.milestone == (6, 10)  # 5 + this answer. An unchecked answer is not correct.
+    assert await practice.submit_answer(learner, turn.id, "bin") == tenth  # a repeated send
+    assert ninth.milestone is None
+
+
+async def test_milestone_counts_the_last_10_answers_only(stub, db, learner):
+    practice, _ = stub()
+    await add_answers(db, learner, ["correct"] * 10 + ["wrong"] * 5 + ["correct"] * 4)
+    turn = await add_turn(db, learner, open_turn=True)
+    assert (await practice.give_up(learner, turn.id)).milestone == (4, 10)  # "I don't know" is not correct
+
+
+async def test_history_is_answered_turns_oldest_first_without_the_open_turn(stub, db, learner):
+    practice, tutor = stub()
+    await add_answers(db, learner, ["correct", "wrong", None])
+    second = (await db.recent_answered(learner))[1]
+    await db.save_why(second.id, "'sein' goes with 'ich bin'.", "Ich bin müde.")
+    await add_turn(db, learner, open_turn=True, prompt="Offene Frage", accepted_answers=["geheim"])
+    history = await practice.get_history(learner)
+    assert [h.question.prompt for h in history] == ["Frage 1", "Frage 2", "Frage 3"]
+    assert [h.feedback.result for h in history] == ["correct", "wrong", None]
+    assert [h.answer for h in history] == ["Antwort 1", "Antwort 2", "Antwort 3"]
+    assert history[1].why == WhyResult(reason="'sein' goes with 'ich bin'.", example="Ich bin müde.")
+    assert history[0].why is None and history[2].why is None
+    assert tutor.total_calls == 0
+
+
+async def test_history_pages_with_before_seq(stub, db, learner):
+    practice, _ = stub()
+    await add_answers(db, learner, ["correct"] * 25)
+    newest = await practice.get_history(learner, limit=20)
+    assert [h.question.seq for h in newest] == list(range(6, 26))
+    older = await practice.get_history(learner, before_seq=6, limit=20)
+    assert [h.question.seq for h in older] == list(range(1, 6))
+    assert await practice.get_history(learner, before_seq=1) == []
+
+
+async def test_history_limit_has_a_maximum(stub, db, learner):
+    practice, _ = stub()
+    await add_answers(db, learner, ["correct"] * 55)
+    assert len(await practice.get_history(learner, limit=100)) == 50
+
+
+async def test_history_has_the_milestones_of_its_turns(stub, db, learner):
+    practice, _ = stub()
+    await add_answers(db, learner, ["correct"] * 3 + ["wrong"] * 7 + ["correct"] * 10 + ["wrong"])
+    history = await practice.get_history(learner, before_seq=21)
+    milestones = {h.question.seq: h.feedback.milestone for h in history if h.feedback.milestone}
+    assert milestones == {10: (3, 10), 20: (10, 10)}
+
+
+async def test_history_of_a_new_learner_is_empty(stub, learner):
+    practice, _ = stub()
+    assert await practice.get_history(learner) == []

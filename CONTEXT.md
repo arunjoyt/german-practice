@@ -14,7 +14,7 @@ Avoid: "review topic", "old mistake" (when it means any past wrong answer).
 
 An answer that does not match an accepted answer, and that the tutor did not check. This happens when the tutor check failed, or when the app reached the daily cost limit. An unchecked answer is not correct and not wrong. It does not open or close a mistake topic.
 
-Not the same as: a wrong answer. An answer is wrong only when the tutor says so, or when the learner taps "I don't know". (The preview is different: its answers are never kept.)
+Not the same as: a wrong answer. An answer is wrong only when the tutor says so, or when the learner taps "I don't know".
 
 ## Safe question
 

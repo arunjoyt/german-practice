@@ -1,5 +1,6 @@
 """Flow tests for the module interface (design §15, item 5). No AI calls."""
 
+import asyncio
 from uuid import uuid4
 
 import pytest
@@ -139,6 +140,22 @@ async def test_free_write_allows_long_answer(stub, db, learner):
     practice, _ = stub(check=[check(True, "x" * 900)])
     turn = await open_turn(db, learner, **FREE)
     assert (await practice.submit_answer(learner, turn.id, "x" * 900)).result == "correct"
+
+
+async def test_line_break_counts_as_one_character(stub, db, learner):
+    practice, _ = stub(check=[check(True, "x")])
+    turn = await open_turn(db, learner, **FREE)
+    answer = "\r\n".join(["x" * 49] * 20)  # 999 characters with "\n", 1018 with "\r\n"
+    fb = await practice.submit_answer(learner, turn.id, answer)
+    assert fb.answer == answer.replace("\r\n", "\n")
+
+
+async def test_next_question_at_the_same_time_makes_one_open_turn(build, db, learner):
+    practice, _ = build(question=[Slow(0.1, reply(call("Question", **Q)))] * 2)
+    await add_turn(db, learner)
+    first, second = await asyncio.gather(practice.next_question(learner), practice.next_question(learner))
+    assert first == second
+    assert [t.id for t in await db.last_turns(learner) if t.is_open] == [first.turn_id]
 
 
 @pytest.mark.parametrize("fields, shown", [(FILL, "bin"), (TRANSLATE, "Ich fahre heute nach München."), (FREE, None)])

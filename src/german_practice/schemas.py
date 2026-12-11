@@ -51,6 +51,7 @@ class QuestionCard(BaseModel):
 
 class Feedback(BaseModel):
     turn_id: int
+    answer: str | None  # the saved answer; None after "I don't know"
     result: Result | None  # None: not checked (§4.4)
     checked_by: CheckedBy
     correct_answer: str | None

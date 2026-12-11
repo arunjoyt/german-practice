@@ -1,0 +1,11 @@
+{# The "why?" area of a feedback: the button, the longer reason, or a message with the button again (DESIGN-M3 §2.7). #}
+<div class="why">
+  {% if why %}
+  <p>{{ why.reason }}</p>
+  {% if why.example %}<p>Example: <em>{{ why.example }}</em></p>{% endif %}
+  {% else %}
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <button type="button" class="link" hx-post="/turns/{{ turn_id }}/why" hx-target="closest .why" hx-swap="outerHTML"
+          hx-disable="this">why?</button>
+  {% endif %}
+</div>

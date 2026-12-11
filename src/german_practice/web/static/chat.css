@@ -1,0 +1,48 @@
+/* The chat page (SPEC §6, §8). Small and plain: no build step, no web fonts. */
+:root {
+  --bg: #f6f6f4;
+  --tutor: #ffffff;
+  --learner: #dcecff;
+  --text: #1f2328;
+  --muted: #5b636b;
+  --accent: #1f6feb;
+  --error: #b42318;
+  --line: #d9dcdf;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 17px;
+  line-height: 1.45;
+  color: var(--text);
+  background: var(--bg);
+}
+
+body { margin: 0; }
+header { position: sticky; top: 0; background: var(--bg); border-bottom: 1px solid var(--line); padding: 0.5rem 1rem; }
+header h1 { margin: 0; font-size: 1.05rem; }
+main { max-width: 40rem; margin: 0 auto; padding: 1rem 1rem 6rem; display: flex; flex-direction: column; gap: 0.6rem; }
+
+.turn { display: flex; flex-direction: column; gap: 0.6rem; }
+.bubble { max-width: 85%; padding: 0.6rem 0.85rem; border-radius: 0.9rem; margin: 0; }
+.bubble p { margin: 0.2rem 0; }
+.tutor { align-self: flex-start; background: var(--tutor); border: 1px solid var(--line); }
+.learner { align-self: flex-end; background: var(--learner); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.card .meta { color: var(--muted); font-size: 0.85rem; }
+.card .prompt { font-size: 1.1rem; font-weight: 600; }
+.card .meaning { color: var(--muted); }
+
+.answer-form fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.keys { display: flex; gap: 0.4rem; }
+.key { min-width: 2.6rem; min-height: 2.6rem; font-size: 1.05rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--tutor); }
+.input-row { display: flex; gap: 0.4rem; }
+.input-row input, .input-row textarea { flex: 1; font: inherit; padding: 0.55rem 0.7rem; border: 1px solid var(--line); border-radius: 0.6rem; }
+.send { font: inherit; padding: 0 1rem; min-height: 2.6rem; border: 0; border-radius: 0.6rem; background: var(--accent); color: white; }
+/* 44px tall, the smallest touch target that is easy to hit on a phone. */
+.link { align-self: flex-start; min-height: 44px; font: inherit; font-size: 0.95rem; border: 0; background: none; color: var(--accent); padding: 0.5rem 0.75rem 0.5rem 0; text-decoration: underline; cursor: pointer; }
+button:disabled { opacity: 0.5; }
+
+.why { margin-top: 0.3rem; }
+.error { color: var(--error); margin: 0; min-height: 1em; }
+.pending { color: var(--muted); align-self: flex-start; }
+
+.offline { position: fixed; left: 0; right: 0; bottom: 0; padding: 0.8rem 1rem; background: #fff4e5; border-top: 1px solid #f0c36d; text-align: center; }
+.offline[hidden] { display: none; }

@@ -1,0 +1,34 @@
+{# The open question card (SPEC §6.4). It gets only a QuestionCard, which has no accepted answers. #}
+{% set labels = {"fill_gap": "Fill the gap", "translate": "Translate", "free_write": "Free write"} %}
+<article class="turn" id="turn-{{ card.turn_id }}">
+  <div class="bubble tutor card">
+    <p class="meta">{{ labels[card.type] }} · {{ card.difficulty }}</p>
+    <p class="prompt">{{ card.prompt }}</p>
+    {% if card.meaning_en %}<p class="meaning">({{ card.meaning_en }})</p>{% endif %}
+  </div>
+  <form class="answer-form" hx-post="/turns/{{ card.turn_id }}/answer" hx-target="this" hx-swap="outerHTML"
+        hx-disable="find fieldset" hx-status:4xx="target:#error-{{ card.turn_id }} swap:innerHTML">
+    <fieldset>
+      <div class="keys">
+        {% for letter in ["ä", "ö", "ü", "ß"] %}
+        {# mousedown does not take the focus, so a phone keeps its keyboard open. #}
+        <button type="button" class="key" onmousedown="event.preventDefault()"
+                onclick="let i = this.form.elements.answer; i.setRangeText('{{ letter }}', i.selectionStart, i.selectionEnd, 'end'); i.focus()">{{ letter }}</button>
+        {% endfor %}
+      </div>
+      <div class="input-row">
+        {% if card.type == "free_write" %}
+        <textarea name="answer" rows="3" maxlength="1000" aria-label="Your answer" autofocus></textarea>
+        {% else %}
+        <input name="answer" type="text" maxlength="300" aria-label="Your answer" autocomplete="off"
+               autocapitalize="off" spellcheck="false" autofocus>
+        {% endif %}
+        <button type="submit" class="send">send</button>
+      </div>
+      <button type="button" class="link" hx-post="/turns/{{ card.turn_id }}/give-up" hx-target="closest form"
+              hx-swap="outerHTML" hx-disable="closest fieldset"
+              hx-status:4xx="target:#error-{{ card.turn_id }} swap:innerHTML">I don't know</button>
+    </fieldset>
+    <p class="error" id="error-{{ card.turn_id }}" role="alert"></p>
+  </form>
+</article>

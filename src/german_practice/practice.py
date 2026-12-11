@@ -64,7 +64,8 @@ class Practice:
         turn = await self._turn(learner_id, turn_id)
         if not turn.is_open:
             return feedback(turn)  # a repeated send gets the saved feedback
-        answer = _valid_answer(nfc(answer), turn)
+        # A browser counts a line break as 1 character for maxlength, but sends it as \r\n.
+        answer = _valid_answer(nfc(answer.replace("\r\n", "\n")), turn)
         saved = await self.db.save_answer(turn.id, await self._judge(turn, answer))
         return feedback(saved or await self._turn(learner_id, turn_id))
 
@@ -124,6 +125,7 @@ def feedback(turn: Turn) -> Feedback:
     assert turn.checked_by is not None, "feedback needs an answered turn"
     return Feedback(
         turn_id=turn.id,
+        answer=turn.answer,
         result=turn.result,
         checked_by=turn.checked_by,
         correct_answer=_shown_answer(turn),

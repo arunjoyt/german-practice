@@ -2,7 +2,7 @@
 
 Only the page route returns a full page. The other routes return a fragment that htmx puts into the chat.
 The templates get only QuestionCard, Feedback, and WhyResult, so an open turn never shows its accepted answers.
-NotFound, Rejected, and framework errors become a short message (§2.7): see ERRORS.
+NotFound, Rejected, framework errors, and unexpected errors become a short message (§2.7): see ERRORS.
 """
 
 from pathlib import Path
@@ -15,11 +15,20 @@ from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from german_practice.practice import NotFound, Practice, Rejected, TutorUnavailable
+from german_practice.practice import (
+    MAX_ANSWER,
+    MAX_FREE_WRITE,
+    LearnerNotFound,
+    NotFound,
+    Practice,
+    Rejected,
+    TutorUnavailable,
+)
 
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")  # escapes all text (§2.8)
 templates.env.trim_blocks = True
 templates.env.lstrip_blocks = True
+templates.env.globals.update(MAX_ANSWER=MAX_ANSWER, MAX_FREE_WRITE=MAX_FREE_WRITE)
 router = APIRouter()
 
 
@@ -73,10 +82,12 @@ async def ask_why(request: Request, practice: PracticeDep, learner: LearnerDep, 
     return templates.TemplateResponse(request, "_why.html", {"turn_id": turn_id, "why": why})
 
 
+async def learner_not_found(request: Request, exc: Exception) -> HTMLResponse:
+    # The server makes the test learner at start, so a reload does not help.
+    return message(request, "The test learner is not in the database. Restart the server.", 404)
+
+
 async def not_found(request: Request, exc: Exception) -> HTMLResponse:
-    if str(exc) == "learner":
-        # The server makes the test learner at start, so a reload does not help.
-        return message(request, "The test learner is not in the database. Restart the server.", 404)
     return message(request, "This question is not available. Reload the page.", 404)
 
 
@@ -91,6 +102,16 @@ async def framework_error(request: Request, exc: Exception) -> HTMLResponse:
     return message(request, "This request is not valid. Reload the page.", status)
 
 
+async def server_error(request: Request, exc: Exception) -> HTMLResponse:
+    """An error that the code does not expect. The page keeps its content and shows the "try again" message.
+
+    No log here: Starlette raises the error again after this handler, and uvicorn logs it.
+    """
+    response = message(request, "Something went wrong.", 500)
+    response.headers["HX-Reswap"] = "none"
+    return response
+
+
 def message(request: Request, text: str, status: int) -> HTMLResponse:
     """A short message: a fragment for htmx, or the full page when the browser loads the URL itself."""
     if request.headers.get("HX-Request") == "true":
@@ -99,8 +120,10 @@ def message(request: Request, text: str, status: int) -> HTMLResponse:
 
 
 ERRORS = {
+    LearnerNotFound: learner_not_found,
     NotFound: not_found,
     Rejected: rejected,
     RequestValidationError: framework_error,
     StarletteHTTPException: framework_error,
+    Exception: server_error,
 }

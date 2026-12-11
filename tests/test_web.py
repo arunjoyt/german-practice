@@ -9,12 +9,10 @@ import pytest
 
 from german_practice.config import CallConfig, Settings
 from german_practice.llm import AICallFailed, QuestionOutput
-from german_practice.practice import Practice
-from german_practice.safe import SafePicker
-from german_practice.schemas import CheckResult, WhyResult
+from german_practice.schemas import WhyResult
 from german_practice.web.server import build_app, create_app
-from tests.conftest import TEST_DB, add_turn, question
-from tests.fakes import StubTutor
+from tests.conftest import TEST_DB, add_open_turn, add_turn, question
+from tests.fakes import StubTutor, check, stub_practice
 
 SECRET = "Geheimwort"  # an accepted answer that must never show while its turn is open
 FREE = dict(type="free_write", prompt="Write 2 sentences about your work.", meaning_en=None, accepted_answers=[])
@@ -35,7 +33,7 @@ async def chat(db, starters, learner):
     def make(learner_id: UUID = learner, **queued) -> Chat:
         tutor = StubTutor(**queued)
         app = build_app()
-        app.state.practice = Practice(db, starters, tutor, SafePicker(db, starters))
+        app.state.practice = stub_practice(db, starters, tutor)
         app.state.learner_id = learner_id
         transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
         clients.append(httpx.AsyncClient(transport=transport, base_url="http://test"))
@@ -47,13 +45,8 @@ async def chat(db, starters, learner):
 
 
 async def open_turn(db, learner, **fields):
-    """One answered turn, then an open turn with the given question. The page then makes no question call."""
-    await add_turn(db, learner, prompt="Er ___ hier.", accepted_answers=["ist"])
-    return await add_turn(db, learner, open_turn=True, **({"accepted_answers": [SECRET]} | fields))
-
-
-def check(correct: bool, correct_answer: str, reason: str = "") -> CheckResult:
-    return CheckResult(correct=correct, correct_answer=correct_answer, reason=reason)
+    """An open turn whose accepted answer is SECRET, unless the fields give one."""
+    return await add_open_turn(db, learner, **({"accepted_answers": [SECRET]} | fields))
 
 
 def turn_id(html: str) -> int:

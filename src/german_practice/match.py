@@ -32,6 +32,11 @@ def nfc(text: str) -> str:
     return unicodedata.normalize("NFC", text)
 
 
+def clean_input(text: str) -> str:
+    """NFC, and \n for each line break. Clients can send \r\n, but count it as 1 character."""
+    return nfc(text.replace("\r\n", "\n"))
+
+
 def clean_spaces(text: str) -> str:
     return _SPACES.sub(" ", text).strip()
 

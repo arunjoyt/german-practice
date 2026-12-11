@@ -18,9 +18,9 @@
       </div>
       <div class="input-row">
         {% if card.type == "free_write" %}
-        <textarea name="answer" rows="3" maxlength="1000" aria-label="Your answer" autofocus></textarea>
+        <textarea name="answer" rows="3" maxlength="{{ MAX_FREE_WRITE }}" aria-label="Your answer" autofocus></textarea>
         {% else %}
-        <input name="answer" type="text" maxlength="300" aria-label="Your answer" autocomplete="off"
+        <input name="answer" type="text" maxlength="{{ MAX_ANSWER }}" aria-label="Your answer" autocomplete="off"
                autocapitalize="off" spellcheck="false" autofocus>
         {% endif %}
         <button type="submit" class="send">send</button>

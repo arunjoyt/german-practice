@@ -6,13 +6,12 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import uvicorn
-from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from german_practice.app import open_practice
 from german_practice.config import Settings
-from german_practice.web.routes import ERRORS, message, router
+from german_practice.web.routes import ERRORS, router
 
 HOST = "127.0.0.1"
 STATIC = Path(__file__).parent / "static"
@@ -39,7 +38,6 @@ def build_app(lifespan=None) -> FastAPI:
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     for error, handler in ERRORS.items():
         app.add_exception_handler(error, handler)
-    app.add_exception_handler(Exception, _server_error)
     return app
 
 
@@ -48,17 +46,5 @@ def run() -> None:
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
     settings = Settings.from_env()
-    if missing := settings.missing_keys():
-        # Without a key, every AI call fails and the page only shows safe questions.
-        raise SystemExit(f"Not set: {', '.join(missing)}. See .env.example.")
+    settings.require_keys()
     uvicorn.run(create_app(settings), host=HOST, port=args.port)
-
-
-async def _server_error(request: Request, exc: Exception) -> HTMLResponse:
-    """An error that the code does not expect. The page keeps its content and shows the "try again" message.
-
-    No log here: Starlette raises the error again after this handler, and uvicorn logs it.
-    """
-    response = message(request, "Something went wrong.", 500)
-    response.headers["HX-Reswap"] = "none"
-    return response

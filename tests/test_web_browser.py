@@ -7,25 +7,19 @@ import socket
 import threading
 import time
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
 from uuid import UUID, uuid4
 
 import pytest
 import uvicorn
-from fastapi import FastAPI
 from playwright.async_api import Browser, Page, async_playwright, expect
 from playwright.async_api import Error as PlaywrightError
 
-from german_practice.config import ROOT
-from german_practice.db import Database
 from german_practice.llm import QuestionOutput
-from german_practice.practice import Practice
-from german_practice.safe import SafePicker
 from german_practice.schemas import CheckResult, WhyResult
-from german_practice.starter import StarterBank
 from german_practice.web.server import HOST, build_app
-from tests.conftest import TEST_DB, add_turn, question
+from tests.conftest import add_open_turn, question
 from tests.fakes import StubTutor
+from tests.stub_server import stub_lifespan
 
 LEARNER = UUID("00000000-0000-4000-8000-0000000000b7")
 NEXT = "Wir ___ nach Köln geflogen."
@@ -35,7 +29,7 @@ class Server:
     """The web app on a free local port, with a Practice that the tests can give a new tutor."""
 
     def __init__(self):
-        self.app = build_app(self._lifespan)
+        self.app = build_app(stub_lifespan(StubTutor(), LEARNER))
         self.port = _free_port()
         self.uvicorn = uvicorn.Server(uvicorn.Config(self.app, host=HOST, port=self.port, log_level="warning"))
         self.thread = threading.Thread(target=self.uvicorn.run, daemon=True)
@@ -58,18 +52,6 @@ class Server:
 
     def use_tutor(self, tutor: StubTutor) -> None:
         self.app.state.practice.tutor = tutor
-
-    @asynccontextmanager
-    async def _lifespan(self, app: FastAPI) -> AsyncIterator[None]:
-        db = Database(TEST_DB)
-        await db.open()
-        starters = StarterBank.load(ROOT / "data" / "starter_questions.yaml")
-        app.state.practice = Practice(db, starters, StubTutor(), SafePicker(db, starters))
-        app.state.learner_id = LEARNER
-        try:
-            yield
-        finally:
-            await db.close()
 
 
 @pytest.fixture(scope="module")
@@ -113,11 +95,7 @@ def tutor(server):
 
 
 async def open_card(db, **fields):
-    """One answered turn and one open card, so the page makes no question call."""
-    await add_turn(db, LEARNER, prompt="Er ___ hier.", accepted_answers=["ist"])
-    return await add_turn(
-        db, LEARNER, open_turn=True, **({"prompt": "Ich ___ müde.", "accepted_answers": ["bin"]} | fields)
-    )
+    return await add_open_turn(db, LEARNER, **fields)
 
 
 def next_question() -> QuestionOutput:

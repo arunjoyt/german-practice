@@ -45,4 +45,3 @@ button:disabled { opacity: 0.5; }
 .pending { color: var(--muted); align-self: flex-start; }
 
 .offline { position: fixed; left: 0; right: 0; bottom: 0; padding: 0.8rem 1rem; background: #fff4e5; border-top: 1px solid #f0c36d; text-align: center; }
-.offline[hidden] { display: none; }

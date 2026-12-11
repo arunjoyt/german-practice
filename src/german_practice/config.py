@@ -53,6 +53,11 @@ class Settings:
         needed = {PROVIDER_KEYS[p] for p in providers if p in PROVIDER_KEYS}
         return sorted(k for k in needed if not os.environ.get(k))
 
+    def require_keys(self) -> None:
+        """Stop if a key is not set. Without a key, every AI call fails and the app shows only safe questions."""
+        if missing := self.missing_keys():
+            raise SystemExit(f"Not set: {', '.join(missing)}. See .env.example.")
+
 
 def _call(env_name: str, params: dict) -> CallConfig:
     return CallConfig(model=os.environ.get(env_name, DEFAULT_MODEL), params=params)

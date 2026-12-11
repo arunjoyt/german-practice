@@ -64,7 +64,7 @@ class Database:
         return await self._turn("where learner_id = %s and id = %s", (learner_id, turn_id))
 
     async def open_turn(self, learner_id: UUID) -> Turn | None:
-        return await self._turn("where learner_id = %s and answered_at is null", (learner_id,))
+        return await self._turn(_OPEN_TURN, (learner_id,))
 
     async def recent_answered(self, learner_id: UUID, limit: int = 10) -> list[Turn]:
         """Newest first."""
@@ -140,7 +140,7 @@ class Database:
             cur = conn.cursor(row_factory=class_row(Turn))
             # The lock makes requests of one learner wait here, so the check below sees the turn of the first one.
             await conn.execute("select 1 from learners where id = %s for update", (learner_id,))
-            await cur.execute("select * from turns where learner_id = %s and answered_at is null", (learner_id,))
+            await cur.execute(f"select * from turns {_OPEN_TURN}", (learner_id,))
             if open_turn := await cur.fetchone():
                 return open_turn
             await cur.execute(
@@ -246,6 +246,8 @@ async def _apply(conn: AsyncConnection, path: Path) -> None:
 def _escape_like(text: str) -> str:
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
+
+_OPEN_TURN = "where learner_id = %s and answered_at is null"  # at most one (turns_one_open)
 
 _INSERT_TURN = """
 insert into turns (learner_id, seq, source, starter_id, type, difficulty, topic, theme,

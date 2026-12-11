@@ -5,7 +5,7 @@ from uuid import UUID
 
 from german_practice.db import Answer, Database
 from german_practice.llm import AICallFailed, QuestionOutput
-from german_practice.match import find_match, match, nfc
+from german_practice.match import clean_input, find_match, match
 from german_practice.safe import SafePicker, starter_draft
 from german_practice.schemas import CheckResult, Feedback, QuestionCard, WhyResult
 from german_practice.starter import StarterBank
@@ -17,6 +17,10 @@ MAX_FREE_WRITE = 1000
 
 class NotFound(LookupError):
     """No such learner or turn, or the turn belongs to a different learner."""
+
+
+class LearnerNotFound(NotFound):
+    """No such learner."""
 
 
 class Rejected(ValueError):
@@ -64,8 +68,7 @@ class Practice:
         turn = await self._turn(learner_id, turn_id)
         if not turn.is_open:
             return feedback(turn)  # a repeated send gets the saved feedback
-        # A browser counts a line break as 1 character for maxlength, but sends it as \r\n.
-        answer = _valid_answer(nfc(answer.replace("\r\n", "\n")), turn)
+        answer = _valid_answer(clean_input(answer), turn)
         saved = await self.db.save_answer(turn.id, await self._judge(turn, answer))
         return feedback(saved or await self._turn(learner_id, turn_id))
 
@@ -93,7 +96,7 @@ class Practice:
     async def _new_question(self, learner_id: UUID) -> tuple[Draft, list[UUID]]:
         if not await self.db.has_turns(learner_id):
             if not await self.db.learner_exists(learner_id):
-                raise NotFound("learner")
+                raise LearnerNotFound("learner")
             return starter_draft(self.starters.random_first()), []
         try:
             out = await self.tutor.question(learner_id)

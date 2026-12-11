@@ -71,11 +71,15 @@ If a design document and `SPEC.md` do not agree, `SPEC.md` is correct.
 CI runs these checks on each pull request. Run them before you push:
 
 ```sh
-uv run ruff check src tests
-uv run ruff format --check src tests
+uv run ruff check src tests evals
+uv run ruff format --check src tests evals
 uv run pyright
 uv run --env-file .env pytest
 ```
+
+To see the lines that no test runs, add `--cov` to the pytest command. CI shows this report in the log of the "Tests" step.
+
+To run ruff on the staged files before each commit, set up the Git hook once: `uv run pre-commit install`.
 
 ## How we work
 

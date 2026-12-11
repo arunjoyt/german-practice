@@ -127,11 +127,19 @@ The limits of each call, such as `max_tokens` and `timeout`, are in `config/mode
    uv run playwright install chromium-headless-shell
    ```
 
-3. Run the tests:
+3. One time only, install the Git hook that runs ruff on the staged files before each commit:
+
+   ```sh
+   uv run pre-commit install
+   ```
+
+4. Run the tests:
 
    ```sh
    uv run --env-file .env pytest
    ```
+
+   To see the lines that no test runs, add `--cov`. The report does not make a test fail.
 
 The tests use `TEST_DATABASE_URL`. The smoke tests call the real API. Pytest skips them when `ANTHROPIC_API_KEY` is not set.
 

@@ -60,5 +60,6 @@ jobs:
         run: uv run pyright
 
       # No ANTHROPIC_API_KEY here, so the smoke test does not run.
+      # The coverage report is in the log of this step. A low coverage does not fail the check.
       - name: Tests
-        run: uv run pytest
+        run: uv run pytest --cov

@@ -140,7 +140,7 @@ class Database:
             cur = conn.cursor(row_factory=class_row(Turn))
             # The lock makes requests of one learner wait here, so the check below sees the turn of the first one.
             await conn.execute("select 1 from learners where id = %s for update", (learner_id,))
-            await cur.execute(f"select * from turns {_OPEN_TURN}", (learner_id,))
+            await cur.execute(f"select * from turns {_OPEN_TURN}", (learner_id,))  # noqa: S608 - a LiteralString constant
             if open_turn := await cur.fetchone():
                 return open_turn
             await cur.execute(
@@ -223,7 +223,7 @@ class Database:
     async def _turns(self, where: LiteralString, params: tuple) -> list[Turn]:
         async with self.pool.connection() as conn:
             cur = conn.cursor(row_factory=class_row(Turn))
-            await cur.execute(f"select * from turns {where}", params)
+            await cur.execute(f"select * from turns {where}", params)  # noqa: S608 - where is a LiteralString
             return await cur.fetchall()
 
     async def _turn_returning(self, query: LiteralString, params: tuple) -> Turn | None:

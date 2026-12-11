@@ -103,19 +103,19 @@ def next_question() -> QuestionOutput:
 
 
 async def test_answer_shows_feedback_then_next_card(page, server, tutor, db):
-    await open_card(db)
+    turn = await open_card(db)
     tutor(question=[next_question()])
     await page.goto(server.url)
     await expect(page.get_by_text("Ich ___ müde.")).to_be_visible()
     await page.get_by_label("Your answer").fill("bin")
     await page.get_by_role("button", name="send").click()
-    await expect(page.get_by_text("✅ Correct!")).to_be_visible()
+    await expect(page.locator(f"#turn-{turn.id}").get_by_text("✅ Correct!")).to_be_visible()
     await expect(page.get_by_text(NEXT)).to_be_visible()
     await expect(page.get_by_label("Your answer")).to_have_count(1)  # only the new card has an input
 
 
 async def test_umlaut_buttons_type_into_the_answer(page, server, tutor, db):
-    await open_card(db, prompt="Er ___ nach Hause.", accepted_answers=["fährt"])
+    turn = await open_card(db, prompt="Er ___ nach Hause.", accepted_answers=["fährt"])
     tutor(question=[next_question()])
     await page.goto(server.url)
     answer = page.get_by_label("Your answer")
@@ -126,7 +126,7 @@ async def test_umlaut_buttons_type_into_the_answer(page, server, tutor, db):
     await answer.press_sequentially("hrt")
     await expect(answer).to_have_value("fährt")
     await answer.press("Enter")
-    await expect(page.get_by_text("✅ Correct!")).to_be_visible()
+    await expect(page.locator(f"#turn-{turn.id}").get_by_text("✅ Correct!")).to_be_visible()
     await expect(page.get_by_text("Spelling")).to_have_count(0)
 
 
@@ -182,13 +182,13 @@ async def test_empty_answer_shows_a_message_at_the_card(page, server, tutor, db)
 
 async def test_reload_between_feedback_and_next_card(page, server, tutor, db):
     """The request for the next card does not reach the server. A reload gets the card (DESIGN-M3 §2.4, §2.7)."""
-    await open_card(db)
+    turn = await open_card(db)
     tutor(question=[next_question()])
     await page.route("**/next", lambda route: route.abort())
     await page.goto(server.url)
     await page.get_by_label("Your answer").fill("bin")
     await page.get_by_role("button", name="send").click()
-    await expect(page.get_by_text("✅ Correct!")).to_be_visible()
+    await expect(page.locator(f"#turn-{turn.id}").get_by_text("✅ Correct!")).to_be_visible()
     await expect(page.get_by_text("Could not reach the server.")).to_be_visible()
     await page.unroute("**/next")
     await page.get_by_role("button", name="try again").click()

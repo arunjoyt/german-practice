@@ -11,6 +11,8 @@ German Practice is an AI tutor for German learners at levels A1 to B2. The tutor
 
 Stack: Python 3.12, FastAPI, LangChain, Anthropic (default model provider), PostgreSQL, LangSmith, and GitHub Actions.
 
+<img src="docs/images/chat-page-mobile.png" alt="The chat page on a phone: two correct answers, then an open fill-the-gap card with the umlaut buttons" width="300">
+
 ## Status
 
 This project is a work in progress. The tutor works as a chat page and a CLI on the developer's computer. M2b waits for a German teacher. The next milestone is M4b.

@@ -119,3 +119,7 @@ To run ruff on the staged files before each commit, set up the Git hook once: `u
 4. Each finished milestone gets a git tag, for example `m1`.
 5. From M2b, each design document starts from `docs/DESIGN-TEMPLATE.md` and has a target of about 3,500 words (see the template). A decision that is hard to reverse gets an ADR in `docs/adr/` (see `docs/adr/README.md`).
 6. A design document describes the changes of one milestone. It does not change after its status is "Implemented". The pull request that sets this status also updates `docs/ARCHITECTURE.md`.
+
+## License
+
+This project uses the MIT License. See [LICENSE](LICENSE).

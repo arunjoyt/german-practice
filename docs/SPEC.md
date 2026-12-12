@@ -1,6 +1,6 @@
 # German Practice: Product Spec
 
-Status: Draft v1.25 (2026-12-11)
+Status: Draft v1.26 (2026-12-12)
 
 This is a high-level product document. It describes what the app does and why. A separate technical design will describe how.
 
@@ -241,7 +241,7 @@ The newest turn is at the bottom of the chat. Older turns load when the learner 
 
 1. Google sign-in is the only sign-in method in v1. There are no passwords and no email links.
 2. The first sign-in creates the account. There is no separate sign-up form.
-3. The Sign in page shows the privacy note (section 9). M6 adds the note (section 13).
+3. The Sign in page shows the privacy note (section 9). M4b adds the note (section 13).
 
 ## 9. Privacy, safety, and cost
 
@@ -255,6 +255,7 @@ The newest turn is at the bottom of the chat. Older turns load when the learner 
 - The Sign in page shows a short privacy note. The note says that answers go to an AI provider and are stored for a limited time in a tracing service, for quality checks. Learners see it before their first AI call.
 - The team tracks AI cost per learner and gets an alert for unusual use.
 - The live quality checks (section 10, item 12) use the same AI provider and see only learner answers, with no names or emails. Their cost is outside the daily cost limit for learners.
+- In M4b (section 13), when the app reaches the daily cost limit, practice stops until the next day, and the app shows when the learner can continue. M6 adds the safe questions. Until M5 adds the Settings page, a learner deletes the account by a request to the team.
 
 ## 10. Quality and evaluation
 
@@ -316,5 +317,6 @@ A margin in points is a difference in percentage points. These are starting valu
 3. **M2b, Teacher labels and blocking:** answer checks (evaluation 1), and the AI judge for evaluations 2, 3, and 4, tested against sets that a teacher labeled. The duplicate topics judge (evaluation 9) scores the runs. The lesson judge and the tool call judge do not score the runs yet. The automatic check starts to block changes. Improve the tutor until the section 11 targets that do not need real learners are close. M2b starts when a teacher is available.
 4. **M3, Chat page:** chat with a text-input question card and "why?". One test user.
 5. **M4, Sign-in:** Google sign-in and the Sign in page.
-6. **M5, Accounts:** settings.
-7. **M6, Beta launch:** usage limits, the daily cost limit, the privacy note, live quality checks, speed (evaluation 11), launch to 50 test learners. Run evaluation 10 with 30 of them.
+6. **M4b, Test launch:** the app on a server, for a small group of invited test learners. Only invited Google accounts can sign in. Usage limits, a daily cost limit that stops practice, the privacy note, and trace retention.
+7. **M5, Accounts:** settings.
+8. **M6, Beta launch:** safe questions under the daily cost limit, live quality checks, speed (evaluation 11), launch to 50 test learners. Run evaluation 10 with 30 of them.

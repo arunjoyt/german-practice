@@ -4,7 +4,7 @@ German Practice is an AI tutor for German learners at levels A1 to B2. The tutor
 
 ## Status
 
-This project is a work in progress. The tutor works as a chat page and a CLI on the developer's computer, and an eval harness tests it with simulated learners. M2b waits for a German teacher. The next milestone is M5.
+This project is a work in progress. The tutor works as a chat page and a CLI on the developer's computer, and an eval harness tests it with simulated learners. M2b waits for a German teacher. The next milestone is M4b.
 
 | Milestone | Status | What it adds |
 |---|---|---|
@@ -13,7 +13,8 @@ This project is a work in progress. The tutor works as a chat page and a CLI on 
 | M2b, Teacher labels and blocking | Waits for a German teacher ([#1](https://github.com/arunjoyt/german-practice/issues/1)) | Answer checks against teacher labels. The eval check in CI starts to block a change. |
 | M3, Chat page | Done: tag `m3` (2026-12-11) ([DESIGN-M3](docs/DESIGN-M3.md)) | A chat page for one test user. |
 | M4, Sign-in | Done: tag `m4` (2026-12-11) ([DESIGN-M4](docs/DESIGN-M4.md)) | Google sign-in on the chat page. |
-| M5 and M6 | Not started | Accounts, usage and cost limits, and a beta with 50 test learners. |
+| M4b, Test launch | Not started | The app on a server for a small group of invited test learners, with usage and cost limits and the privacy note. |
+| M5 and M6 | Not started | Accounts, and a beta with 50 test learners. |
 
 ### What works now (M1)
 

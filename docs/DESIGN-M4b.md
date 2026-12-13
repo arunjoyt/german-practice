@@ -78,6 +78,7 @@ The operator sets the trace retention in the tracing service to the same number 
 | Hosting | A host named in the repository, files for one provider | [ADR 0014](adr/0014-one-container-and-postgres-on-any-host.md). |
 | Who can sign in | A list of invited emails, invite links | SPEC v1.27. An email list needs the email from Google, which the app does not ask for. The limits protect the cost. |
 | Find the learner of a problem report or a deletion request | The email from Google, a display name, the turn log | The app shows the learner ID. The ID is unique and adds no personal data. Only the signed-in learner sees it, which is enough proof for a small test group. The display name comes in M5. |
+| Sign-in session | A session table on the server | ADR 0013 asks for a check before real learners use the app. The signed cookie is enough for M4b: the test group is small, and the limits cap the cost of one learner. To stop a learner, the team deletes the account. |
 | At the daily cost limit | Safe questions with no tutor checks | SPEC §9: safe questions come in M6. M4b stops practice. |
 | What the usage limits count | AI calls, AI cost per learner | A learner understands a count of actions. One action causes at most two AI calls. |
 | Start of a day | The time zone of each learner | One start for all learners keeps the daily cost limit simple. |
@@ -117,4 +118,4 @@ Each limit and the cost calculation have tests with no real AI call. A test chec
 
 ## 8. Open design questions
 
-1. Sign-in session: ADR 0013 says to check the signed cookie before real learners use the app. Is the signed cookie enough for M4b, or does the server need to end a session?
+None.

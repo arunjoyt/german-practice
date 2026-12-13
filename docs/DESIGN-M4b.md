@@ -1,6 +1,6 @@
 # German Practice: M4b Technical Design (Test launch)
 
-Status: Draft v0.1 (2026-12-13)
+Status: Accepted v0.1 (2026-12-13)
 
 This document describes the changes that M4b makes. `ARCHITECTURE.md` describes the system as it is now. `SPEC.md` (v1.27) describes what the product does. If this document and `SPEC.md` do not agree, `SPEC.md` is correct.
 

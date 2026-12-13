@@ -8,3 +8,5 @@ test-runs.jsonl
 .coverage
 .coverage.*
 htmlcov/
+deploy/app.env
+deploy/.env

@@ -138,9 +138,11 @@ async def chat(db, starters, learner):
     """
     clients: list[httpx.AsyncClient] = []
 
-    def make(learner_id: UUID | None = learner, google: FakeGoogle | None = None, **queued) -> Chat:
+    def make(
+        learner_id: UUID | None = learner, google: FakeGoogle | None = None, secure_cookie: bool = False, **queued
+    ) -> Chat:
         tutor, google = StubTutor(**queued), google or FakeGoogle()
-        app = build_app(SESSION_KEY)
+        app = build_app(SESSION_KEY, secure_cookie=secure_cookie)
         app.state.practice = stub_practice(db, starters, tutor)
         app.state.google = google.client()
         transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
@@ -152,6 +154,12 @@ async def chat(db, starters, learner):
     yield make
     for client in clients:
         await client.aclose()
+
+
+@pytest.fixture
+def visitor(chat):
+    """Like chat, but the client has no session cookie."""
+    return lambda **kw: chat(learner_id=None, **kw)
 
 
 def session_cookie(session: dict, key: str = SESSION_KEY) -> str:

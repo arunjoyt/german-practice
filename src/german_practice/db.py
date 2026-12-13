@@ -1,11 +1,13 @@
 """Connection pool, migrations, and the SQL of the turn log (design §5)."""
 
+import asyncio
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import LiteralString
 from uuid import UUID, uuid4
 
+import psycopg
 from psycopg import AsyncConnection, sql
 from psycopg.rows import class_row, dict_row
 from psycopg.types.json import Jsonb
@@ -13,6 +15,8 @@ from psycopg_pool import AsyncConnectionPool
 
 from german_practice.domain import AICallRecord, TopicStat
 from german_practice.turns import Draft, Turn
+
+PING_TIMEOUT = 2.0  # seconds. The health check route answers 503, and does not wait on a stuck database.
 
 
 @dataclass
@@ -44,6 +48,15 @@ class Database:
 
     async def close(self) -> None:
         await self.pool.close()
+
+    async def ping(self, timeout: float = PING_TIMEOUT) -> bool:
+        """True if the database answers in timeout seconds. The time includes the wait for a pool connection."""
+        try:
+            async with asyncio.timeout(timeout), self.pool.connection() as conn:
+                await conn.execute("select 1")
+        except (TimeoutError, psycopg.Error):
+            return False
+        return True
 
     async def migrate(self, migrations_dir: Path) -> None:
         async with self.pool.connection() as conn:

@@ -1,6 +1,6 @@
 # Runbook
 
-This runbook tells you how to set up, run, and test the German practice CLI.
+This runbook tells you how to set up, run, test, and deploy the German practice app.
 
 ## Prerequisites
 
@@ -104,7 +104,7 @@ If you change `SESSION_KEY`, all browsers must sign in again.
 
 2. Open `http://127.0.0.1:8000` in a browser.
 
-The server listens on `127.0.0.1` only. To use a different port, add `--port <port>`.
+The server listens on `127.0.0.1` only. To use a different port, add `--port <port>`. The container uses `--host 0.0.0.0` (see "Deploy").
 
 The server stops if a value of "Set up Google sign-in" is not set.
 
@@ -171,6 +171,12 @@ The limits of each call, such as `max_tokens` and `timeout`, are in `config/mode
    To see the lines that no test runs, add `--cov`. The report does not make a test fail.
 
 The tests use `TEST_DATABASE_URL`. The smoke tests call the real API. Pytest skips them when `ANTHROPIC_API_KEY` is not set.
+
+The container tests build the image and run it, so they take some minutes. Pytest runs them only when `CONTAINER_TESTS=1` is set and Docker runs. CI does not run them. Run them before a change to the `Dockerfile`, to `deploy/`, or to the start of the web server:
+
+```sh
+CONTAINER_TESTS=1 uv run pytest tests/test_container.py
+```
 
 ## Trace calls in LangSmith
 
@@ -359,6 +365,90 @@ The report shows the baseline value and the difference for each metric. If a met
 The report reads the raw results of the baseline from `evals/results/` or from the `eval-results` branch. Thus post each baseline run. `evals report` also finds the baseline in these places.
 
 To show the comparison in the LangSmith UI, set the newest `scripted` baseline as the baseline of the dataset `german-practice-scenarios`. The comparison shows only the rows of the `scripted` split.
+
+## Deploy
+
+The app runs as one container with a PostgreSQL database (ADR 0014). This repository names no host. You choose one.
+
+### What a host must give
+
+- A way to run the container and to start it again when it stops.
+- PostgreSQL 16 or later.
+- HTTPS in front of the app, from a reverse proxy. The proxy sends `X-Forwarded-Proto` and `X-Forwarded-For`.
+- The proxy keeps the `Host` header of the request. The app makes the Google sign-in callback URL from this header. With nginx, set `proxy_set_header Host $host;`. If the proxy sends its own address, Google stops the sign-in with `redirect_uri_mismatch`.
+- A public address for the Google sign-in callback.
+- A safe place for the secrets.
+- Database backups, kept outside the server.
+
+### What the repository gives
+
+- `Dockerfile`: the container image. It runs the web server on port 8000 of the container.
+- The health check route `GET /health`. It needs no sign-in. It answers `200 ok` when the database answers, and `503` when it does not. The image has a Docker health check on this route.
+- `deploy/compose.yml`: an example that runs the app and Postgres on one server. It is not a tested deploy for a host.
+- `deploy/app.env.example`: the settings of the container, with no real values.
+
+### Settings
+
+The container reads all settings from environment variables. It reads no `.env` file.
+
+| Setting | Needed | Value |
+|---|---|---|
+| `DATABASE_URL` | Yes | The PostgreSQL URL. |
+| `ANTHROPIC_API_KEY` | Yes, for the default models | The API key of each model provider in use: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_API_KEY`. |
+| `CHECK_MODEL`, `QUESTION_MODEL`, `WHY_MODEL` | No | The model of each AI call, as `provider:model`. The default is `anthropic:claude-haiku-5-5`. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Yes | The Google OAuth client. |
+| `SESSION_KEY` | Yes | The key that signs the sign-in cookie. |
+| `SECURE_COOKIE` | Yes, behind HTTPS | `true`: the browser sends the sign-in cookie over HTTPS only. The default is `false`. If the server listens on an address other than `127.0.0.1` and the value is not `true`, the server shows a warning when it starts. |
+| `FORWARDED_ALLOW_IPS` | Yes, behind a proxy | The addresses of the proxies that the app trusts for `X-Forwarded-Proto`. Without it, the app makes an `http://` callback URL, and Google sign-in fails. With `deploy/compose.yml`, the value is the gateway of its network, `172.30.0.1`. `*` trusts all addresses: it is safe only if nothing but the proxy can reach the app port. |
+| `LANGSMITH_TRACING`, `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT`, `LANGSMITH_ENDPOINT` | No | LangSmith tracing. See "Trace calls in LangSmith". |
+
+The server stops if a needed setting is not set.
+
+The image has the Anthropic provider only. For other providers, build with `--build-arg PROVIDERS="anthropic openai"`.
+
+### Deploy with the example
+
+On the server:
+
+1. Copy the settings file and fill it in:
+
+   ```sh
+   cp deploy/app.env.example deploy/app.env
+   ```
+
+2. Put a database password in `deploy/.env`. Use only letters and digits, because the password goes into a URL:
+
+   ```sh
+   echo "POSTGRES_PASSWORD=$(python3 -c 'import secrets; print(secrets.token_hex(24))')" > deploy/.env
+   ```
+
+3. Build and start:
+
+   ```sh
+   docker compose -f deploy/compose.yml up -d --build
+   ```
+
+4. Check the health check route:
+
+   ```sh
+   curl http://127.0.0.1:8000/health
+   ```
+
+5. Send HTTPS traffic for your address to `127.0.0.1:8000` from the reverse proxy of the server.
+
+The app makes its tables when it starts. Run one container only (DESIGN-M4b §1).
+
+To update, get the new code, then do step 3 again.
+
+### Operator steps
+
+Do these steps before test learners use the app.
+
+1. **Google sign-in:** in the Google client, add `https://<your address>/signin/google/callback` to "Authorized redirect URIs". Set the OAuth consent screen to "In production", so that any Google account can sign in. The app asks only for the account ID (scope `openid`).
+2. **AI provider spending limit:** set a hard monthly spending limit in the AI provider account (SPEC §9).
+3. **Trace retention:** in LangSmith, set the trace retention of the project in `LANGSMITH_PROJECT` to the same number of days as the privacy note. Do not upgrade traces to extended retention.
+4. **Backups:** back up the database every day to a place outside the server. Check one restore.
+5. **Secrets:** keep `deploy/app.env` and `deploy/.env` on the server only. Do not commit them.
 
 ## Troubleshooting
 

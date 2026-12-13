@@ -1,0 +1,11 @@
+# Only the files that the Dockerfile copies go into the build. Secrets in .env never go into the image.
+*
+!pyproject.toml
+!uv.lock
+!.python-version
+!src/
+!config/
+!data/
+!migrations/
+!prompts/
+**/__pycache__

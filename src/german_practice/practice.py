@@ -65,6 +65,10 @@ class Practice:
     async def learner_exists(self, learner_id: UUID) -> bool:
         return await self.db.learner_exists(learner_id)
 
+    async def database_ok(self) -> bool:
+        """True if the database answers. The health check route uses it (DESIGN-M4b §2.1)."""
+        return await self.db.ping()
+
     async def open_app(self, learner_id: UUID) -> QuestionCard:
         return await self.next_question(learner_id)
 

@@ -1,6 +1,12 @@
-"""Build and start the web server (DESIGN-M3 §2.1). It listens on 127.0.0.1 only (§2.8)."""
+"""Build and start the web server (DESIGN-M3 §2.1).
+
+On a developer computer, it listens on 127.0.0.1 only (DESIGN-M3 §2.8). In the container, it listens on all
+addresses of the container, and a reverse proxy of the host gives HTTPS in front of it (DESIGN-M4b §2.1).
+"""
 
 import argparse
+import ipaddress
+import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -31,15 +37,16 @@ def create_app(settings: Settings) -> FastAPI:
             app.state.google = GoogleSignIn(settings.google_client_id, settings.google_client_secret)
             yield
 
-    return build_app(settings.session_key, lifespan)
+    return build_app(settings.session_key, lifespan, secure_cookie=settings.secure_cookie)
 
 
-def build_app(session_key: str, lifespan=None) -> FastAPI:
+def build_app(session_key: str, lifespan=None, *, secure_cookie: bool = False) -> FastAPI:
     """The routes, the session cookie, and the static files. The caller puts `practice` and `google` in app.state.
 
     The session is a signed cookie with no server record (ADR 0013). It holds the learner ID and, during a
     sign-in, the Authlib state. "Lax" sends it when Google sends the browser back, but not with a POST from
-    another site. No "secure" flag: the app runs on http://127.0.0.1 only (DESIGN-M4 §1).
+    another site. With secure_cookie, the browser sends the cookie over HTTPS only (DESIGN-M4b §2.2). On
+    http://127.0.0.1 the cookie has no "secure" flag (DESIGN-M4 §1).
     """
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(
@@ -48,7 +55,7 @@ def build_app(session_key: str, lifespan=None) -> FastAPI:
         session_cookie="session",
         max_age=SESSION_DAYS * 86400,
         same_site="lax",
-        https_only=False,
+        https_only=secure_cookie,
     )
     app.include_router(router)
     app.include_router(signin.router)
@@ -59,10 +66,29 @@ def build_app(session_key: str, lifespan=None) -> FastAPI:
 
 
 def run() -> None:
-    parser = argparse.ArgumentParser(description="Start the chat page on this computer.")
+    parser = argparse.ArgumentParser(description="Start the chat page.")
+    parser.add_argument("--host", default=HOST, help="the address to listen on (the container uses 0.0.0.0)")
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
     settings = Settings.from_env()
     settings.require_keys()
     settings.require_sign_in()
-    uvicorn.run(create_app(settings), host=HOST, port=args.port)
+    if warning := cookie_warning(args.host, settings.secure_cookie):
+        print(warning, file=sys.stderr)
+    # uvicorn reads FORWARDED_ALLOW_IPS: the proxies whose X-Forwarded-Proto and X-Forwarded-For it trusts.
+    uvicorn.run(create_app(settings), host=args.host, port=args.port)
+
+
+def cookie_warning(host: str, secure_cookie: bool) -> str | None:
+    """A warning when the server listens on more than this computer and the cookie can go over plain HTTP."""
+    if secure_cookie or host == "localhost":
+        return None
+    try:
+        if ipaddress.ip_address(host).is_loopback:
+            return None
+    except ValueError:
+        pass  # a host name: it can be reached from other computers
+    return (
+        f"Warning: the server listens on {host}, but SECURE_COOKIE is not true. The browser can send the "
+        'sign-in cookie over plain HTTP. Behind HTTPS, set SECURE_COOKIE=true. See docs/RUNBOOK.md, "Deploy".'
+    )

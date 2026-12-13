@@ -13,7 +13,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Form, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -73,6 +73,14 @@ async def chat_page(request: Request, practice: PracticeDep, learner: LearnerDep
     card = await practice.open_app(learner)
     history = await practice.get_history(learner)
     return templates.TemplateResponse(request, "page.html", {"card": card, "history": history})
+
+
+@router.get("/health", response_class=PlainTextResponse)
+async def health(practice: PracticeDep):
+    """The health check route of the host (DESIGN-M4b §2.1). No sign-in. It never calls the tutor."""
+    if await practice.database_ok():
+        return PlainTextResponse("ok")
+    return PlainTextResponse("database not available", 503)
 
 
 @router.get("/history", response_class=HTMLResponse)

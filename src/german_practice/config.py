@@ -31,6 +31,7 @@ class Settings:
     google_client_id: str = ""
     google_client_secret: str = field(default="", repr=False)
     session_key: str = field(default="", repr=False)
+    secure_cookie: bool = False  # true behind HTTPS (DESIGN-M4b §2.2)
     prompts_dir: Path = ROOT / "prompts"
     starter_path: Path = ROOT / "data" / "starter_questions.yaml"
     migrations_dir: Path = ROOT / "migrations"
@@ -46,6 +47,7 @@ class Settings:
             google_client_id=os.environ.get("GOOGLE_CLIENT_ID", ""),
             google_client_secret=os.environ.get("GOOGLE_CLIENT_SECRET", ""),
             session_key=os.environ.get("SESSION_KEY", ""),
+            secure_cookie=_flag("SECURE_COOKIE"),
         )
 
     def missing_keys(self) -> list[str]:
@@ -68,6 +70,14 @@ class Settings:
         }
         if missing := [name for name, value in keys.items() if not value]:
             raise SystemExit(f"Not set: {', '.join(missing)}. See .env.example and docs/RUNBOOK.md.")
+
+
+def _flag(env_name: str) -> bool:
+    """A true or false setting. Not set is false. Any other value than true or false stops the app."""
+    value = os.environ.get(env_name, "false").strip().lower()
+    if value not in ("true", "false"):
+        raise SystemExit(f"{env_name} must be true or false, not {value!r}.")
+    return value == "true"
 
 
 def _call(env_name: str, params: dict) -> CallConfig:

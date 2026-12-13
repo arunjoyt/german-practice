@@ -17,12 +17,6 @@ FRAGMENTS = [
 ]
 
 
-@pytest.fixture
-def visitor(chat):
-    """Like chat, but the client has no session cookie."""
-    return lambda **kw: chat(learner_id=None, **kw)
-
-
 async def google_learners(db) -> list[tuple]:
     """(learner ID, account ID, turns) of each learner with a Google account."""
     async with db.pool.connection() as conn:

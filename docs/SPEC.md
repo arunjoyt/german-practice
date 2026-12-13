@@ -1,6 +1,6 @@
 # German Practice: Product Spec
 
-Status: Draft v1.26 (2026-12-12)
+Status: Draft v1.27 (2026-12-13)
 
 This is a high-level product document. It describes what the app does and why. A separate technical design will describe how.
 
@@ -255,7 +255,7 @@ The newest turn is at the bottom of the chat. Older turns load when the learner 
 - The Sign in page shows a short privacy note. The note says that answers go to an AI provider and are stored for a limited time in a tracing service, for quality checks. Learners see it before their first AI call.
 - The team tracks AI cost per learner and gets an alert for unusual use.
 - The live quality checks (section 10, item 12) use the same AI provider and see only learner answers, with no names or emails. Their cost is outside the daily cost limit for learners.
-- In M4b (section 13), when the app reaches the daily cost limit, practice stops until the next day, and the app shows when the learner can continue. M6 adds the safe questions. Until M5 adds the Settings page, a learner deletes the account by a request to the team.
+- In M4b (section 13), when the app reaches the daily cost limit, practice stops until the next day, and the app shows when the learner can continue. M6 adds the safe questions. Until M5 adds the Settings page, a learner deletes the account by a request to the team. The app shows the learner ID. The learner sends the ID with a problem report or a deletion request.
 
 ## 10. Quality and evaluation
 
@@ -308,7 +308,6 @@ A margin in points is a difference in percentage points. These are starting valu
 2. Topics: if topic labels drift, do we add a fixed list of topics?
 3. Question bank: if the result of evaluation 3 is below its target, do we add a reviewed question bank for common topics?
 4. Google only: do we need a sign-in method for learners without a Google account?
-5. Usage limits: what are the limits per learner per hour and per day, and what is the daily cost limit for all learners? Proposal: 60 per hour and 300 per day for learners.
 
 ## 13. Milestones
 
@@ -317,6 +316,6 @@ A margin in points is a difference in percentage points. These are starting valu
 3. **M2b, Teacher labels and blocking:** answer checks (evaluation 1), and the AI judge for evaluations 2, 3, and 4, tested against sets that a teacher labeled. The duplicate topics judge (evaluation 9) scores the runs. The lesson judge and the tool call judge do not score the runs yet. The automatic check starts to block changes. Improve the tutor until the section 11 targets that do not need real learners are close. M2b starts when a teacher is available.
 4. **M3, Chat page:** chat with a text-input question card and "why?". One test user.
 5. **M4, Sign-in:** Google sign-in and the Sign in page.
-6. **M4b, Test launch:** the app on a server, for a small group of invited test learners. Only invited Google accounts can sign in. Usage limits, a daily cost limit that stops practice, the privacy note, and trace retention.
+6. **M4b, Test launch:** the app on a server, for a small group of test learners. The team gives the address only to these learners. Any Google account can sign in. Usage limits, a daily cost limit that stops practice, the privacy note, and trace retention.
 7. **M5, Accounts:** settings.
 8. **M6, Beta launch:** safe questions under the daily cost limit, live quality checks, speed (evaluation 11), launch to 50 test learners. Run evaluation 10 with 30 of them.

@@ -1,0 +1,120 @@
+# German Practice: M4b Technical Design (Test launch)
+
+Status: Draft v0.1 (2026-12-13)
+
+This document describes the changes that M4b makes. `ARCHITECTURE.md` describes the system as it is now. `SPEC.md` (v1.27) describes what the product does. If this document and `SPEC.md` do not agree, `SPEC.md` is correct.
+
+## 1. Scope
+
+M4b puts the app on a server for a small group of test learners (SPEC §13, item 6).
+
+In scope:
+
+1. **Deployment:** the repository gives a container image and a list of what a host must give. The repository does not name a host. Each operator chooses one.
+2. **Sign-in on a public address:** any Google account can sign in (SPEC §13). The sign-in session works over HTTPS.
+3. **Usage limits:** limits per learner per hour and per day (SPEC §9).
+4. **Daily cost limit:** when the AI cost of the day for all learners reaches the limit, practice stops until the next day (SPEC §9).
+5. **Privacy note:** the Sign in page shows the note (SPEC §8.1, §9).
+6. **Trace retention:** the tracing service keeps traces for a limited time that the operator sets (SPEC §9).
+7. **Learner ID:** the app shows the learner ID, for problem reports and deletion requests (SPEC §9).
+
+Out of scope:
+
+- Safe questions under the daily cost limit. These come in M6. In M4b, practice stops.
+- The Settings page and account deletion by the learner. These come in M5. In M4b, a learner asks the team to delete the account and sends the learner ID (SPEC §9).
+- Live quality checks, the alert for unusual use, and speed. These come in M6.
+- More than one app instance.
+- Changes to the tutor and to evaluations 1 to 9.
+
+## 2. How it works
+
+```
+learner ──HTTPS──> reverse proxy (host) ──> app container ──> Postgres (host)
+                                               │
+                                               └──> limits ──> Practice ──> AI provider, tracing service
+```
+
+### 2.1 Deployment
+
+The app runs as one container with a PostgreSQL database. The host is the operator's choice. [ADR 0014](adr/0014-one-container-and-postgres-on-any-host.md) records this decision.
+
+| The repository gives | The host gives |
+|---|---|
+| A container image that runs the web server | A way to run the container and restart it when it stops |
+| All settings from environment variables, with a list of each setting | A safe place for the secrets |
+| A health check route | PostgreSQL |
+| An example that runs the app and Postgres on one server | HTTPS in front of the app |
+| A "Deploy" section in `RUNBOOK.md`, with the operator steps | Database backups, kept outside the server |
+| | A public address for the Google sign-in callback |
+
+### 2.2 Sign-in on a public address
+
+Sign-in works as in M4 (`DESIGN-M4.md` §2), over HTTPS on a public address.
+
+### 2.3 Limits
+
+Before each action that can cause an AI call, the app checks the usage limits of the learner and the daily cost limit for all learners. The actions are: send an answer, "I don't know", and "why?". If a limit is reached, the app makes no AI call. Practice stops, and the app shows when the learner can continue (SPEC §9).
+
+**Usage limits.** The app counts the actions of the learner in the last hour and in the current day.
+
+**Daily cost limit.** The app calculates the AI cost of the current day from the AI call records and a price for each model.
+
+A day starts at 00:00 UTC for both limits.
+
+The operator sets the limit values in the environment of each deployment. The repository holds no limit values. The app does not start if a limit value is not set.
+
+### 2.4 Privacy note
+
+The Sign in page shows the privacy note before the first sign-in. The note says that answers go to an AI provider, and that the tracing service stores them for a number of days, for quality checks (SPEC §9). The number of days is a setting.
+
+### 2.5 Trace retention
+
+The operator sets the trace retention in the tracing service to the same number of days as the privacy note.
+
+## 3. Alternatives considered
+
+| Decision | Options not used | Reason |
+|---|---|---|
+| Hosting | A host named in the repository, files for one provider | [ADR 0014](adr/0014-one-container-and-postgres-on-any-host.md). |
+| Who can sign in | A list of invited emails, invite links | SPEC v1.27. An email list needs the email from Google, which the app does not ask for. The limits protect the cost. |
+| Find the learner of a problem report or a deletion request | The email from Google, a display name, the turn log | The app shows the learner ID. The ID is unique and adds no personal data. Only the signed-in learner sees it, which is enough proof for a small test group. The display name comes in M5. |
+| At the daily cost limit | Safe questions with no tutor checks | SPEC §9: safe questions come in M6. M4b stops practice. |
+| What the usage limits count | AI calls, AI cost per learner | A learner understands a count of actions. One action causes at most two AI calls. |
+| Start of a day | The time zone of each learner | One start for all learners keeps the daily cost limit simple. |
+
+## 4. Data model
+
+No new table. The usage limits use the turn log. The daily cost limit uses the AI call records and the model prices.
+
+## 5. Risks
+
+| Risk | How we see it | What we do |
+|---|---|---|
+| A person who is not a tester finds the address and uses the app | New learners in the database | The usage limits and the daily cost limit cap the cost. The AI provider account has a hard monthly spending limit (SPEC §9). |
+| One person makes many Google accounts | The team checks the number of new learners and the cost per learner by hand. M6 adds the alert. | The daily cost limit caps the total cost. |
+| The daily cost limit stops practice for all testers | Learners see the stop message | The team checks the cost of each learner and changes the limit or the usage limits. |
+| Two requests at the same time go over a limit | The cost of the day is higher than the limit | Accept a small overrun. The provider spending limit is the hard stop. |
+| Another person gets a learner ID, for example from a screenshot, and asks to delete that account | The learner reports a lost account | Accept the risk for a small test group. M5 adds deletion by the signed-in learner. |
+| The database is lost | The host's backup check | The host keeps backups outside the server. `RUNBOOK.md` lists this as a need. |
+| Secrets go into git | Review, the secret scan | Secrets come from the environment only. The example file has no real values. |
+| The model prices go out of date | The daily cost is lower than the provider bill | The hard monthly spending limit of the AI provider account stops the cost (SPEC §9). |
+| The privacy note and the trace retention do not agree | The operator steps in `RUNBOOK.md` | The operator sets both to the same number of days. |
+
+## 6. Tests
+
+Each limit and the cost calculation have tests with no real AI call. A test checks that the container starts.
+
+## 7. Done criteria for M4b
+
+1. The container image starts with settings from the environment only, and the health check route answers.
+2. The repository names no host, and `RUNBOOK.md` lists what a host must give.
+3. `RUNBOOK.md` lists the operator steps: the limit values, the AI provider spending limit, the trace retention, and the backups.
+4. At a usage limit or at the daily cost limit, the app makes no AI call and shows when the learner can continue.
+5. The Sign in page shows the privacy note.
+6. A signed-in learner can see the learner ID.
+7. The app runs on a host over HTTPS, and a tester can sign in with Google.
+8. `ARCHITECTURE.md` describes the system after M4b.
+
+## 8. Open design questions
+
+1. Sign-in session: ADR 0013 says to check the signed cookie before real learners use the app. Is the signed cookie enough for M4b, or does the server need to end a session?

@@ -14,7 +14,9 @@ import uvicorn
 from playwright.async_api import Browser, Page, async_playwright, expect
 from playwright.async_api import Error as PlaywrightError
 
+from german_practice.limits import Limits, NoLimits
 from german_practice.llm import QuestionOutput
+from german_practice.prices import Prices
 from german_practice.schemas import CheckResult, WhyResult
 from german_practice.web.routes import LEARNER_KEY
 from german_practice.web.server import HOST
@@ -254,3 +256,46 @@ def _free_port() -> int:
     with socket.socket() as s:
         s.bind((HOST, 0))
         return s.getsockname()[1]
+
+
+# Daily limits (DESIGN-M4b §2.3)
+
+
+@pytest.fixture
+async def berlin_page(db, server, browser) -> AsyncIterator[Page]:
+    """A page of LEARNER in a browser in Berlin, with a daily limit of 2 questions."""
+    await db.create_learner(LEARNER)
+    context = await browser.new_context(timezone_id="Europe/Berlin", locale="en-GB")
+    cookie = session_cookie({LEARNER_KEY: str(LEARNER)})
+    await context.add_cookies([{"name": "session", "value": cookie, "url": server.url}])
+    server.app.state.practice.limits = Limits(server.app.state.practice.db, 2, 100.0, Prices("", {}))
+    yield await context.new_page()
+    server.app.state.practice.limits = NoLimits()
+    await context.close()
+
+
+async def test_the_answer_at_the_limit_shows_when_to_continue_in_local_time(berlin_page, server, tutor, db):
+    turn = await open_card(db)  # one answered turn and one open turn
+    tutor()
+    await berlin_page.goto(server.url)
+    await berlin_page.get_by_label("Your answer").fill("bin")
+    await berlin_page.get_by_role("button", name="send").click()
+    await expect(berlin_page.locator(f"#turn-{turn.id}").get_by_text("✅ Correct!")).to_be_visible()
+    stop = berlin_page.get_by_text("You answered 2 questions today.")
+    await expect(stop).to_contain_text("You can continue at 01:00.")
+    await expect(berlin_page.get_by_label("Your answer")).to_have_count(0)
+
+
+async def test_an_open_card_at_the_limit_shows_the_message_below_the_form(berlin_page, server, tutor, db):
+    await add_answers(db, LEARNER, ["correct"])
+    turn = await add_open_turn(db, LEARNER)  # the limit is 2, and 2 answered turns
+    tutor()
+    server.app.state.practice.limits.questions = 3
+    await berlin_page.goto(server.url)
+    server.app.state.practice.limits.questions = 2  # the limit changed after the page showed the card
+    await berlin_page.get_by_label("Your answer").fill("bin")
+    await berlin_page.get_by_role("button", name="send").click()
+    await expect(berlin_page.locator(f"#error-{turn.id}")).to_have_text(
+        "You answered 2 questions today. You can continue at 01:00."
+    )
+    await expect(berlin_page.get_by_label("Your answer")).to_be_editable()

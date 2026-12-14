@@ -2,7 +2,8 @@
 
 import pytest
 
-from evals.cost import Prices, kind_stats, total_cost, tutor_cost
+from evals.cost import kind_stats, total_cost, tutor_cost
+from german_practice.prices import Prices
 
 PRICES = Prices("2026-12-04", {"anthropic:claude-haiku-5-5": {"input": 0.10, "output": 0.50}})
 

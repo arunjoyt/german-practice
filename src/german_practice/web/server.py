@@ -32,7 +32,7 @@ def create_app(settings: Settings) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        async with open_practice(settings) as core:
+        async with open_practice(settings, limits=True) as core:
             app.state.practice = core.practice
             app.state.google = GoogleSignIn(settings.google_client_id, settings.google_client_secret)
             yield
@@ -73,6 +73,7 @@ def run() -> None:
     settings = Settings.from_env()
     settings.require_keys()
     settings.require_sign_in()
+    settings.require_limits()
     if warning := cookie_warning(args.host, settings.secure_cookie):
         print(warning, file=sys.stderr)
     # uvicorn reads FORWARDED_ALLOW_IPS: the proxies whose X-Forwarded-Proto and X-Forwarded-For it trusts.

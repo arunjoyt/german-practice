@@ -2,35 +2,9 @@
 
 import math
 import statistics
-import tomllib
 from dataclasses import dataclass
-from pathlib import Path
 
-from german_practice.config import ROOT
-
-PRICES_FILE = ROOT / "config" / "prices.toml"
-MILLION = 1_000_000
-
-
-class Prices:
-    """US dollars for one million input and output tokens, for each model string."""
-
-    def __init__(self, date: str, models: dict[str, dict[str, float]]):
-        self.date = date
-        self.models = models
-
-    @classmethod
-    def load(cls, path: Path = PRICES_FILE) -> "Prices":
-        data = tomllib.loads(path.read_text())
-        return cls(data.pop("date"), data)
-
-    def cost(self, call: dict) -> float | None:
-        """None when the model has no price."""
-        price = self.models.get(call["model"])
-        if price is None:
-            return None
-        tokens_in, tokens_out = call.get("input_tokens") or 0, call.get("output_tokens") or 0
-        return (tokens_in * price["input"] + tokens_out * price["output"]) / MILLION
+from german_practice.prices import Prices
 
 
 @dataclass

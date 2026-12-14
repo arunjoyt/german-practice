@@ -1,0 +1,3 @@
+{# Practice stops at a daily limit (SPEC §9). The page script shows the time in the learner's time zone. #}
+{% if limit.kind == "questions" %}You answered {{ limit.questions }} question{{ "" if limit.questions == 1 else "s" }} today.{% else %}Practice is paused for today.{% endif %}
+ You can continue at <time class="local" datetime="{{ limit.until.isoformat() }}">{{ limit.until.strftime("%H:%M") }} UTC</time>.

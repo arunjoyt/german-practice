@@ -4,6 +4,7 @@ from typing import Protocol
 from uuid import UUID
 
 from german_practice.db import Answer, AnsweredTurn, Database
+from german_practice.limits import Limits, NoLimits
 from german_practice.llm import AICallFailed, QuestionOutput
 from german_practice.match import clean_input, find_match, match
 from german_practice.safe import SafePicker, starter_draft
@@ -48,11 +49,19 @@ class TutorProtocol(Protocol):
 
 
 class Practice:
-    def __init__(self, db: Database, starters: StarterBank, tutor: TutorProtocol, safe: SafePicker):
+    def __init__(
+        self,
+        db: Database,
+        starters: StarterBank,
+        tutor: TutorProtocol,
+        safe: SafePicker,
+        limits: Limits | NoLimits = NoLimits(),  # noqa: B008 - NoLimits has no state
+    ):
         self.db = db
         self.starters = starters
         self.tutor = tutor
         self.safe = safe
+        self.limits = limits  # NoLimits for the CLI and the evals (DESIGN-M4b §2.3)
 
     async def create_learner(self, learner_id: UUID | None = None) -> UUID:
         """Make a learner. With a learner_id that exists already, nothing changes."""
@@ -73,6 +82,8 @@ class Practice:
         return await self.next_question(learner_id)
 
     async def next_question(self, learner_id: UUID) -> QuestionCard:
+        """At a daily limit, raise LimitReached: also for an open turn, which the learner cannot answer then."""
+        await self.limits.check(learner_id)
         if turn := await self.db.open_turn(learner_id):
             return _card(turn)
         draft, call_ids = await self._new_question(learner_id)
@@ -81,6 +92,7 @@ class Practice:
     async def submit_answer(self, learner_id: UUID, turn_id: int, answer: str) -> Feedback:
         turn = await self._turn(learner_id, turn_id)
         if turn.is_open:
+            await self.limits.check(learner_id)
             answer = _valid_answer(clean_input(answer), turn)
             await self.db.save_answer(turn.id, await self._judge(turn, answer))
         # A repeated send, or a send that a different request saved first, gets the saved feedback.
@@ -89,6 +101,7 @@ class Practice:
     async def give_up(self, learner_id: UUID, turn_id: int) -> Feedback:
         turn = await self._turn(learner_id, turn_id)
         if turn.is_open:
+            await self.limits.check(learner_id)
             await self.db.save_answer(turn.id, Answer(None, "wrong", "gave_up", _first_accepted(turn), None))
         return await self._feedback(turn)
 
@@ -98,6 +111,7 @@ class Practice:
             raise Rejected("why? is only for a wrong answer with a correct answer")
         if saved := _saved_why(turn):
             return saved
+        await self.limits.check_why(turn.id)
         try:
             why = await self.tutor.why(turn)
         except AICallFailed as e:

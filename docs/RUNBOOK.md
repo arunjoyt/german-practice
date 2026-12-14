@@ -106,7 +106,7 @@ If you change `SESSION_KEY`, all browsers must sign in again.
 
 The server listens on `127.0.0.1` only. To use a different port, add `--port <port>`. The container uses `--host 0.0.0.0` (see "Deploy").
 
-The server stops if a value of "Set up Google sign-in" is not set.
+The server stops if a value of "Set up Google sign-in" is not set. It also stops if `DAILY_QUESTION_LIMIT` or `DAILY_COST_LIMIT_USD` is not set in `.env` (see "Deploy", "Settings"). On your computer, choose values that do not stop your own practice. The CLI does not use the limits.
 
 A browser with no sign-in sees the Sign in page. The first sign-in with a Google account makes a learner, and a later sign-in opens the same learner. "Log out" on the chat page makes the browser a visitor again. The sign-in stays for 30 days after the last visit.
 
@@ -124,6 +124,8 @@ The stub server shows the chat page with a stub tutor. The stub tutor makes no A
 3. Open `http://127.0.0.1:8001` in a browser.
 
 To use a different port, add `--port <port>`.
+
+To check the daily limits, add `--question-limit <number>`, for example `--question-limit 3`. The daily cost limit is then $1, or the value of `--cost-limit <US dollars>`. The stub tutor makes no AI call records, so its cost is 0.
 
 The stub server needs no Google client. "Continue with Google" signs in at once, with no call to Google.
 
@@ -400,9 +402,13 @@ The container reads all settings from environment variables. It reads no `.env` 
 | `SESSION_KEY` | Yes | The key that signs the sign-in cookie. |
 | `SECURE_COOKIE` | Yes, behind HTTPS | `true`: the browser sends the sign-in cookie over HTTPS only. The default is `false`. If the server listens on an address other than `127.0.0.1` and the value is not `true`, the server shows a warning when it starts. |
 | `FORWARDED_ALLOW_IPS` | Yes, behind a proxy | The addresses of the proxies that the app trusts for `X-Forwarded-Proto`. Without it, the app makes an `http://` callback URL, and Google sign-in fails. With `deploy/compose.yml`, the value is the gateway of its network, `172.30.0.1`. `*` trusts all addresses: it is safe only if nothing but the proxy can reach the app port. |
+| `DAILY_QUESTION_LIMIT` | Yes | The number of questions that one learner can answer in a day. An answer and "I don't know" each count as one question. |
+| `DAILY_COST_LIMIT_USD` | Yes | The AI cost in US dollars of all learners in a day. At the limit, practice stops until the next day. |
 | `LANGSMITH_TRACING`, `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT`, `LANGSMITH_ENDPOINT` | No | LangSmith tracing. See "Trace calls in LangSmith". |
 
-The server stops if a needed setting is not set.
+The server stops if a needed setting is not set. It also stops if a model in use has no price in `config/prices.toml`, because the daily cost limit needs the price.
+
+A day starts at 00:00 UTC for both limits. The app calculates the daily cost from the AI call records and the prices in `config/prices.toml`.
 
 The image has the Anthropic provider only. For other providers, build with `--build-arg PROVIDERS="anthropic openai"`.
 
@@ -445,10 +451,11 @@ To update, get the new code, then do step 3 again.
 Do these steps before test learners use the app.
 
 1. **Google sign-in:** in the Google client, add `https://<your address>/signin/google/callback` to "Authorized redirect URIs". Set the OAuth consent screen to "In production", so that any Google account can sign in. The app asks only for the account ID (scope `openid`).
-2. **AI provider spending limit:** set a hard monthly spending limit in the AI provider account (SPEC §9).
-3. **Trace retention:** in LangSmith, set the trace retention of the project in `LANGSMITH_PROJECT` to the same number of days as the privacy note. Do not upgrade traces to extended retention.
-4. **Backups:** back up the database every day to a place outside the server. Check one restore.
-5. **Secrets:** keep `deploy/app.env` and `deploy/.env` on the server only. Do not commit them.
+2. **Daily limits:** set `DAILY_QUESTION_LIMIT` and `DAILY_COST_LIMIT_USD` in `deploy/app.env`. The repository holds no values. Check that `config/prices.toml` has the current prices of the models in use.
+3. **AI provider spending limit:** set a hard monthly spending limit in the AI provider account (SPEC §9).
+4. **Trace retention:** in LangSmith, set the trace retention of the project in `LANGSMITH_PROJECT` to the same number of days as the privacy note. Do not upgrade traces to extended retention.
+5. **Backups:** back up the database every day to a place outside the server. Check one restore.
+6. **Secrets:** keep `deploy/app.env` and `deploy/.env` on the server only. Do not commit them.
 
 ## Troubleshooting
 

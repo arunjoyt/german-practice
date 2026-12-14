@@ -30,6 +30,8 @@ SETTINGS = {
     "SESSION_KEY": SESSION_KEY,
     "SECURE_COOKIE": "true",
     "LANGSMITH_TRACING": "false",
+    "DAILY_QUESTION_LIMIT": "50",
+    "DAILY_COST_LIMIT_USD": "1",
 }
 
 

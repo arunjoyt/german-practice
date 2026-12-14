@@ -21,10 +21,10 @@ from evals.baseline import (
     load_baseline,
 )
 from evals.ci import ResultsBranch, code_key
-from evals.cost import Prices
 from evals.dataset import DATASET
 from evals.report import report
 from evals.results import RowResult, RunInfo, write_results
+from german_practice.prices import Prices
 from tests.test_eval_ci import FILES, commit, git, make_repo
 
 PRICES = Prices("2026-12-04", {})

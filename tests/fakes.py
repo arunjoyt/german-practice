@@ -11,6 +11,7 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 from pydantic import PrivateAttr
 
 from german_practice.domain import AICallRecord
+from german_practice.limits import Limits, NoLimits
 from german_practice.llm import LLM, CallModel, QuestionOutput
 from german_practice.practice import Practice
 from german_practice.prompts import Prompt
@@ -109,9 +110,9 @@ def make_practice(db, starters, llm: LLM) -> Practice:
     return Practice(db, starters, Tutor(db, llm), SafePicker(db, starters))
 
 
-def stub_practice(db, starters, tutor) -> Practice:
+def stub_practice(db, starters, tutor, limits: Limits | None = None) -> Practice:
     """The real Practice around a stub tutor."""
-    return Practice(db, starters, tutor, SafePicker(db, starters))
+    return Practice(db, starters, tutor, SafePicker(db, starters), limits or NoLimits())
 
 
 def check(correct: bool, correct_answer: str, reason: str = "") -> CheckResult:

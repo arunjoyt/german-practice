@@ -11,6 +11,7 @@ from itsdangerous import TimestampSigner
 
 from german_practice.config import ROOT
 from german_practice.db import Answer, Database
+from german_practice.limits import Limits
 from german_practice.schemas import Question
 from german_practice.starter import StarterBank
 from german_practice.turns import Draft
@@ -135,15 +136,20 @@ async def chat(db, starters, learner):
     """An httpx client on the app, with the Practice of the test database, a stub tutor, and a fake Google.
 
     The client has the session cookie of learner_id. With learner_id=None, the client is a visitor.
+    With limits, Practice checks the daily limits.
     """
     clients: list[httpx.AsyncClient] = []
 
     def make(
-        learner_id: UUID | None = learner, google: FakeGoogle | None = None, secure_cookie: bool = False, **queued
+        learner_id: UUID | None = learner,
+        google: FakeGoogle | None = None,
+        secure_cookie: bool = False,
+        limits: Limits | None = None,
+        **queued,
     ) -> Chat:
         tutor, google = StubTutor(**queued), google or FakeGoogle()
         app = build_app(SESSION_KEY, secure_cookie=secure_cookie)
-        app.state.practice = stub_practice(db, starters, tutor)
+        app.state.practice = stub_practice(db, starters, tutor, limits)
         app.state.google = google.client()
         transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
         clients.append(httpx.AsyncClient(transport=transport, base_url="http://test"))

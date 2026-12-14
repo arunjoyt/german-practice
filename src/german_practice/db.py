@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import LiteralString
 from uuid import UUID, uuid4
@@ -175,6 +176,13 @@ class Database:
         )
         return row[0] if row else 0
 
+    async def answered_since(self, learner_id: UUID, start: datetime) -> int:
+        """Answers and "I don't know" both save an answered turn."""
+        row = await self._one(
+            "select count(*) from turns where learner_id = %s and answered_at >= %s", (learner_id, start)
+        )
+        return row[0] if row else 0
+
     async def has_turns(self, learner_id: UUID) -> bool:
         return await self._one("select 1 from turns where learner_id = %s limit 1", (learner_id,)) is not None
 
@@ -262,6 +270,16 @@ class Database:
             await cur.execute("select * from ai_calls where learner_id = %s order by id", (learner_id,))
             return await cur.fetchall()
 
+    async def why_calls(self, turn_id: int) -> int:
+        row = await self._one("select count(*) from ai_calls where turn_id = %s and kind = 'why'", (turn_id,))
+        return row[0] if row else 0
+
+    async def tokens_since(self, start: datetime, median_from: datetime) -> list[tuple[str, int, int]]:
+        """The model, input tokens, and output tokens of the AI calls since start, for each model (_TOKENS_SINCE)."""
+        async with self.pool.connection() as conn:
+            cur = await conn.execute(_TOKENS_SINCE, {"start": start, "median_from": median_from})
+            return await cur.fetchall()
+
     # Helpers -----------------------------------------------------------
 
     async def _turn(self, where: LiteralString, params: tuple) -> Turn | None:
@@ -338,4 +356,26 @@ where learner_id = %s and answered_at is not null
 group by topic
 order by max(seq) desc
 limit %s
+"""
+
+
+# The token counts of each model since start. A row with incomplete counts (#87) uses the larger of its own counts
+# and the median counts of the successful calls with the same kind and model.
+_TOKENS_SINCE = """
+with medians as (
+    select kind, model,
+           percentile_cont(0.5) within group (order by input_tokens) as input_tokens,
+           percentile_cont(0.5) within group (order by output_tokens) as output_tokens
+    from ai_calls
+    where outcome in ('ok', 'ok_repeated_topic') and usage_complete and created_at >= %(median_from)s
+    group by kind, model
+)
+select c.model,
+       sum(case when c.usage_complete then c.input_tokens
+                else greatest(c.input_tokens, coalesce(m.input_tokens, 0)) end)::bigint,
+       sum(case when c.usage_complete then c.output_tokens
+                else greatest(c.output_tokens, coalesce(m.output_tokens, 0)) end)::bigint
+from ai_calls c left join medians m using (kind, model)
+where c.created_at >= %(start)s
+group by c.model
 """

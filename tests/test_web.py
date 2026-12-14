@@ -309,7 +309,14 @@ async def test_static_files_are_served(chat):
 async def test_start_sets_up_sign_in_and_makes_no_learner(db):
     model = CallConfig(model="anthropic:claude-haiku-5-5")
     settings = Settings(
-        database_url=TEST_DB, check=model, question=model, why=model, google_client_id="id", session_key="key"
+        database_url=TEST_DB,
+        check=model,
+        question=model,
+        why=model,
+        google_client_id="id",
+        session_key="key",
+        daily_question_limit=50,
+        daily_cost_limit_usd=1.0,
     )
     app = create_app(settings)
     async with app.router.lifespan_context(app):

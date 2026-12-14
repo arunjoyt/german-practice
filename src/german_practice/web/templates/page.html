@@ -18,6 +18,12 @@
     <div id="history">{% include "_history.html" %}</div>
     <p class="bubble tutor">Hallo! Here is a question for you.</p>
     {% include "_card.html" %}
+    {# `stop`, not `limit`: the "why?" area in the history reads `limit`. #}
+    {% elif stop and history is defined %}
+    <div id="history">{% include "_history.html" %}</div>
+    {% with limit = stop %}{% include "_stop.html" %}{% endwith %}
+    {% elif stop %}
+    <p class="message" role="alert">{% with limit = stop %}{% include "_limit.html" %}{% endwith %}</p>
     {% else %}
     <p class="message" role="alert">{{ message }}</p>
     {% endif %}
@@ -34,12 +40,19 @@
       fromBottom = e.target.matches?.(".older") ? height() - window.scrollY : null;
       stay = Boolean(e.target.closest?.(".why"));
     });
+    // A time of a daily limit comes in UTC. Show it in the time zone of the browser (DESIGN-M4b §2.3).
+    const localTimes = () => document.querySelectorAll("time.local").forEach(t => {
+      t.textContent = new Date(t.dateTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      t.classList.remove("local");
+    });
     document.addEventListener("htmx:after:settle", () => {
+      localTimes();
       if (fromBottom !== null) window.scrollTo(0, height() - fromBottom);
       else if (!stay) window.scrollTo(0, height());
       fromBottom = null;
       stay = false;
     });
+    localTimes();
     window.scrollTo(0, height());
   </script>
 </body>

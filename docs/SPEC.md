@@ -1,6 +1,6 @@
 # German Practice: Product Spec
 
-Status: Draft v1.27 (2026-12-13)
+Status: Draft v1.28 (2026-12-14)
 
 This is a high-level product document. It describes what the app does and why. A separate technical design will describe how.
 
@@ -246,7 +246,7 @@ The newest turn is at the bottom of the chat. Older turns load when the learner 
 ## 9. Privacy, safety, and cost
 
 - Only learners can use the tutor. Visitors never cause AI calls.
-- There are usage limits per learner per hour and per day. When a learner reaches a limit, practice stops and the app shows when the learner can continue, for example "You can continue at 15:00."
+- Each learner can answer a fixed number of questions a day. "I don't know" counts as an answer. When a learner reaches the limit, practice stops and the app shows when the learner can continue, for example "You answered 50 questions today. You can continue at 01:00."
 - There is a daily limit on AI cost for all learners together. When the app reaches it, the app shows safe questions (section 7.1) with no tutor checks, and a short message. An answer that does not match an accepted answer exactly is not checked. The app shows "One correct answer: …" and the fixed reason if one exists, but it does not say that the answer is wrong. A free write answer is not checked either. The app shows a short message that the tutor cannot check free writing now, with no correct answer. An answer that is not checked does not make a mistake topic and does not count as correct in a milestone. Under the limit, the app prefers fill-the-gap questions, because they have fewer correct answers than translate questions.
 - The AI provider account has a hard monthly spending limit.
 - The app never shows the correct answer before the learner answers.
@@ -308,6 +308,7 @@ A margin in points is a difference in percentage points. These are starting valu
 2. Topics: if topic labels drift, do we add a fixed list of topics?
 3. Question bank: if the result of evaluation 3 is below its target, do we add a reviewed question bank for common topics?
 4. Google only: do we need a sign-in method for learners without a Google account?
+5. Safe questions and the daily question limit: under the daily cost limit, does an answer to a safe question count toward the daily question limit of the learner? (M6.)
 
 ## 13. Milestones
 
@@ -316,6 +317,6 @@ A margin in points is a difference in percentage points. These are starting valu
 3. **M2b, Teacher labels and blocking:** answer checks (evaluation 1), and the AI judge for evaluations 2, 3, and 4, tested against sets that a teacher labeled. The duplicate topics judge (evaluation 9) scores the runs. The lesson judge and the tool call judge do not score the runs yet. The automatic check starts to block changes. Improve the tutor until the section 11 targets that do not need real learners are close. M2b starts when a teacher is available.
 4. **M3, Chat page:** chat with a text-input question card and "why?". One test user.
 5. **M4, Sign-in:** Google sign-in and the Sign in page.
-6. **M4b, Test launch:** the app on a server, for a small group of test learners. The team gives the address only to these learners. Any Google account can sign in. Usage limits, a daily cost limit that stops practice, the privacy note, and trace retention.
+6. **M4b, Test launch:** the app on a server, for a small group of test learners. The team gives the address only to these learners. Any Google account can sign in. A daily question limit, a daily cost limit that stops practice, the privacy note, and trace retention.
 7. **M5, Accounts:** settings.
 8. **M6, Beta launch:** safe questions under the daily cost limit, live quality checks, speed (evaluation 11), launch to 50 test learners. Run evaluation 10 with 30 of them.

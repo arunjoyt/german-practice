@@ -9,7 +9,7 @@ import psycopg
 import pytest
 from itsdangerous import TimestampSigner
 
-from german_practice.config import ROOT
+from german_practice.config import ROOT, CallConfig, Settings
 from german_practice.db import Answer, Database
 from german_practice.limits import Limits
 from german_practice.schemas import Question
@@ -23,7 +23,14 @@ from tests.fakes import StubTutor, stub_practice
 pytest_plugins = ["tests.run_log"]
 
 SESSION_KEY = "test-session-key"
+RETENTION_DAYS = 14  # the days of the privacy note in the tests
 TEST_DB = os.environ.get("TEST_DATABASE_URL", "postgresql://german:german@127.0.0.1:5433/german_practice_test")
+
+
+def settings(model: str = "anthropic:claude-haiku-5-5", **fields) -> Settings:
+    """Settings with one model for all calls and no environment."""
+    call = CallConfig(model=model)
+    return Settings(database_url="", check=call, question=call, why=call, **fields)
 
 
 @pytest.fixture(scope="session")
@@ -148,7 +155,7 @@ async def chat(db, starters, learner):
         **queued,
     ) -> Chat:
         tutor, google = StubTutor(**queued), google or FakeGoogle()
-        app = build_app(SESSION_KEY, secure_cookie=secure_cookie)
+        app = build_app(SESSION_KEY, secure_cookie=secure_cookie, trace_retention_days=RETENTION_DAYS)
         app.state.practice = stub_practice(db, starters, tutor, limits)
         app.state.google = google.client()
         transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)

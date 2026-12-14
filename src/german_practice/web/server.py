@@ -37,11 +37,18 @@ def create_app(settings: Settings) -> FastAPI:
             app.state.google = GoogleSignIn(settings.google_client_id, settings.google_client_secret)
             yield
 
-    return build_app(settings.session_key, lifespan, secure_cookie=settings.secure_cookie)
+    return build_app(
+        settings.session_key,
+        lifespan,
+        secure_cookie=settings.secure_cookie,
+        trace_retention_days=settings.require_retention(),
+    )
 
 
-def build_app(session_key: str, lifespan=None, *, secure_cookie: bool = False) -> FastAPI:
+def build_app(session_key: str, lifespan=None, *, trace_retention_days: int, secure_cookie: bool = False) -> FastAPI:
     """The routes, the session cookie, and the static files. The caller puts `practice` and `google` in app.state.
+
+    The Sign in page shows trace_retention_days in the privacy note (DESIGN-M4b §2.4).
 
     The session is a signed cookie with no server record (ADR 0013). It holds the learner ID and, during a
     sign-in, the Authlib state. "Lax" sends it when Google sends the browser back, but not with a POST from
@@ -49,6 +56,7 @@ def build_app(session_key: str, lifespan=None, *, secure_cookie: bool = False) -
     http://127.0.0.1 the cookie has no "secure" flag (DESIGN-M4 §1).
     """
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.trace_retention_days = trace_retention_days
     app.add_middleware(
         SessionMiddleware,
         secret_key=session_key,
@@ -74,6 +82,7 @@ def run() -> None:
     settings.require_keys()
     settings.require_sign_in()
     settings.require_limits()
+    settings.require_retention()
     if warning := cookie_warning(args.host, settings.secure_cookie):
         print(warning, file=sys.stderr)
     # uvicorn reads FORWARDED_ALLOW_IPS: the proxies whose X-Forwarded-Proto and X-Forwarded-For it trusts.

@@ -68,4 +68,6 @@ def callback_url(request: Request) -> str:
 
 
 def signin(request: Request, error: str | None = None, status: int = 200) -> HTMLResponse:
-    return templates.TemplateResponse(request, "signin.html", {"error": error}, status)
+    """The Sign in page with the privacy note (DESIGN-M4b §2.4), and an error if a sign-in failed."""
+    days = request.app.state.trace_retention_days
+    return templates.TemplateResponse(request, "signin.html", {"error": error, "retention_days": days}, status)

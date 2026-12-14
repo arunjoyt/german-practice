@@ -68,6 +68,8 @@ def session_learner(request: Request) -> UUID | None:
 
 
 LearnerDep = Annotated[UUID, Depends(current_learner)]
+# The header shows the learner ID of the session only, never an ID from the URL (DESIGN-M4b §1, item 7).
+templates.env.globals["session_learner"] = session_learner
 
 
 @router.get("/", response_class=HTMLResponse)

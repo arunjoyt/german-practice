@@ -45,6 +45,18 @@ async def test_page_shows_greeting_and_open_card_without_answers(chat, db, learn
     assert c.tutor.total_calls == 0
 
 
+async def test_page_shows_the_learner_id_in_a_closed_box(chat, learner):
+    """DESIGN-M4b §1, item 7: the learner sends the ID with a problem report or a deletion request."""
+    html = (await chat().http.get("/")).text
+    box = re.search(r'<details class="learner-id">(.*?)</details>', html, re.S)
+    assert box and "<summary>Your ID</summary>" in box.group(1) and f"<code>{learner}</code>" in box.group(1)
+
+
+async def test_message_page_shows_the_learner_id(chat, learner):
+    r = await chat().http.get("/not-a-page")
+    assert r.status_code == 404 and str(learner) in r.text
+
+
 async def test_page_of_a_new_learner_shows_a_starter_question(chat):
     c = chat()
     r = await c.http.get("/")
@@ -317,6 +329,7 @@ async def test_start_sets_up_sign_in_and_makes_no_learner(db):
         session_key="key",
         daily_question_limit=50,
         daily_cost_limit_usd=1.0,
+        trace_retention_days=14,
     )
     app = create_app(settings)
     async with app.router.lifespan_context(app):

@@ -11,7 +11,22 @@
       hx-on:htmx:response:error="if (event.detail.ctx.response.status >= 500 && event.detail.ctx.response.status !== 503) document.getElementById('offline').hidden = false">
   <header>
     <h1>German Practice</h1>
-    <form method="post" action="/logout"><button type="submit" class="logout">Log out</button></form>
+    <div class="account">
+      {% set learner_id = session_learner(request) %}
+      {% if learner_id %}
+      <details class="learner-id">
+        <summary>Your ID</summary>
+        <div class="learner-id-box">
+          <div class="learner-id-row">
+            <code>{{ learner_id }}</code>
+            <button type="button" class="copy" onclick="copyId(this)">Copy</button>
+          </div>
+          <p>Send this ID with a problem report or a request to delete your account.</p>
+        </div>
+      </details>
+      {% endif %}
+      <form method="post" action="/logout"><button type="submit" class="logout">Log out</button></form>
+    </div>
   </header>
   <main id="chat">
     {% if card %}
@@ -54,6 +69,15 @@
     });
     localTimes();
     window.scrollTo(0, height());
+    // Copy the learner ID (DESIGN-M4b §1, item 7). The clipboard needs HTTPS or localhost.
+    // If the copy fails, select the ID, so that the learner can copy it by hand.
+    function copyId(button) {
+      const id = button.previousElementSibling;
+      navigator.clipboard.writeText(id.textContent).then(() => {
+        button.textContent = "Copied";
+        setTimeout(() => { button.textContent = "Copy"; }, 2000);
+      }, () => getSelection().selectAllChildren(id));
+    }
   </script>
 </body>
 </html>

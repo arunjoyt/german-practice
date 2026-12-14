@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 
 from german_practice.web.routes import LEARNER_KEY
-from tests.conftest import add_open_turn, counts, session_cookie
+from tests.conftest import RETENTION_DAYS, add_open_turn, counts, session_cookie
 from tests.fake_google import CLIENT_ID, OTHER_KEY, FakeGoogle
 
 FRAGMENTS = [
@@ -86,6 +86,16 @@ async def test_bad_session_is_a_visitor(visitor, learner, cookie):
     assert (await c.http.get("/")).status_code == 303
 
 
+async def test_after_log_out_no_page_shows_the_learner_id(visitor, db):
+    c = visitor()
+    await sign_in(c)
+    [(learner_id, _, _)] = await google_learners(db)
+    await c.http.post("/logout")
+    for path in ("/signin", "/not-a-page"):
+        r = await c.http.get(path)
+        assert str(learner_id) not in r.text and "Your ID" not in r.text
+
+
 # The Sign in page and Google sign-in (DESIGN-M4 §2.2)
 
 
@@ -93,6 +103,29 @@ async def test_sign_in_page_has_only_the_google_button(visitor):
     r = await visitor().http.get("/signin")
     assert r.status_code == 200 and "Continue with Google" in r.text and 'href="/signin/google"' in r.text
     assert "/logout" not in r.text
+
+
+def text(html: str) -> str:
+    """The HTML with each run of white space as one space."""
+    return " ".join(html.split())
+
+
+PRIVACY_NOTE = (
+    "Your answers go to an AI provider, so that the tutor can check them. A tracing service keeps them for"
+    f" {RETENTION_DAYS} days, for quality checks. The app asks Google only for an account ID, not for your"
+    " name or email."
+)
+
+
+async def test_sign_in_page_shows_the_privacy_note(visitor):
+    """DESIGN-M4b §2.4: the note gives the days of the trace retention setting."""
+    r = await visitor().http.get("/signin")
+    assert r.status_code == 200 and PRIVACY_NOTE in text(r.text)
+
+
+async def test_sign_in_page_with_an_error_shows_the_privacy_note(visitor):
+    r = await visitor(google=FakeGoogle(down=True)).http.get("/signin/google")
+    assert r.status_code == 502 and PRIVACY_NOTE in text(r.text)
 
 
 async def test_sign_in_page_sends_a_learner_to_the_chat(chat):
@@ -146,6 +179,17 @@ async def test_two_accounts_see_only_their_own_turns(visitor, db):
     assert "Annas Frage" not in (await ben.http.get("/")).text
     r = await ben.http.post(f"/turns/{turn.id}/answer", data={"answer": "bin"})
     assert r.status_code == 404 and (await db.get_turn(ids["anna"], turn.id)).is_open
+
+
+async def test_each_learner_sees_only_their_own_id(visitor, db):
+    """DESIGN-M4b §1, item 7: the page shows the learner ID of the session."""
+    anna, ben = visitor(google=FakeGoogle("anna")), visitor(google=FakeGoogle("ben"))
+    await sign_in(anna)
+    await sign_in(ben)
+    ids = {account: str(learner_id) for learner_id, account, _ in await google_learners(db)}
+    anna_page, ben_page = (await anna.http.get("/")).text, (await ben.http.get("/")).text
+    assert ids["anna"] in anna_page and ids["ben"] not in anna_page
+    assert ids["ben"] in ben_page and ids["anna"] not in ben_page
 
 
 # Sign-in that fails (DESIGN-M4 §6)

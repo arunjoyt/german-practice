@@ -54,11 +54,27 @@ header {
 }
 header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 header form { margin: 0; }
-.logout {
+.logout, .learner-id summary {
   min-height: 44px; border: 0; border-radius: 8px; padding: 0 12px;
   background: transparent; color: var(--muted); font-size: 14px;
 }
-.logout:hover { color: var(--text); }
+.logout:hover, .learner-id summary:hover, .learner-id[open] summary { color: var(--text); }
+.account { display: flex; align-items: center; gap: 4px; position: relative; }
+.learner-id summary { display: flex; align-items: center; cursor: pointer; list-style: none; }
+.learner-id summary::-webkit-details-marker { display: none; }
+.learner-id-box {
+  position: absolute; right: 0; top: 48px; width: min(320px, calc(100vw - 48px));
+  display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow);
+  font-size: 14px; line-height: 20px; color: var(--muted);
+}
+.learner-id-row { display: flex; align-items: center; gap: 8px; }
+.learner-id-box code { flex: 1; color: var(--text); font-size: 13px; overflow-wrap: anywhere; user-select: all; }
+.copy {
+  min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px;
+  background: transparent; color: var(--text); font-size: 13px;
+}
+.copy:hover { border-color: var(--muted); }
 header h1 { margin: 0; font-family: var(--serif); font-size: 18px; line-height: 24px; font-weight: 500; }
 
 main {
@@ -171,3 +187,8 @@ button:disabled { opacity: 0.45; cursor: default; }
   font-weight: 600; text-decoration: none; box-shadow: var(--shadow);
 }
 .google:hover { filter: brightness(1.08); }
+.privacy {
+  margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line);
+  color: var(--muted); font-size: 14px; line-height: 20px;
+}
+.privacy h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--text); }

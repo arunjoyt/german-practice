@@ -23,7 +23,7 @@ from german_practice.prices import Prices
 from german_practice.schemas import CheckResult, WhyResult
 from german_practice.starter import StarterBank
 from german_practice.web.server import HOST, build_app
-from tests.conftest import SESSION_KEY, TEST_DB, question
+from tests.conftest import RETENTION_DAYS, SESSION_KEY, TEST_DB, question
 from tests.fake_google import FakeGoogle
 from tests.fakes import stub_practice
 
@@ -62,7 +62,7 @@ def stub_app(tutor, base_url: str, account: str | None = None, limits: tuple[int
     With limits (questions, US dollars), Practice checks the daily limits (DESIGN-M4b §2.3).
     """
     google = FakeGoogle(account or f"stub-{uuid4()}", authorize_url=f"{base_url}/fake-google/authorize")
-    app = build_app(SESSION_KEY, stub_lifespan(tutor, google, limits))
+    app = build_app(SESSION_KEY, stub_lifespan(tutor, google, limits), trace_retention_days=RETENTION_DAYS)
     app.add_api_route("/fake-google/authorize", google.authorize_page)
     return app
 

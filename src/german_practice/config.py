@@ -36,6 +36,7 @@ class Settings:
     secure_cookie: bool = False  # true behind HTTPS (DESIGN-M4b §2.2)
     daily_question_limit: int | None = None  # the web server needs both limits (DESIGN-M4b §2.3)
     daily_cost_limit_usd: float | None = None
+    trace_retention_days: int | None = None  # the days in the privacy note (DESIGN-M4b §2.4)
     prompts_dir: Path = ROOT / "prompts"
     starter_path: Path = ROOT / "data" / "starter_questions.yaml"
     prices_path: Path = PRICES_FILE
@@ -55,6 +56,7 @@ class Settings:
             secure_cookie=_flag("SECURE_COOKIE"),
             daily_question_limit=_whole("DAILY_QUESTION_LIMIT"),
             daily_cost_limit_usd=_positive("DAILY_COST_LIMIT_USD"),
+            trace_retention_days=_whole("TRACE_RETENTION_DAYS"),
         )
 
     def missing_keys(self) -> list[str]:
@@ -90,6 +92,15 @@ class Settings:
         if unpriced := prices.missing([c.model for c in (self.check, self.question, self.why)]):
             raise SystemExit(f"No price in {self.prices_path.name}: {', '.join(unpriced)}.")
         return prices
+
+    def require_retention(self) -> int:
+        """The days of the privacy note. The web server stops if it is not set (DESIGN-M4b §2.4, §2.5).
+
+        The repository holds no value: the operator sets the same days as the trace retention in the tracing service.
+        """
+        if self.trace_retention_days is None:
+            raise SystemExit('Not set: TRACE_RETENTION_DAYS. See docs/RUNBOOK.md, "Deploy".')
+        return self.trace_retention_days
 
 
 def _whole(env_name: str) -> int | None:

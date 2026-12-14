@@ -5,12 +5,12 @@ from uuid import uuid4
 
 import pytest
 
-from german_practice.config import CallConfig, Settings
+from german_practice.config import Settings
 from german_practice.domain import AICallRecord
 from german_practice.limits import WHY_ATTEMPTS, LimitReached, Limits, WhyLimitReached
 from german_practice.prices import MILLION, Prices
 from german_practice.schemas import WhyResult
-from tests.conftest import add_answers, add_open_turn, add_turn
+from tests.conftest import add_answers, add_open_turn, add_turn, settings
 from tests.fakes import StubTutor, check, stub_practice
 
 PRICES = Prices("2026-12-14", {"cheap": {"input": 1.0, "output": 2.0}, "dear": {"input": 3.0, "output": 10.0}})
@@ -306,11 +306,6 @@ def test_a_bad_limit_value_stops_the_app(monkeypatch, name, value):
     monkeypatch.setenv(name, value)
     with pytest.raises(SystemExit, match=name):
         Settings.from_env()
-
-
-def settings(model: str = "anthropic:claude-haiku-5-5", **limits) -> Settings:
-    call = CallConfig(model=model)
-    return Settings(database_url="", check=call, question=call, why=call, **limits)
 
 
 def test_the_web_server_needs_both_limits():

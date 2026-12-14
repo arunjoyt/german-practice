@@ -15,6 +15,12 @@
     <p class="message error" role="alert">{{ error }}</p>
     {% endif %}
     <a class="google" href="/signin/google">Continue with Google</a>
+    <section class="privacy" aria-labelledby="privacy">
+      <h3 id="privacy">Privacy</h3>
+      <p>Your answers go to an AI provider, so that the tutor can check them. A tracing service keeps them for
+        {{ retention_days }} days, for quality checks. The app asks Google only for an account ID, not for your
+        name or email.</p>
+    </section>
   </main>
 </body>
 </html>

@@ -32,6 +32,7 @@ SETTINGS = {
     "LANGSMITH_TRACING": "false",
     "DAILY_QUESTION_LIMIT": "50",
     "DAILY_COST_LIMIT_USD": "1",
+    "TRACE_RETENTION_DAYS": "14",
 }
 
 

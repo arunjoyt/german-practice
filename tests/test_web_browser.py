@@ -3,6 +3,7 @@
 The server runs in a thread with its own event loop and its own database pool.
 """
 
+import re
 import socket
 import threading
 import time
@@ -230,9 +231,18 @@ async def test_visitor_signs_in_and_logs_out(visitor, server, tutor):
     t = tutor()
     await visitor.goto(server.url)
     await expect(visitor).to_have_url(f"{server.url}/signin")
+    await expect(visitor.get_by_role("region", name="Privacy")).to_contain_text("keeps them for 14 days")
     await visitor.get_by_role("link", name="Continue with Google").click()
     await expect(visitor).to_have_url(f"{server.url}/")
     await expect(visitor.get_by_label("Your answer")).to_be_editable()  # a starter question, with no AI call
+    learner_id = visitor.locator(".learner-id code")
+    await expect(learner_id).to_be_hidden()
+    await visitor.get_by_text("Your ID").click()
+    await expect(learner_id).to_have_text(re.compile(r"^[0-9a-f-]{36}$"))
+    await visitor.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    await visitor.get_by_role("button", name="Copy").click()
+    await expect(visitor.get_by_role("button", name="Copied")).to_be_visible()
+    assert await visitor.evaluate("navigator.clipboard.readText()") == await learner_id.text_content()
     await visitor.get_by_role("button", name="Log out").click()
     await expect(visitor).to_have_url(f"{server.url}/signin")
     await visitor.goto(server.url)

@@ -106,7 +106,7 @@ If you change `SESSION_KEY`, all browsers must sign in again.
 
 The server listens on `127.0.0.1` only. To use a different port, add `--port <port>`. The container uses `--host 0.0.0.0` (see "Deploy").
 
-The server stops if a value of "Set up Google sign-in" is not set. It also stops if `DAILY_QUESTION_LIMIT` or `DAILY_COST_LIMIT_USD` is not set in `.env` (see "Deploy", "Settings"). On your computer, choose values that do not stop your own practice. The CLI does not use the limits.
+The server stops if a value of "Set up Google sign-in" is not set. It also stops if `DAILY_QUESTION_LIMIT`, `DAILY_COST_LIMIT_USD`, or `TRACE_RETENTION_DAYS` is not set in `.env` (see "Deploy", "Settings"). On your computer, choose limit values that do not stop your own practice. The CLI does not use these settings.
 
 A browser with no sign-in sees the Sign in page. The first sign-in with a Google account makes a learner, and a later sign-in opens the same learner. "Log out" on the chat page makes the browser a visitor again. The sign-in stays for 30 days after the last visit.
 
@@ -404,6 +404,7 @@ The container reads all settings from environment variables. It reads no `.env` 
 | `FORWARDED_ALLOW_IPS` | Yes, behind a proxy | The addresses of the proxies that the app trusts for `X-Forwarded-Proto`. Without it, the app makes an `http://` callback URL, and Google sign-in fails. With `deploy/compose.yml`, the value is the gateway of its network, `172.30.0.1`. `*` trusts all addresses: it is safe only if nothing but the proxy can reach the app port. |
 | `DAILY_QUESTION_LIMIT` | Yes | The number of questions that one learner can answer in a day. An answer and "I don't know" each count as one question. |
 | `DAILY_COST_LIMIT_USD` | Yes | The AI cost in US dollars of all learners in a day. At the limit, practice stops until the next day. |
+| `TRACE_RETENTION_DAYS` | Yes | The number of days in the privacy note of the Sign in page. It must be the same as the trace retention in the tracing service. On LangSmith Cloud, use `14`: base retention is 14 days, and you cannot change it. |
 | `LANGSMITH_TRACING`, `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT`, `LANGSMITH_ENDPOINT` | No | LangSmith tracing. See "Trace calls in LangSmith". |
 
 The server stops if a needed setting is not set. It also stops if a model in use has no price in `config/prices.toml`, because the daily cost limit needs the price.
@@ -453,7 +454,12 @@ Do these steps before test learners use the app.
 1. **Google sign-in:** in the Google client, add `https://<your address>/signin/google/callback` to "Authorized redirect URIs". Set the OAuth consent screen to "In production", so that any Google account can sign in. The app asks only for the account ID (scope `openid`).
 2. **Daily limits:** set `DAILY_QUESTION_LIMIT` and `DAILY_COST_LIMIT_USD` in `deploy/app.env`. The repository holds no values. Check that `config/prices.toml` has the current prices of the models in use.
 3. **AI provider spending limit:** set a hard monthly spending limit in the AI provider account (SPEC §9).
-4. **Trace retention:** in LangSmith, set the trace retention of the project in `LANGSMITH_PROJECT` to the same number of days as the privacy note. Do not upgrade traces to extended retention.
+4. **Trace retention:** the privacy note says that the tracing service keeps answers for `TRACE_RETENTION_DAYS` days. Make this true in LangSmith:
+   - Use a separate project (in the UI, an "agent environment") for the deployment in `LANGSMITH_PROJECT`. Do not use the project of the evals.
+   - Set the retention of the project to Base. On LangSmith Cloud, base retention is 14 days, so set `TRACE_RETENTION_DAYS=14`. On a self-hosted LangSmith, use its short-lived TTL.
+   - Do not upgrade traces to extended retention. Do not add the traces to an annotation queue: this upgrades them by default. Turn off "Extend Data Retention" in each automation rule and online evaluator of the project.
+   - Do not add the traces to a dataset. A dataset keeps its data until you delete it.
+   - On an Enterprise plan, turn on "Disable Extended Trace Retention" for the workspace.
 5. **Backups:** back up the database every day to a place outside the server. Check one restore.
 6. **Secrets:** keep `deploy/app.env` and `deploy/.env` on the server only. Do not commit them.
 

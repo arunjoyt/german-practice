@@ -16,7 +16,6 @@ from evals.ai_learner import LearnerConfig, LearnerFactory
 from evals.baseline import Baseline, BaselineMark, check_main, choose_baseline, list_baselines, load_baseline
 from evals.candidates import SPLITS, LabelFileError, add_candidates, fetch_question_calls
 from evals.ci import Post, run_key
-from evals.cost import Prices
 from evals.judge_check import DatasetNotReady, JudgeCheck, LabeledSet, write_check
 from evals.judge_report import JudgeReport
 from evals.judges import SPECS, JudgeConfig, load_judges
@@ -26,6 +25,7 @@ from evals.run_judges import JUDGE, RunJudges, judge_state
 from evals.runner import SUITES, Run, eval_database_url
 from german_practice.app import open_practice
 from german_practice.config import PROVIDER_KEYS, ROOT, Settings
+from german_practice.prices import Prices
 from german_practice.prompts import Prompts
 
 KINDS = ("check", "question", "why")

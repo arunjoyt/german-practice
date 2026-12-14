@@ -23,10 +23,10 @@ from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from evals.agreement import Agreement, item_agreement, pair_agreement, pairs
 from evals.candidates import LABEL_FIELDS, SPLITS, LabelFile
-from evals.cost import Prices
 from evals.dataset import sync_examples
 from evals.judges import LABELS_DIR, SPECS, Judge
 from evals.results import RESULTS_DIR
+from german_practice.prices import Prices
 
 MAX_CONCURRENCY = 4
 # LangSmith can show a change to a dataset a short time after the change. Wait this long for it.

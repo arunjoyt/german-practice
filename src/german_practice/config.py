@@ -5,6 +5,8 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from german_practice.prices import PRICES_FILE, Prices
+
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MODEL = "anthropic:claude-haiku-5-5"
 DEFAULT_DB = "postgresql://german:german@127.0.0.1:5433/german_practice"
@@ -32,8 +34,11 @@ class Settings:
     google_client_secret: str = field(default="", repr=False)
     session_key: str = field(default="", repr=False)
     secure_cookie: bool = False  # true behind HTTPS (DESIGN-M4b §2.2)
+    daily_question_limit: int | None = None  # the web server needs both limits (DESIGN-M4b §2.3)
+    daily_cost_limit_usd: float | None = None
     prompts_dir: Path = ROOT / "prompts"
     starter_path: Path = ROOT / "data" / "starter_questions.yaml"
+    prices_path: Path = PRICES_FILE
     migrations_dir: Path = ROOT / "migrations"
 
     @classmethod
@@ -48,6 +53,8 @@ class Settings:
             google_client_secret=os.environ.get("GOOGLE_CLIENT_SECRET", ""),
             session_key=os.environ.get("SESSION_KEY", ""),
             secure_cookie=_flag("SECURE_COOKIE"),
+            daily_question_limit=_whole("DAILY_QUESTION_LIMIT"),
+            daily_cost_limit_usd=_positive("DAILY_COST_LIMIT_USD"),
         )
 
     def missing_keys(self) -> list[str]:
@@ -70,6 +77,41 @@ class Settings:
         }
         if missing := [name for name, value in keys.items() if not value]:
             raise SystemExit(f"Not set: {', '.join(missing)}. See .env.example and docs/RUNBOOK.md.")
+
+    def require_limits(self) -> Prices:
+        """Stop the web server if a limit is not set, or if a model in use has no price (DESIGN-M4b §2.3).
+
+        The repository holds no limit values. The CLI and the evals do not use the limits.
+        """
+        limits = {"DAILY_QUESTION_LIMIT": self.daily_question_limit, "DAILY_COST_LIMIT_USD": self.daily_cost_limit_usd}
+        if missing := [name for name, value in limits.items() if value is None]:
+            raise SystemExit(f'Not set: {", ".join(missing)}. See docs/RUNBOOK.md, "Deploy".')
+        prices = Prices.load(self.prices_path)
+        if unpriced := prices.missing([c.model for c in (self.check, self.question, self.why)]):
+            raise SystemExit(f"No price in {self.prices_path.name}: {', '.join(unpriced)}.")
+        return prices
+
+
+def _whole(env_name: str) -> int | None:
+    """A whole number above 0, or None when not set. Any other value stops the app."""
+    number = _positive(env_name)
+    if number is not None and not number.is_integer():
+        raise SystemExit(f"{env_name} must be a whole number above 0, not {os.environ[env_name]!r}.")
+    return None if number is None else int(number)
+
+
+def _positive(env_name: str) -> float | None:
+    """A number above 0, or None when not set. Any other value stops the app."""
+    value = os.environ.get(env_name, "").strip()
+    if not value:
+        return None
+    try:
+        number = float(value)
+    except ValueError:
+        number = 0.0
+    if not 0 < number < float("inf"):
+        raise SystemExit(f"{env_name} must be a number above 0, not {value!r}.")
+    return number
 
 
 def _flag(env_name: str) -> bool:

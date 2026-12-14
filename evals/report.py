@@ -3,11 +3,12 @@
 from pathlib import Path
 
 from evals.baseline import comparison_url
-from evals.cost import KindStats, Prices, kind_stats, learner_calls, total_cost
+from evals.cost import KindStats, kind_stats, learner_calls, total_cost
 from evals.counts import Counts
 from evals.duplicates import JUDGE, JUDGE_METRICS, removed_labels
 from evals.metrics import METRICS, Metric, Ratio, Summary, Transcript
 from evals.results import RowResult, RunInfo
+from german_practice.prices import Prices
 
 # The raw results of the baseline, from evals.baseline.load_baseline. None when they are not found.
 BaselineResults = tuple[RunInfo, list[RowResult]] | None

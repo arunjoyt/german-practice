@@ -8,7 +8,6 @@ import json
 import pytest
 
 from evals.ai_learner import LearnerConfig, LearnerFactory
-from evals.cost import Prices
 from evals.learners import RULE_WRONG_UNTIL, AiPersona, Persona
 from evals.metrics import answered_turns
 from evals.report import write_report
@@ -16,6 +15,7 @@ from evals.results import RowResult, RunInfo, load_results, write_results
 from evals.runner import ScenarioPlayer, eval_database_url
 from evals.scenarios import Scenario
 from german_practice.app import App
+from german_practice.prices import Prices
 from german_practice.prompts import Prompt
 from german_practice.records import Records
 from tests.fakes import FakeModel, call, make_llm, make_practice, reply

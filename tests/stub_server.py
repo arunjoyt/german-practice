@@ -17,7 +17,9 @@ from fastapi import FastAPI
 
 from german_practice.config import Settings
 from german_practice.db import Database
+from german_practice.limits import Limits
 from german_practice.llm import QuestionOutput
+from german_practice.prices import Prices
 from german_practice.schemas import CheckResult, WhyResult
 from german_practice.starter import StarterBank
 from german_practice.web.server import HOST, build_app
@@ -53,18 +55,19 @@ class LoopTutor:
         return QuestionOutput(question=question(**next(self._questions)), call_id=uuid4())
 
 
-def stub_app(tutor, base_url: str, account: str | None = None) -> FastAPI:
+def stub_app(tutor, base_url: str, account: str | None = None, limits: tuple[int, float] | None = None) -> FastAPI:
     """The app with the test database, the given tutor, and a fake Google whose Google page is on this server.
 
     Without an account, each start has a new account, so the first sign-in after a start makes a new learner.
+    With limits (questions, US dollars), Practice checks the daily limits (DESIGN-M4b §2.3).
     """
     google = FakeGoogle(account or f"stub-{uuid4()}", authorize_url=f"{base_url}/fake-google/authorize")
-    app = build_app(SESSION_KEY, stub_lifespan(tutor, google))
+    app = build_app(SESSION_KEY, stub_lifespan(tutor, google, limits))
     app.add_api_route("/fake-google/authorize", google.authorize_page)
     return app
 
 
-def stub_lifespan(tutor, google: FakeGoogle):
+def stub_lifespan(tutor, google: FakeGoogle, limits: tuple[int, float] | None = None):
     """The test database, a Practice with the given tutor, and the fake Google."""
 
     @asynccontextmanager
@@ -73,7 +76,8 @@ def stub_lifespan(tutor, google: FakeGoogle):
         await db.open()
         try:
             await db.migrate(Settings.migrations_dir)
-            app.state.practice = stub_practice(db, StarterBank.load(Settings.starter_path), tutor)
+            daily = Limits(db, *limits, Prices.load()) if limits else None
+            app.state.practice = stub_practice(db, StarterBank.load(Settings.starter_path), tutor, daily)
             app.state.google = google.client()
             yield
         finally:
@@ -85,8 +89,11 @@ def stub_lifespan(tutor, google: FakeGoogle):
 def main() -> None:
     parser = argparse.ArgumentParser(description="Start the chat page with a stub tutor.")
     parser.add_argument("--port", type=int, default=8001)
+    parser.add_argument("--question-limit", type=int, help="the daily question limit of each learner")
+    parser.add_argument("--cost-limit", type=float, default=1.0, help="the daily cost limit in US dollars")
     args = parser.parse_args()
-    uvicorn.run(stub_app(LoopTutor(), f"http://{HOST}:{args.port}"), host=HOST, port=args.port)
+    limits = (args.question_limit, args.cost_limit) if args.question_limit else None
+    uvicorn.run(stub_app(LoopTutor(), f"http://{HOST}:{args.port}", limits=limits), host=HOST, port=args.port)
 
 
 if __name__ == "__main__":

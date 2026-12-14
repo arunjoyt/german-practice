@@ -4,6 +4,7 @@ Only the page route returns a full page. The other routes return a fragment that
 The templates get only QuestionCard, Feedback, WhyResult, and HistoryTurn,
 so an open turn never shows its accepted answers.
 NotFound, Rejected, framework errors, and unexpected errors become a short message (§2.7): see ERRORS.
+At a daily limit, the chat shows when the learner can continue (DESIGN-M4b §2.3).
 A request with no valid sign-in session is from a visitor and goes to the Sign in page (DESIGN-M4 §2.1).
 """
 
@@ -18,6 +19,7 @@ from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from german_practice.limits import LimitReached, WhyLimitReached
 from german_practice.practice import (
     HISTORY_PAGE,
     MAX_ANSWER,
@@ -70,8 +72,11 @@ LearnerDep = Annotated[UUID, Depends(current_learner)]
 
 @router.get("/", response_class=HTMLResponse)
 async def chat_page(request: Request, practice: PracticeDep, learner: LearnerDep):
-    card = await practice.open_app(learner)
     history = await practice.get_history(learner)
+    try:
+        card = await practice.open_app(learner)
+    except LimitReached as limit:
+        return templates.TemplateResponse(request, "page.html", {"stop": limit, "history": history})
     return templates.TemplateResponse(request, "page.html", {"card": card, "history": history})
 
 
@@ -108,7 +113,10 @@ async def give_up(request: Request, practice: PracticeDep, learner: LearnerDep, 
 
 @router.post("/next", response_class=HTMLResponse)
 async def next_card(request: Request, practice: PracticeDep, learner: LearnerDep):
-    card = await practice.next_question(learner)
+    try:
+        card = await practice.next_question(learner)
+    except LimitReached as limit:
+        return templates.TemplateResponse(request, "_stop.html", {"limit": limit})
     return templates.TemplateResponse(request, "_card.html", {"card": card})
 
 
@@ -120,6 +128,11 @@ async def ask_why(request: Request, practice: PracticeDep, learner: LearnerDep, 
     except TutorUnavailable:
         context = {"turn_id": turn_id, "error": "The tutor could not answer now. Try again."}
         return templates.TemplateResponse(request, "_why.html", context, 503)
+    except WhyLimitReached:
+        context = {"turn_id": turn_id, "error": "The tutor cannot explain this now.", "stopped": True}
+        return templates.TemplateResponse(request, "_why.html", context, 429)
+    except LimitReached as limit:
+        return templates.TemplateResponse(request, "_why.html", {"turn_id": turn_id, "limit": limit}, 429)
     return templates.TemplateResponse(request, "_why.html", {"turn_id": turn_id, "why": why})
 
 
@@ -144,6 +157,13 @@ async def not_found(request: Request, exc: Exception) -> HTMLResponse:
 async def rejected(request: Request, exc: Exception) -> HTMLResponse:
     text = str(exc)
     return message(request, f"{text[:1].upper()}{text[1:]}.", 400)
+
+
+async def limit_reached(request: Request, exc: Exception) -> HTMLResponse:
+    """An answer or "I don't know" at a daily limit. The message goes below the answer form."""
+    if is_htmx(request):
+        return templates.TemplateResponse(request, "_limit.html", {"limit": exc}, 429)
+    return templates.TemplateResponse(request, "page.html", {"stop": exc}, 429)
 
 
 async def framework_error(request: Request, exc: Exception) -> HTMLResponse:
@@ -182,6 +202,7 @@ ERRORS = {
     LearnerNotFound: visitor,
     NotFound: not_found,
     Rejected: rejected,
+    LimitReached: limit_reached,
     RequestValidationError: framework_error,
     StarletteHTTPException: framework_error,
     Exception: server_error,

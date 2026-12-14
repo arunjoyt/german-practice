@@ -1,8 +1,8 @@
 # German Practice: M4b Technical Design (Test launch)
 
-Status: Accepted v0.1 (2026-12-13)
+Status: Accepted v0.2 (2026-12-14)
 
-This document describes the changes that M4b makes. `ARCHITECTURE.md` describes the system as it is now. `SPEC.md` (v1.27) describes what the product does. If this document and `SPEC.md` do not agree, `SPEC.md` is correct.
+This document describes the changes that M4b makes. `ARCHITECTURE.md` describes the system as it is now. `SPEC.md` (v1.28) describes what the product does. If this document and `SPEC.md` do not agree, `SPEC.md` is correct.
 
 ## 1. Scope
 
@@ -12,7 +12,7 @@ In scope:
 
 1. **Deployment:** the repository gives a container image and a list of what a host must give. The repository does not name a host. Each operator chooses one.
 2. **Sign-in on a public address:** any Google account can sign in (SPEC §13). The sign-in session works over HTTPS.
-3. **Usage limits:** limits per learner per hour and per day (SPEC §9).
+3. **Daily question limit:** each learner can answer a fixed number of questions a day (SPEC §9).
 4. **Daily cost limit:** when the AI cost of the day for all learners reaches the limit, practice stops until the next day (SPEC §9).
 5. **Privacy note:** the Sign in page shows the note (SPEC §8.1, §9).
 6. **Trace retention:** the tracing service keeps traces for a limited time that the operator sets (SPEC §9).
@@ -53,9 +53,9 @@ Sign-in works as in M4 (`DESIGN-M4.md` §2), over HTTPS on a public address.
 
 ### 2.3 Limits
 
-Before each action that can cause an AI call, the app checks the usage limits of the learner and the daily cost limit for all learners. The actions are: send an answer, "I don't know", and "why?". If a limit is reached, the app makes no AI call. Practice stops, and the app shows when the learner can continue (SPEC §9).
+Before each action that can cause an AI call, the app checks the daily question limit of the learner and the daily cost limit for all learners. The actions are: send an answer, "I don't know", "why?", and get the next question. If a limit is reached, the app makes no AI call. Practice stops, and the app shows when the learner can continue (SPEC §9).
 
-**Usage limits.** The app counts the actions of the learner in the last hour and in the current day.
+**Daily question limit.** The app counts the questions that the learner answered in the current day. An answer and "I don't know" each count as one question. "Why?" and the next question do not count. Each question causes at most three AI calls: the answer check, one "why?", and the next question. Thus the limit caps the AI cost of one learner. A turn allows a fixed number of "why?" attempts, so that a failed "why?" call cannot repeat with no end.
 
 **Daily cost limit.** The app calculates the AI cost of the current day from the AI call records and a price for each model.
 
@@ -80,20 +80,21 @@ The operator sets the trace retention in the tracing service to the same number 
 | Find the learner of a problem report or a deletion request | The email from Google, a display name, the turn log | The app shows the learner ID. The ID is unique and adds no personal data. Only the signed-in learner sees it, which is enough proof for a small test group. The display name comes in M5. |
 | Sign-in session | A session table on the server | ADR 0013 asks for a check before real learners use the app. The signed cookie is enough for M4b: the test group is small, and the limits cap the cost of one learner. To stop a learner, the team deletes the account. |
 | At the daily cost limit | Safe questions with no tutor checks | SPEC §9: safe questions come in M6. M4b stops practice. |
-| What the usage limits count | AI calls, AI cost per learner | A learner understands a count of actions. One action causes at most two AI calls. |
+| What the daily question limit counts | Actions (answers, "I don't know", and "why?"), AI calls, AI cost per learner | A learner understands a count of questions from one sentence. A question causes at most three AI calls, so a count of "why?" adds no protection. |
+| Limits per learner | A limit per hour and a limit per day | A second limit is hard to explain in one sentence. The daily question limit and the daily cost limit cap the cost. A limit per hour does not stop one person with many Google accounts. |
 | Start of a day | The time zone of each learner | One start for all learners keeps the daily cost limit simple. |
 
 ## 4. Data model
 
-No new table. The usage limits use the turn log. The daily cost limit uses the AI call records and the model prices.
+No new table. The daily question limit uses the turn log. The daily cost limit uses the AI call records and the model prices.
 
 ## 5. Risks
 
 | Risk | How we see it | What we do |
 |---|---|---|
-| A person who is not a tester finds the address and uses the app | New learners in the database | The usage limits and the daily cost limit cap the cost. The AI provider account has a hard monthly spending limit (SPEC §9). |
+| A person who is not a tester finds the address and uses the app | New learners in the database | The daily question limit and the daily cost limit cap the cost. The AI provider account has a hard monthly spending limit (SPEC §9). |
 | One person makes many Google accounts | The team checks the number of new learners and the cost per learner by hand. M6 adds the alert. | The daily cost limit caps the total cost. |
-| The daily cost limit stops practice for all testers | Learners see the stop message | The team checks the cost of each learner and changes the limit or the usage limits. |
+| The daily cost limit stops practice for all testers | Learners see the stop message | The team checks the cost of each learner and changes the daily cost limit or the daily question limit. |
 | Two requests at the same time go over a limit | The cost of the day is higher than the limit | Accept a small overrun. The provider spending limit is the hard stop. |
 | Another person gets a learner ID, for example from a screenshot, and asks to delete that account | The learner reports a lost account | Accept the risk for a small test group. M5 adds deletion by the signed-in learner. |
 | The database is lost | The host's backup check | The host keeps backups outside the server. `RUNBOOK.md` lists this as a need. |
@@ -110,7 +111,7 @@ Each limit and the cost calculation have tests with no real AI call. A test chec
 1. The container image starts with settings from the environment only, and the health check route answers.
 2. The repository names no host, and `RUNBOOK.md` lists what a host must give.
 3. `RUNBOOK.md` lists the operator steps: the limit values, the AI provider spending limit, the trace retention, and the backups.
-4. At a usage limit or at the daily cost limit, the app makes no AI call and shows when the learner can continue.
+4. At the daily question limit or at the daily cost limit, the app makes no AI call and shows when the learner can continue.
 5. The Sign in page shows the privacy note.
 6. A signed-in learner can see the learner ID.
 7. The app runs on a host over HTTPS, and a tester can sign in with Google.

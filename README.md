@@ -11,7 +11,7 @@ German Practice is an AI tutor for German learners at levels A1 to B2. The tutor
 
 Stack: Python 3.12, FastAPI, LangChain, Anthropic (default model provider), PostgreSQL, LangSmith, and GitHub Actions.
 
-<img src="docs/images/chat-page-mobile.png" alt="The chat page on a phone: two correct answers, then an open fill-the-gap card with the umlaut buttons" width="300">
+<img src="docs/images/chat-page-mobile.png" alt="The chat page on a phone: two correct answers, then an open fill-the-gap card with the umlaut buttons" width="300">&nbsp;&nbsp;&nbsp;&nbsp;<img src="docs/images/chat-session.gif" alt="A session on the chat page: a correct translation, a wrong fill-the-gap answer with a separable verb, the feedback and the longer reason from &quot;why?&quot;, then a new question on the same topic and two correct answers" width="300">
 
 ## Status
 
@@ -76,7 +76,38 @@ The chat page also needs a Google OAuth client. To see the chat page with no Goo
 
 ### Known problems
 
-The open bugs, for example [#9](https://github.com/arunjoyt/german-practice/issues/9) and [#11](https://github.com/arunjoyt/german-practice/issues/11), have results from the first eval baseline. That baseline used the old `full` suite. New baselines use the `scripted` and `ai` suites. Each fix gets a measured before and after ([ADR 0008](docs/adr/0008-tutor-changes-after-the-harness.md)).
+- The tutor makes the questions harder too slowly: one metric is below its target (see [Eval results](#eval-results)).
+- About 15% of the questions from the AI are not valid on the first try. The tutor then asks the AI again, or shows a safe question.
+- Open bugs, for example [#9](https://github.com/arunjoyt/german-practice/issues/9) and [#11](https://github.com/arunjoyt/german-practice/issues/11).
+
+Each fix gets a measured before and after against the baselines ([ADR 0008](docs/adr/0008-tutor-changes-after-the-harness.md)).
+
+## Eval results
+
+The baselines on `main` at commit `4e9eb42` (2026-12-15). The tutor uses `claude-haiku-5-5` for all its AI calls.
+
+- **`scripted` suite:** 8 scripted learners, 240 turns.
+- **`ai` suite:** 3 AI learners (`claude-sonnet-5-5`), each played 3 times, 270 turns.
+
+| Metric (SPEC §11) | Target | `scripted` | `ai` |
+|---|---|---|---|
+| Different topics in 30 questions | 8 or more | 10.8 | 10.7 |
+| Same or lower difficulty after 3 wrong | 95% or more | 100% | 100% |
+| Higher difficulty after 5 correct | 80% or more | **54%** | **69%** |
+| Wrong topics back in 15 questions | 90% or more | 100% | 99% |
+| Questions on mistake topics, in 20 | 50% or less | 6% | 1% |
+| Turns with a tool call | less than 20% | 4% | 6% |
+| Feedback longer than two sentences | less than 1% | no data | 0% |
+| Questions with a duplicate topic (AI judge) | less than 5% | 1% | 0% |
+
+| Tutor calls | `scripted` | `ai` |
+|---|---|---|
+| Cost for each turn | $0.00065 | $0.00075 |
+| Question call latency, median / 90th percentile | 1.2 s / 1.4 s | 1.2 s / 1.4 s |
+
+The duplicate topics judge agrees with its labeled test set in 90% of the cases (95% interval 72% to 100%). A wrong answer of a `scripted` learner is "I don't know", which gets no feedback reason, so that suite has no feedback length data.
+
+The full reports are on the `eval-results` branch: [`scripted`](https://github.com/arunjoyt/german-practice/blob/eval-results/results/20261215-110456-4e9eb42-9a14/report.md) and [`ai`](https://github.com/arunjoyt/german-practice/blob/eval-results/results/20261215-111114-4e9eb42-86ac/report.md).
 
 ## Where to start reading
 
@@ -85,7 +116,7 @@ The open bugs, for example [#9](https://github.com/arunjoyt/german-practice/issu
 3. [`src/german_practice/practice.py`](src/german_practice/practice.py): the entry point for each turn.
 4. [`src/german_practice/llm.py`](src/german_practice/llm.py): the models and the question agent. LangChain code is only in this module, `tools.py`, and `usage.py` ([ADR 0011](docs/adr/0011-langchain-only-in-three-modules.md)).
 5. [docs/DESIGN-M2a.md](docs/DESIGN-M2a.md): the design of the eval harness.
-6. [docs/DESIGN-M4.md](docs/DESIGN-M4.md): the design of the newest milestone, Google sign-in.
+6. [docs/DESIGN-M4b.md](docs/DESIGN-M4b.md): the design of the newest milestone, the test launch.
 
 ## Documents
 
@@ -99,6 +130,7 @@ The open bugs, for example [#9](https://github.com/arunjoyt/german-practice/issu
 | [docs/DESIGN-M2b.md](docs/DESIGN-M2b.md) | The technical design of M2b, teacher labels and blocking (draft). |
 | [docs/DESIGN-M3.md](docs/DESIGN-M3.md) | The technical design of M3, the chat page. |
 | [docs/DESIGN-M4.md](docs/DESIGN-M4.md) | The technical design of M4, Google sign-in. |
+| [docs/DESIGN-M4b.md](docs/DESIGN-M4b.md) | The technical design of M4b, the test launch. |
 | [docs/DESIGN-TEMPLATE.md](docs/DESIGN-TEMPLATE.md) | The template for a new design document. |
 | [docs/RUNBOOK.md](docs/RUNBOOK.md) | How to set up and run the CLI, the chat page, the tests, and the evals. |
 | [docs/adr/](docs/adr/) | The architecture decision records (ADRs): one short file for each main decision. |

@@ -385,6 +385,7 @@ The app runs as one container with a PostgreSQL database (ADR 0014). This reposi
 ### What the repository gives
 
 - `Dockerfile`: the container image. It runs the web server on port 8000 of the container.
+- A tested image for each release, at `ghcr.io/arunjoyt/german-practice:<version>`. See "Release".
 - The health check route `GET /health`. It needs no sign-in. It answers `200 ok` when the database answers, and `503` when it does not. The image has a Docker health check on this route.
 - `deploy/compose.yml`: an example that runs the app and Postgres on one server. It is not a tested deploy for a host.
 - `deploy/app.env.example`: the settings of the container, with no real values.
@@ -462,6 +463,60 @@ Do these steps before test learners use the app.
    - On an Enterprise plan, turn on "Disable Extended Trace Retention" for the workspace.
 5. **Backups:** back up the database every day to a place outside the server. Check one restore.
 6. **Secrets:** keep `deploy/app.env` and `deploy/.env` on the server only. Do not commit them.
+
+## Release
+
+A release is a container image that CI tests and publishes (ADR 0015). The `release` workflow does the steps. It makes no AI call.
+
+### Make a release
+
+1. On `main`, change `version` in `pyproject.toml`, for example to `0.2.0`. Merge this change with a pull request.
+2. Tag the commit on `main` and push the tag:
+
+   ```sh
+   git switch main && git pull
+   git tag v0.2.0
+   git push origin v0.2.0
+   ```
+
+3. Look at the result: `gh run list --workflow release`.
+
+The workflow stops with no image if:
+
+- The tagged commit is not on `main`.
+- The tag is not `v` and the version in `pyproject.toml`.
+- A check of the `tests` workflow fails.
+- The container does not start, or `/health` does not answer.
+
+If all checks pass, the workflow does these steps:
+
+1. It pushes the image to `ghcr.io/arunjoyt/german-practice:<version>`. The image has the labels `org.opencontainers.image.version` and `org.opencontainers.image.revision` (the commit). There is no `latest` tag.
+2. It records the build provenance of the image. To check it: `gh attestation verify oci://ghcr.io/arunjoyt/german-practice:<version> --repo arunjoyt/german-practice`.
+3. It sends the release event to the deployment repository.
+
+### Set up the release, one time
+
+1. **Public image:** after the first release, open the `german-practice` package on GitHub. In "Package settings", set the visibility to Public. CI cannot change this setting.
+2. **Deployment repository:** in the repository settings, under "Secrets and variables", then "Actions":
+   - Add the variable `DEPLOY_REPOSITORY` with the value `<owner>/<repository>`.
+   - Add the secret `DEPLOY_DISPATCH_TOKEN`. Use a fine-grained token that can access only the deployment repository, with the permission "Contents: Read and write".
+
+   If `DEPLOY_REPOSITORY` is not set, the workflow sends no event. If it is set and the secret is not set, the workflow fails after it publishes the image.
+
+### The release event
+
+The workflow sends a `repository_dispatch` event to the deployment repository:
+
+| Field | Value |
+|---|---|
+| `event_type` | `german-practice-release` |
+| `client_payload.version` | The version, for example `0.2.0`. |
+| `client_payload.commit` | The commit of the release. |
+| `client_payload.image` | The image with its digest: `ghcr.io/arunjoyt/german-practice@sha256:...`. Deploy this value, not the tag. |
+
+The deployment repository starts its pipeline with `on: repository_dispatch: types: [german-practice-release]`.
+
+If the event does not arrive, deploy the image of the version by hand.
 
 ## Troubleshooting
 

@@ -15,7 +15,7 @@ Stack: Python 3.12, FastAPI, LangChain, Anthropic (default model provider), Post
 
 ## Status
 
-This project is a work in progress. The tutor works as a chat page and a CLI on the developer's computer. M2b waits for a German teacher. The next milestone is M4b.
+This project is a work in progress. The tutor works as a chat page on a server for a small group of test learners, and as a CLI on the developer's computer. M2b waits for a German teacher. The next milestone is M5.
 
 | Milestone | Status | What it adds |
 |---|---|---|
@@ -24,7 +24,7 @@ This project is a work in progress. The tutor works as a chat page and a CLI on 
 | M2b, Teacher labels and blocking | Waits for a German teacher ([#1](https://github.com/arunjoyt/german-practice/issues/1)) | Answer checks against teacher labels. The eval check in CI starts to block a change. |
 | M3, Chat page | Done: tag `m3` (2026-12-11) ([DESIGN-M3](docs/DESIGN-M3.md)) | A chat page for one test user. |
 | M4, Sign-in | Done: tag `m4` (2026-12-11) ([DESIGN-M4](docs/DESIGN-M4.md)) | Google sign-in on the chat page. |
-| M4b, Test launch | Not started | The app on a server for a small group of invited test learners, with usage and cost limits and the privacy note. |
+| M4b, Test launch | Done: tag `m4b` (2026-12-15) ([DESIGN-M4b](docs/DESIGN-M4b.md)) | The app on a server for a small group of test learners, with a daily question limit, a daily cost limit, and the privacy note. |
 | M5 and M6 | Not started | Accounts, and a beta with 50 test learners. |
 
 ## Quick start
@@ -66,6 +66,13 @@ The chat page also needs a Google OAuth client. To see the chat page with no Goo
 - A visitor sees only the Sign in page, with "Continue with Google".
 - The first Google sign-in makes a learner. A later sign-in opens the same learner. The app gets only the Google account ID, not the name or the email address.
 - "Log out" on the chat page makes the browser a visitor again.
+
+### Test launch (M4b)
+
+- The app runs as one container with PostgreSQL. A `v*` tag makes CI test and publish the container image. The repository names no host.
+- Each learner can answer a fixed number of questions a day. When the AI cost of the day reaches a limit, practice stops until the next day. The page shows when the learner can continue.
+- The Sign in page shows the privacy note.
+- The chat page shows the learner ID under "Your ID", for problem reports and deletion requests.
 
 ### Known problems
 

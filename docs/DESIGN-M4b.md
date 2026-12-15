@@ -1,6 +1,6 @@
 # German Practice: M4b Technical Design (Test launch)
 
-Status: Accepted v0.2 (2026-12-14)
+Status: Accepted v0.3 (2026-12-15)
 
 This document describes the changes that M4b makes. `ARCHITECTURE.md` describes the system as it is now. `SPEC.md` (v1.28) describes what the product does. If this document and `SPEC.md` do not agree, `SPEC.md` is correct.
 
@@ -17,6 +17,7 @@ In scope:
 5. **Privacy note:** the Sign in page shows the note (SPEC §8.1, §9).
 6. **Trace retention:** the tracing service keeps traces for a limited time that the operator sets (SPEC §9).
 7. **Learner ID:** the app shows the learner ID, for problem reports and deletion requests (SPEC §9).
+8. **Releases:** a release tag makes CI publish a tested container image and tell the deployment team ([ADR 0015](adr/0015-releases-are-images-that-ci-publishes.md)).
 
 Out of scope:
 
@@ -40,7 +41,7 @@ The app runs as one container with a PostgreSQL database. The host is the operat
 
 | The repository gives | The host gives |
 |---|---|
-| A container image that runs the web server | A way to run the container and restart it when it stops |
+| A tested container image for each release, in a public registry | A way to run the container and restart it when it stops |
 | All settings from environment variables, with a list of each setting | A safe place for the secrets |
 | A health check route | PostgreSQL |
 | An example that runs the app and Postgres on one server | HTTPS in front of the app |
@@ -71,11 +72,24 @@ The Sign in page shows the privacy note before the first sign-in. The note says 
 
 The operator sets the trace retention in the tracing service to the same number of days as the privacy note.
 
+### 2.6 Releases
+
+```
+v* tag ──> CI: tests ──> image ──> container check ──> registry ──> release event ──> deployment repository (operator)
+```
+
+A release starts when a developer pushes a `v*` tag on `main`. CI publishes the image only if all checks pass. The image has the version and the commit. The release event gives the deployment repository the version and the image digest. The operator's pipeline pulls the image and deploys it. This repository has no access to the host.
+
+CI has no AI provider key. The smoke tests and the evals run on the developer machine ([ADR 0010](adr/0010-evals-run-on-the-developer-machine.md)).
+
+[ADR 0015](adr/0015-releases-are-images-that-ci-publishes.md) records this decision.
+
 ## 3. Alternatives considered
 
 | Decision | Options not used | Reason |
 |---|---|---|
 | Hosting | A host named in the repository, files for one provider | [ADR 0014](adr/0014-one-container-and-postgres-on-any-host.md). |
+| How a release gets to the host | The operator builds from the source, a release for each merge, CI deploys to the server | [ADR 0015](adr/0015-releases-are-images-that-ci-publishes.md). |
 | Who can sign in | A list of invited emails, invite links | SPEC v1.27. An email list needs the email from Google, which the app does not ask for. The limits protect the cost. |
 | Find the learner of a problem report or a deletion request | The email from Google, a display name, the turn log | The app shows the learner ID. The ID is unique and adds no personal data. Only the signed-in learner sees it, which is enough proof for a small test group. The display name comes in M5. |
 | Sign-in session | A session table on the server | ADR 0013 asks for a check before real learners use the app. The signed cookie is enough for M4b: the test group is small, and the limits cap the cost of one learner. To stop a learner, the team deletes the account. |
@@ -101,10 +115,12 @@ No new table. The daily question limit uses the turn log. The daily cost limit u
 | Secrets go into git | Review, the secret scan | Secrets come from the environment only. The example file has no real values. |
 | The model prices go out of date | The daily cost is lower than the provider bill | The hard monthly spending limit of the AI provider account stops the cost (SPEC §9). |
 | The privacy note and the trace retention do not agree | The operator steps in `RUNBOOK.md` | The operator sets both to the same number of days. |
+| A release publishes an image that does not start | The container check in CI | CI publishes only after the container check passes. |
+| The release event does not get to the deployment repository | The CI run of the release | The operator can deploy the image of the version by hand. |
 
 ## 6. Tests
 
-Each limit and the cost calculation have tests with no real AI call. A test checks that the container starts.
+Each limit and the cost calculation have tests with no real AI call. A test checks that the container starts. CI runs the container check before it publishes a release image.
 
 ## 7. Done criteria for M4b
 
@@ -116,6 +132,7 @@ Each limit and the cost calculation have tests with no real AI call. A test chec
 6. A signed-in learner can see the learner ID.
 7. The app runs on a host over HTTPS, and a tester can sign in with Google.
 8. `ARCHITECTURE.md` describes the system after M4b.
+9. A `v*` tag publishes a tested image, and the deployment team deploys that image.
 
 ## 8. Open design questions
 

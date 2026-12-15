@@ -1,0 +1,146 @@
+# Publishes a tested container image for a v* tag on main, and tells the deployment repository
+# (DESIGN-M4b §2.6, ADR 0015). It makes no AI call, uses no AI provider key, and has no access to a host.
+# See docs/RUNBOOK.md, "Release".
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check that the tag is on main
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::The tag $GITHUB_REF_NAME is not on main."
+            exit 1
+          fi
+
+      - name: Check that the tag is the version in pyproject.toml
+        id: version
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but pyproject.toml has version $version."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  tests:
+    needs: version
+    uses: ./.github/workflows/tests.yml
+
+  image:
+    needs: [version, tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+      attestations: write
+      id-token: write
+
+    services:
+      db:
+        image: postgres:16
+        env:
+          POSTGRES_USER: german
+          POSTGRES_PASSWORD: german
+          POSTGRES_DB: german_practice_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U german"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      TEST_DATABASE_URL: postgresql://german:german@127.0.0.1:5432/german_practice_test
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Name the image
+        # The registry needs a lower-case name.
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+
+      # One build. The container check and the push use this image, so the registry gets the image that CI tested.
+      - name: Build
+        run: |
+          docker build \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            -t "$IMAGE:$VERSION" .
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install
+        run: uv sync --locked --extra anthropic --group evals
+
+      - name: Check the container
+        env:
+          CONTAINER_TESTS: "1"
+          CONTAINER_IMAGE: ${{ env.IMAGE }}:${{ env.VERSION }}
+        run: uv run pytest tests/test_container.py
+
+      - name: Log in to the registry
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Push
+        id: push
+        run: |
+          docker push "$IMAGE:$VERSION"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$VERSION" | cut -d@ -f2)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "Published $IMAGE@$digest" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Record the build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+      # GITHUB_TOKEN cannot send an event to another repository, so this step needs DEPLOY_DISPATCH_TOKEN.
+      - name: Tell the deployment repository
+        if: vars.DEPLOY_REPOSITORY != ''
+        env:
+          GH_TOKEN: ${{ secrets.DEPLOY_DISPATCH_TOKEN }}
+          DEPLOY_REPOSITORY: ${{ vars.DEPLOY_REPOSITORY }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::DEPLOY_REPOSITORY is set, but the secret DEPLOY_DISPATCH_TOKEN is not."
+            exit 1
+          fi
+          jq -n --arg version "$VERSION" --arg commit "$GITHUB_SHA" --arg image "$IMAGE@$DIGEST" \
+            '{event_type: "german-practice-release", client_payload: {version: $version, commit: $commit, image: $image}}' \
+            | gh api "repos/$DEPLOY_REPOSITORY/dispatches" --input -

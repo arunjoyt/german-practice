@@ -1,7 +1,10 @@
 """The container image starts with settings from the environment only (DESIGN-M4b §6, §7 item 1).
 
 The test builds the image and runs it with the test database. The build takes minutes, so the tests run only
-when CONTAINER_TESTS=1 is set. They skip if Docker is not available.
+when CONTAINER_TESTS=1 is set. They skip if Docker or the test database is not available. If CONTAINER_IMAGE
+names an image, the tests use that image and do not build one: the release workflow tests the image that it
+publishes (ADR 0015). With CONTAINER_IMAGE set, the tests fail instead of skip, so the release cannot pass
+without a check.
 """
 
 import os
@@ -17,7 +20,7 @@ import pytest
 
 from german_practice.config import ROOT
 from german_practice.web.server import HOST
-from tests.conftest import SESSION_KEY, TEST_DB
+from tests.conftest import SESSION_KEY, TEST_DB, skip_unless_release
 
 pytestmark = pytest.mark.skipif(os.environ.get("CONTAINER_TESTS") != "1", reason="needs CONTAINER_TESTS=1")
 
@@ -43,7 +46,9 @@ def docker(*args: str, timeout: float = 60) -> subprocess.CompletedProcess[str]:
 @pytest.fixture(scope="module")
 def image() -> str:
     if shutil.which("docker") is None or docker("info").returncode != 0:
-        pytest.skip("docker not available")
+        skip_unless_release("docker not available")
+    if given := os.environ.get("CONTAINER_IMAGE"):
+        return given
     build = docker("build", "-t", IMAGE, str(ROOT), timeout=900)
     assert build.returncode == 0, build.stderr[-3000:]
     return IMAGE

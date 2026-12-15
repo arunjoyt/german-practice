@@ -27,6 +27,13 @@ RETENTION_DAYS = 14  # the days of the privacy note in the tests
 TEST_DB = os.environ.get("TEST_DATABASE_URL", "postgresql://german:german@127.0.0.1:5433/german_practice_test")
 
 
+def skip_unless_release(reason: str) -> None:
+    """Skip the test, but fail in the release check: the release must not publish an image that no test ran."""
+    if os.environ.get("CONTAINER_IMAGE"):
+        pytest.fail(f"the release check cannot run: {reason}")
+    pytest.skip(reason)
+
+
 def settings(model: str = "anthropic:claude-haiku-5-5", **fields) -> Settings:
     """Settings with one model for all calls and no environment."""
     call = CallConfig(model=model)
@@ -43,7 +50,7 @@ async def _schema():
         with psycopg.connect(TEST_DB, autocommit=True, connect_timeout=3) as conn:
             conn.execute("drop schema public cascade; create schema public")
     except psycopg.OperationalError as e:
-        pytest.skip(f"test database not available: {e}")
+        skip_unless_release(f"test database not available: {e}")
     db = Database(TEST_DB)
     await db.open()
     await db.migrate(ROOT / "migrations")

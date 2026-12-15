@@ -5,6 +5,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # The release workflow runs the same checks before it publishes an image (ADR 0015).
+  workflow_call:
 
 permissions:
   contents: read

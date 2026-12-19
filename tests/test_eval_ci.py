@@ -13,7 +13,6 @@ FILES = {
     "config": "config/models.toml",
     "src/german_practice": "src/german_practice/tutor.py",
     "evals": "evals/runner.py",
-    "data": "data/starter_questions.yaml",
     "migrations": "migrations/001_init.sql",
     "uv.lock": "uv.lock",
 }

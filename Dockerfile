@@ -28,10 +28,9 @@ COPY src ./src
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --inexact
 
-# The app reads its prompts, starter questions, model settings, prices, and migrations from /app. They come
+# The app reads its prompts, model settings, prices, and migrations from /app. They come
 # after the install, so that a change to them does not install the project again.
 COPY config ./config
-COPY data ./data
 COPY migrations ./migrations
 COPY prompts ./prompts
 

@@ -1,13 +1,12 @@
 """The key checks of the evals commands, before any AI call or LangSmith call."""
 
 import sys
-from pathlib import Path
 
 import pytest
 
 import evals.__main__ as cli
-from evals.__main__ import _check_model_keys, add_labels
-from evals.candidates import LabelFileError
+from evals.__main__ import _check_model_keys
+from evals.judges import SPECS
 
 KEYS = ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GOOGLE_API_KEY", "LANGSMITH_API_KEY")
 
@@ -56,18 +55,11 @@ async def test_judge_check_stops_on_the_model_before_it_reads_the_labels(monkeyp
         await cli.check_judges(["lesson"], "dev")
 
 
-async def test_tool_call_candidates_need_the_langsmith_key(tmp_path: Path, capsys):
-    assert await add_labels("tool_call", [tmp_path]) == 1
-    assert "Not set: LANGSMITH_API_KEY" in capsys.readouterr().out
-
-
-async def test_candidates_stop_on_a_bad_label_file(tmp_path: Path, monkeypatch, capsys):
-    async def bad(*args) -> None:
-        raise LabelFileError(["entry 1: not a mapping: 'todo'"])
-
-    monkeypatch.setattr(cli, "add_candidates", bad)
-    assert await add_labels("lesson", [tmp_path]) == 1
-    assert "Fix these labels first:\nentry 1: not a mapping: 'todo'" in capsys.readouterr().out
+async def test_judge_check_with_no_judges_does_nothing(capsys):
+    """M4c has no judges. M2b adds the question judges (DESIGN-M4c §2.7)."""
+    assert SPECS == {}
+    assert await cli.check_judges([], "dev") == 0
+    assert "No judges." in capsys.readouterr().out
 
 
 def test_a_judge_named_twice_is_checked_once(monkeypatch):
@@ -78,10 +70,12 @@ def test_a_judge_named_twice_is_checked_once(monkeypatch):
         return 0
 
     monkeypatch.setattr(cli, "check_judges", check)
-    monkeypatch.setattr(sys, "argv", ["evals", "judge-check", "lesson", "tool_call", "lesson"])
+    monkeypatch.setattr(sys, "argv", ["evals", "judge-check", "lesson", "pair", "lesson"])
+    monkeypatch.setitem(SPECS, "lesson", None)
+    monkeypatch.setitem(SPECS, "pair", None)
     with pytest.raises(SystemExit):
         cli.main()
-    assert names == [["lesson", "tool_call"]]
+    assert names == [["lesson", "pair"]]
 
 
 async def test_a_judge_baseline_needs_the_test_split():

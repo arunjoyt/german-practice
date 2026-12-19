@@ -268,15 +268,11 @@ def test_the_experiment_id_of_an_old_run_comes_from_its_link():
 # The comparison in the report (§7, §8.2, §8.3)
 
 
-def turn(seq: int, topic: str = "t") -> dict:
+def turn(seq: int) -> dict:
     return {
         "id": f"turn-{seq}",
         "seq": seq,
-        "seeded": False,
         "result": "correct",
-        "difficulty": "A1",
-        "topic": topic,
-        "type": "fill_gap",
         "source": "tutor",
         "prompt": f"Satz {seq} mit ___ Lücke.",
         "accepted_answers": ["x"],
@@ -284,20 +280,19 @@ def turn(seq: int, topic: str = "t") -> dict:
     }
 
 
-def rows(tool_turns: int, model: str = "claude-haiku-5-5") -> list[RowResult]:
-    """One scenario with 10 turns, of which `tool_turns` have a tool call."""
-    turns = [turn(i, f"topic {i}") for i in range(1, 11)]
+def rows(invalid: int, model: str = "claude-haiku-5-5") -> list[RowResult]:
+    """One scenario with 10 turns and 10 question calls, of which `invalid` gave a question that is not valid."""
+    turns = [turn(i) for i in range(1, 11)]
     calls = [
         {
             "id": i,
             "turn_id": t["id"],
             "kind": "question",
-            "outcome": "ok",
+            "outcome": "invalid_question" if i < invalid else "ok",
             "model": "fake",
             "provider_model": model,
-            "tool_calls": [{}],
         }
-        for i, t in enumerate(turns[:tool_turns])
+        for i, t in enumerate(turns)
     ]
     return [RowResult("s", "learner", turns, calls, [])]
 
@@ -319,20 +314,18 @@ def test_the_report_shows_the_baseline_and_the_difference():
         baseline=BASE.to_json(),
     )
     text = report(info, rows(3), PRICES, (run_info("base", ["claude-haiku-5-5"]), rows(1)))
-    assert "| Turns with a tool call | 30% | no data | less than 20% | 10% | +20.0 points | 3/10 |" in text
-    assert "| Different topics in 30 questions | 10.0 | no data | 8 or more | 10.0 | +0.0 |" in text
-    assert "- ⚠ Turns with a tool call: margin 5 points" in text
-    assert "Different topics in 30 questions: margin" not in text
+    assert "| Questions that are not valid | 30% | 10% |" in text
     compare = "https://smith.example/o/org/datasets/ds/compare?selectedSessions=exp-base,exp-run"
     assert f"- Baseline: run `base` on `def5678`, experiment scripted-def5678, [comparison]({compare})" in text
     assert "Model changed" not in text
 
 
-def test_a_better_value_gives_no_warning():
+def test_the_report_has_no_target_and_no_warning():
+    """DESIGN-M4c §2.7: the values have no target and no block."""
     info = run_info("run", [], baseline=BASE.to_json())
-    text = report(info, rows(0), PRICES, (run_info("base", []), rows(3)))
-    assert "| Turns with a tool call | 0% | no data | less than 20% | 30% | -30.0 points |" in text
-    assert "⚠" not in text
+    text = report(info, rows(9), PRICES, (run_info("base", []), rows(0)))
+    assert "| Questions that are not valid | 90% | 0% |" in text
+    assert "⚠" not in text and "Target" not in text
 
 
 def test_the_report_shows_a_changed_model():
@@ -344,7 +337,7 @@ def test_the_report_shows_a_changed_model():
 def test_the_report_with_no_baseline():
     text = report(run_info("run", []), rows(1), PRICES)
     assert "- Baseline: no baseline" in text
-    assert "| Turns with a tool call | 10% | no data | less than 20% | no data | no data | 1/10 |" in text
+    assert "| Questions that are not valid | 10% | no data |" in text
 
 
 def test_the_report_when_the_baseline_results_are_not_found():
@@ -360,14 +353,14 @@ def test_the_baseline_results_come_from_the_results_branch(tmp_path, repo):
     loaded = load_baseline(BASE, repo, empty)
     assert loaded is not None
     info, found = loaded
-    assert info.run_id == "base" and len(found[0].ai_calls) == 2
+    assert info.run_id == "base" and sum(c["outcome"] == "invalid_question" for c in found[0].ai_calls) == 2
     assert load_baseline(Baseline("missing", "scripted", "c", "e", "n", "t"), repo, empty) is None
 
 
 def test_the_local_run_folder_comes_first(tmp_path, repo):
     write_results(tmp_path / "base", run_info("base", []), rows(4))
     loaded = load_baseline(BASE, repo, tmp_path)
-    assert loaded is not None and len(loaded[1][0].ai_calls) == 4
+    assert loaded is not None and sum(c["outcome"] == "invalid_question" for c in loaded[1][0].ai_calls) == 4
 
 
 def test_no_comparison_link_without_a_baseline():

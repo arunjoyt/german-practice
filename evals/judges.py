@@ -1,7 +1,7 @@
-"""The judges (DESIGN-M2a §5): AI calls that score text that the tutor wrote.
+"""The judge runner (DESIGN-M2a §5): AI calls that score text that the tutor wrote.
 
 Each judge has a prompt in evals/prompts/, an input item, and an output schema. A labeled item
-has the same fields as the input item (§5.1).
+has the same fields as the input item (§5.1). DESIGN-M4c §2.7 keeps the runner for the judges of M2b.
 """
 
 import hashlib
@@ -11,81 +11,36 @@ import time
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import Any, cast
 
 import yaml
 from langchain.chat_models import init_chat_model
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from evals import EVALS_DIR
 from german_practice.prompts import Prompt, read_prompt
-from german_practice.schemas import Level, QuestionType
 
 JUDGE_FILE = EVALS_DIR / "judge.toml"
 PROMPTS_DIR = EVALS_DIR / "prompts"
 LABELS_DIR = EVALS_DIR / "labels"
 
 
-class LessonItem(BaseModel):
-    """One question text or one feedback text."""
-
-    text_kind: Literal["question", "feedback"]
-    text: str
-    type: QuestionType
-    difficulty: Level
-    question: str | None = Field(default=None, description="Feedback only: the question text.")
-    learner_answer: str | None = Field(default=None, description="Feedback only. Empty: the learner gave up.")
-
-
-class LessonVerdict(BaseModel):
-    lesson: bool
-    reason: str = Field(description="One or two sentences.")
-
-
-class ToolCallItem(BaseModel):
-    question_input: str = Field(description="The input of the question call, from _question_input in tutor.py.")
-    tool: str
-    args: dict[str, Any]
-    next_question: dict[str, Any] = Field(description="The question that followed the tool call.")
-
-
-class ToolCallVerdict(BaseModel):
-    correct_tool: bool
-    terms_fit: bool
-    reason: str = Field(description="One or two sentences.")
-
-
-class TopicList(BaseModel):
-    """All topic labels of one learner."""
-
-    labels: list[str]
-
-
-class DuplicateGroups(BaseModel):
-    groups: list[list[str]] = Field(
-        description="Each group has two or more labels from the input that mean the same thing. "
-        "A label is in one group at most. Copy each label exactly."
-    )
-
-
 @dataclass(frozen=True)
 class JudgeSpec:
+    """A judge: its input item, its output schema, and the verdict fields that a label gives (§5.1)."""
+
     name: str
     item: type[BaseModel]
     verdict: type[BaseModel]
+    label_fields: tuple[str, ...]
 
 
-SPECS = {
-    s.name: s
-    for s in (
-        JudgeSpec("lesson", LessonItem, LessonVerdict),
-        JudgeSpec("tool_call", ToolCallItem, ToolCallVerdict),
-        JudgeSpec("duplicate_topics", TopicList, DuplicateGroups),
-    )
-}
+# The judges, by name. M4c removed the lesson, tool call, and duplicate topics judges (DESIGN-M4c §2.7).
+# M2b adds the four question judges of SPEC §10, evaluation 2.
+SPECS: dict[str, JudgeSpec] = {}
 
 
 @dataclass
@@ -148,6 +103,8 @@ class Judge:
 def load_judges(path: Path = JUDGE_FILE) -> dict[str, Judge]:
     """All judges, with one model."""
     config = JudgeConfig.load(path)
+    if not SPECS:
+        return {}
     model = init_chat_model(config.model, **config.params)
     return {name: Judge(spec, read_prompt(PROMPTS_DIR / f"{name}.md"), config, model) for name, spec in SPECS.items()}
 

@@ -16,9 +16,9 @@ from playwright.async_api import Browser, Page, async_playwright, expect
 from playwright.async_api import Error as PlaywrightError
 
 from german_practice.limits import Limits, NoLimits
-from german_practice.llm import QuestionOutput
+from german_practice.llm import AICallFailed, QuestionOutput
 from german_practice.prices import Prices
-from german_practice.schemas import CheckResult, WhyResult
+from german_practice.schemas import CheckResult
 from german_practice.web.routes import LEARNER_KEY
 from german_practice.web.server import HOST
 from tests.conftest import add_answers, add_open_turn, question, session_cookie
@@ -144,7 +144,7 @@ async def test_umlaut_buttons_type_into_the_answer(page, server, tutor, db):
 
 
 async def test_touch_targets_on_a_phone_screen(page, server, tutor, db):
-    """Each button of the card and "why?" is at least 44px tall, and the page does not scroll sideways."""
+    """Each button of the card is at least 44px tall, and the page does not scroll sideways."""
     await open_card(db, prompt="Ich ___ gestern ins Krankenhaus gefahren.", meaning_en="I went to the hospital.")
     tutor(check=[CheckResult(correct=False, correct_answer="bin", reason="Use 'bin'.")], question=[next_question()])
     await page.set_viewport_size({"width": 320, "height": 568})
@@ -157,30 +157,31 @@ async def test_touch_targets_on_a_phone_screen(page, server, tutor, db):
     assert await page.evaluate("document.documentElement.scrollWidth") == 320
 
 
-async def test_why_shows_the_reason_and_the_card_stays(page, server, tutor, db):
+async def test_try_again_after_the_tutor_gives_no_question(page, server, tutor, db):
+    """SPEC §7.1: a message and a "Try again" button. The app does not ask the tutor again by itself."""
     await open_card(db)
-    tutor(
-        check=[CheckResult(correct=False, correct_answer="bin", reason="Use 'bin' with 'ich'.")],
-        why=[WhyResult(reason="'sein' goes with 'ich bin'.", example="Ich bin müde.")],
-        question=[next_question()],
-    )
+    t = tutor(question=[AICallFailed("invalid_question"), next_question()])
+    await page.set_viewport_size({"width": 320, "height": 568})
     await page.goto(server.url)
-    await page.get_by_label("Your answer").fill("habe")
+    await page.get_by_label("Your answer").fill("bin")
     await page.get_by_role("button", name="send").click()
-    await expect(page.get_by_text("❌ Correct answer: bin")).to_be_visible()
+    await expect(page.get_by_text("The tutor could not write a question now.")).to_be_visible()
+    retry = page.get_by_role("button", name="Try again")
+    assert (await retry.bounding_box() or {}).get("height", 0) >= 44
+    assert t.calls["question"] == 1
+    await retry.click()
     await expect(page.get_by_text(NEXT)).to_be_visible()
-    await page.get_by_role("button", name="why?").click()
-    await expect(page.get_by_text("'sein' goes with 'ich bin'.")).to_be_visible()
-    await expect(page.get_by_role("button", name="why?")).to_have_count(0)
-    await expect(page.get_by_label("Your answer")).to_be_editable()  # the open card stays open
+    await expect(page.get_by_role("button", name="Try again")).to_have_count(0)
+    await expect(page.get_by_label("Your answer")).to_be_editable()
+    assert t.calls["question"] == 2
 
 
-async def test_i_dont_know_shows_one_correct_answer(page, server, tutor, db):
+async def test_i_dont_know_shows_the_correct_answer(page, server, tutor, db):
     await open_card(db)
     tutor(question=[next_question()])
     await page.goto(server.url)
     await page.get_by_role("button", name="I don't know").click()
-    await expect(page.get_by_text("One correct answer: bin")).to_be_visible()
+    await expect(page.get_by_text("Correct answer: bin", exact=True)).to_be_visible()
     await expect(page.get_by_text(NEXT)).to_be_visible()
 
 
@@ -228,13 +229,13 @@ async def test_page_opens_at_the_bottom_and_loads_older_turns_at_the_top(page, s
 
 
 async def test_visitor_signs_in_and_logs_out(visitor, server, tutor):
-    t = tutor()
+    t = tutor(question=[next_question()])
     await visitor.goto(server.url)
     await expect(visitor).to_have_url(f"{server.url}/signin")
     await expect(visitor.get_by_role("region", name="Privacy")).to_contain_text("keeps them for 14 days")
     await visitor.get_by_role("link", name="Continue with Google").click()
     await expect(visitor).to_have_url(f"{server.url}/")
-    await expect(visitor.get_by_label("Your answer")).to_be_editable()  # a starter question, with no AI call
+    await expect(visitor.get_by_label("Your answer")).to_be_editable()  # the first question, from the tutor
     learner_id = visitor.locator(".learner-id code")
     await expect(learner_id).to_be_hidden()
     await visitor.get_by_text("Your ID").click()
@@ -247,7 +248,7 @@ async def test_visitor_signs_in_and_logs_out(visitor, server, tutor):
     await expect(visitor).to_have_url(f"{server.url}/signin")
     await visitor.goto(server.url)
     await expect(visitor.get_by_role("link", name="Continue with Google")).to_be_visible()
-    assert t.total_calls == 0
+    assert t.total_calls == 1
 
 
 async def test_signed_out_during_practice_shows_a_sign_in_link(page, server, tutor, db):

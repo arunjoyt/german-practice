@@ -41,19 +41,13 @@ def kind_stats(calls: list[dict], prices: Prices) -> list[KindStats]:
     return [KindStats.of(k, [c for c in calls if c["kind"] == k], prices) for k in kinds]
 
 
-def learner_calls(turns: list[dict]) -> list[dict]:
-    """The AI learner calls, from the turn rows: they write no ai_calls rows (§3.2)."""
-    return [t["learner_call"] for t in turns if t.get("learner_call")]
-
-
 def total_cost(calls: list[dict], prices: Prices) -> float | None:
     costs = [prices.cost(c) for c in calls]
     return None if None in costs else sum(c for c in costs if c is not None)
 
 
 def tutor_cost(inputs: dict, outputs: dict | None) -> dict:
-    """The cost of the tutor calls of one scenario. The runner records its own cost as a score, because
-    the LangSmith cost stats will also include the judges and the AI learners (§7)."""
+    """The cost of the tutor calls of one scenario. The runner records its own cost as a score (§7)."""
     if not outputs:
         return {"key": "tutor_cost_usd", "score": None, "comment": "the scenario failed"}
     cost = total_cost(outputs["ai_calls"], Prices.load())

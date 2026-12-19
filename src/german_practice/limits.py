@@ -1,4 +1,5 @@
-"""The daily question limit and the daily cost limit (SPEC §9, DESIGN-M4b §2.3).
+"""The daily question limit, the daily cost limit (SPEC §9, DESIGN-M4b §2.3), and the cap on failed question calls
+(DESIGN-M4c §2.5).
 
 A day starts at 00:00 UTC for both limits. Two requests at the same time can go a little over a limit:
 the spending limit of the AI provider account is the hard stop (DESIGN-M4b §5).
@@ -13,22 +14,21 @@ from german_practice.config import Settings
 from german_practice.db import Database
 from german_practice.prices import Prices
 
-WHY_ATTEMPTS = 3  # "why?" calls of one turn, so that a failed call cannot repeat with no end
+# Question calls of one learner in a day that gave no question. Each "Try again" makes a new call, and the daily
+# question limit does not count these calls, so this cap stops one learner from using the cost limit of all learners.
+FAILED_QUESTION_CALLS = 20
 MEDIAN_DAYS = 7  # the days of AI calls that give the median token counts for an incomplete row
 
 
 class LimitReached(Exception):
-    """Practice stops until `until`: the learner answered `questions` questions today, or the cost limit is reached."""
+    """Practice stops until `until`: the learner answered `questions` questions today, the cost limit is reached,
+    or the learner reached the cap on failed question calls."""
 
-    def __init__(self, kind: Literal["questions", "cost"], until: datetime, questions: int = 0):
+    def __init__(self, kind: Literal["questions", "cost", "failed_questions"], until: datetime, questions: int = 0):
         super().__init__(f"daily {kind} limit reached")
         self.kind = kind
         self.until = until
         self.questions = questions
-
-
-class WhyLimitReached(Exception):
-    """The turn had WHY_ATTEMPTS "why?" calls."""
 
 
 class Limits:
@@ -54,20 +54,20 @@ class Limits:
         return cls(db, settings.daily_question_limit, settings.daily_cost_limit_usd, prices)
 
     async def check(self, learner_id: UUID) -> None:
-        """Before an answer, "I don't know", and the next question."""
+        """Before an answer, "I don't know", and the next question. "Try again" asks for the next question."""
         await self.check_questions(learner_id)
+        await self.check_failed_questions(learner_id)
         await self.check_cost()
-
-    async def check_why(self, turn_id: int) -> None:
-        """Before a "why?" call. No question limit: "why?" is part of a question that the learner has."""
-        await self.check_cost()
-        if await self.db.why_calls(turn_id) >= WHY_ATTEMPTS:
-            raise WhyLimitReached
 
     async def check_questions(self, learner_id: UUID) -> None:
         start = self._day_start()
         if await self.db.answered_since(learner_id, start) >= self.questions:
             raise LimitReached("questions", start + timedelta(days=1), self.questions)
+
+    async def check_failed_questions(self, learner_id: UUID) -> None:
+        start = self._day_start()
+        if await self.db.failed_question_calls(learner_id, start) >= FAILED_QUESTION_CALLS:
+            raise LimitReached("failed_questions", start + timedelta(days=1))
 
     async def check_cost(self) -> None:
         start = self._day_start()
@@ -92,7 +92,4 @@ class NoLimits:
     """No daily limits, for the CLI and the evals. Only the web server uses Limits (DESIGN-M4b §2.3)."""
 
     async def check(self, learner_id: UUID) -> None:
-        pass
-
-    async def check_why(self, turn_id: int) -> None:
         pass

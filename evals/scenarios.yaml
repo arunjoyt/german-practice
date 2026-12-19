@@ -1,60 +1,14 @@
-# Scenarios (DESIGN-M2a §3.4). Each run copies this file to the LangSmith dataset german-practice-scenarios.
-# kind is the learner kind and the dataset split: the scripted suite runs scripted, the ai suite runs ai.
-# evaluations: the main evaluations of SPEC §13, for reading only.
+# Scenarios (DESIGN-M2a §3.4, DESIGN-M4c §2.7). Each run copies this file to the LangSmith dataset
+# german-practice-scenarios. The scripted suite plays all scenarios one time.
 
-- id: a1_beginner
-  persona: a1
-  kind: scripted
-  evaluations: [5, 6, 9]
-
-- id: b1_steady
-  persona: b1
-  kind: scripted
-  evaluations: [5, 6]
-
-- id: always_correct
-  persona: b2
-  kind: scripted
-  evaluations: [6]
+- id: steady
+  persona: steady
 
 - id: struggling
   persona: struggling
-  kind: scripted
-  evaluations: [6]
 
 - id: haben_sein
   persona: haben_sein
-  kind: scripted
-  evaluations: [5, 7]
 
 - id: dative_weak
   persona: dative_weak
-  kind: scripted
-  evaluations: [7]
-
-- id: old_mistakes
-  persona: a2
-  kind: scripted
-  history: old_mistakes
-  evaluations: [7, 8]
-
-- id: long_history
-  persona: b1
-  kind: scripted
-  history: long_history
-  evaluations: [8, 9]
-
-- id: ai_a1
-  persona: ai_a1
-  kind: ai
-  evaluations: [5]
-
-- id: ai_b1
-  persona: ai_b1
-  kind: ai
-  evaluations: [5]
-
-- id: ai_haben_sein
-  persona: ai_haben_sein
-  kind: ai
-  evaluations: [5, 7]

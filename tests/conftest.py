@@ -13,7 +13,6 @@ from german_practice.config import ROOT, CallConfig, Settings
 from german_practice.db import Answer, Database
 from german_practice.limits import Limits
 from german_practice.schemas import Question
-from german_practice.starter import StarterBank
 from german_practice.turns import Draft
 from german_practice.web.routes import LEARNER_KEY
 from german_practice.web.server import build_app
@@ -37,7 +36,7 @@ def skip_unless_release(reason: str) -> None:
 def settings(model: str = "anthropic:claude-haiku-5-5", **fields) -> Settings:
     """Settings with one model for all calls and no environment."""
     call = CallConfig(model=model)
-    return Settings(database_url="", check=call, question=call, why=call, **fields)
+    return Settings(database_url="", check=call, question=call, **fields)
 
 
 @pytest.fixture(scope="session")
@@ -70,16 +69,8 @@ async def learner(db):
     return await db.create_learner()
 
 
-@pytest.fixture(scope="session")
-def starters() -> StarterBank:
-    return StarterBank.load(ROOT / "data" / "starter_questions.yaml")
-
-
 def question(**overrides) -> Question:
     fields = dict(
-        type="fill_gap",
-        difficulty="A1",
-        topic="sein present",
         theme="daily life",
         prompt="Ich ___ müde.",
         meaning_en="I am tired.",
@@ -94,15 +85,15 @@ async def add_turn(
     *,
     result="correct",
     checked_by="exact",
-    source="tutor",
-    starter_id=None,
+    origin=None,
     answer="x",
     correct_answer=None,
     open_turn=False,
     **question_fields,
 ):
-    """Insert a turn, answered unless open_turn is set."""
-    draft = Draft(question=question(**question_fields), source=source, starter_id=starter_id)
+    """Insert a turn, answered unless open_turn is set. With origin (a turn), the turn is a mistake question."""
+    new = Draft(question=question(**question_fields), source="tutor")
+    draft = Draft.mistake(origin) if origin is not None else new
     turn = await db.insert_turn(learner_id, draft)
     if open_turn:
         return turn
@@ -120,7 +111,7 @@ async def add_answers(db: Database, learner_id, results: list[str | None], **fie
 
 async def add_open_turn(db: Database, learner_id, **question_fields):
     """One answered turn, then an open turn with the given question. Practice then makes no question call."""
-    await add_turn(db, learner_id, topic="warm up", prompt="Er ___ hier.", accepted_answers=["ist"])
+    await add_turn(db, learner_id, prompt="Er ___ hier.", accepted_answers=["ist"])
     return await add_turn(db, learner_id, open_turn=True, **question_fields)
 
 
@@ -146,7 +137,7 @@ class Chat:
 
 
 @pytest.fixture
-async def chat(db, starters, learner):
+async def chat(db, learner):
     """An httpx client on the app, with the Practice of the test database, a stub tutor, and a fake Google.
 
     The client has the session cookie of learner_id. With learner_id=None, the client is a visitor.
@@ -163,7 +154,7 @@ async def chat(db, starters, learner):
     ) -> Chat:
         tutor, google = StubTutor(**queued), google or FakeGoogle()
         app = build_app(SESSION_KEY, secure_cookie=secure_cookie, trace_retention_days=RETENTION_DAYS)
-        app.state.practice = stub_practice(db, starters, tutor, limits)
+        app.state.practice = stub_practice(db, tutor, limits)
         app.state.google = google.client()
         transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
         clients.append(httpx.AsyncClient(transport=transport, base_url="http://test"))

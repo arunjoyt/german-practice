@@ -5,12 +5,8 @@
         hx-disable="find fieldset" hx-status:4xx="target:#error-{{ card.turn_id }} swap:innerHTML">
     <fieldset>
       <div class="composer">
-        {% if card.type == "free_write" %}
-        <textarea name="answer" rows="3" maxlength="{{ MAX_FREE_WRITE }}" aria-label="Your answer" autofocus></textarea>
-        {% else %}
         <input name="answer" type="text" maxlength="{{ MAX_ANSWER }}" aria-label="Your answer" autocomplete="off"
                autocapitalize="off" spellcheck="false" autofocus>
-        {% endif %}
         <div class="composer-bar">
           <div class="keys">
             {% for letter in ["ä", "ö", "ü", "ß"] %}

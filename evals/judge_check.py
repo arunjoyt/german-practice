@@ -21,10 +21,10 @@ from langsmith.schemas import Example
 from langsmith.schemas import Run as LangSmithRun
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
-from evals.agreement import Agreement, item_agreement, pair_agreement, pairs
-from evals.candidates import LABEL_FIELDS, SPLITS, LabelFile
+from evals.agreement import Agreement, item_agreement
 from evals.dataset import sync_examples
 from evals.judges import LABELS_DIR, SPECS, Judge
+from evals.labels import SPLITS, LabelFile
 from evals.results import RESULTS_DIR
 from german_practice.prices import Prices
 
@@ -66,7 +66,7 @@ class LabeledSet:
             label = e.get("label")
             if label is not None and not isinstance(label, dict):
                 self.problems.append(f"{e.get('id') or f'entry {n}'}: label must be a mapping, not {label!r}")
-            elif not e.get("skip") and _complete(label, LABEL_FIELDS[judge]):
+            elif not e.get("skip") and _complete(label, SPECS[judge].label_fields):
                 self._add(e, n)
 
     def _add(self, entry: dict, number: int) -> None:
@@ -85,9 +85,7 @@ class LabeledSet:
         if wrong := _label_type_problems(self.judge, entry["label"]):
             self.problems += [f"{name}: {p}" for p in wrong]
             return
-        labeled = Labeled(entry["id"], entry["split"], item, entry["label"])
-        self.problems += [f"{name}: {p}" for p in _label_problems(self.judge, labeled)]
-        self.items.append(labeled)
+        self.items.append(Labeled(entry["id"], entry["split"], item, entry["label"]))
 
     def split(self, split: str) -> list[Labeled]:
         return [i for i in self.items if i.split == split]
@@ -136,8 +134,6 @@ class CheckResult:
         return [o for o in self.outcomes if o.verdict is None]
 
     def disagreements(self) -> list[Outcome]:
-        if self.judge == "duplicate_topics":
-            return [o for o in self.outcomes if o.verdict is None or _judge_pairs(o) != pairs(o.label["groups"])]
         return [o for o in self.outcomes if not all(_field_agrees(self.judge, o).values())]
 
     def cost(self, prices: Prices) -> float | None:
@@ -159,11 +155,7 @@ class CheckResult:
 
 
 def agreement(judge: str, outcomes: list[Outcome]) -> Agreement:
-    """A failed call is a disagreement for an item judge. A failed topic list has no pairs to compare,
-    and a list labeled `groups: []` would then agree, so the pair agreement leaves it out."""
-    if judge == "duplicate_topics":
-        scored = [o for o in outcomes if o.verdict is not None]
-        return pair_agreement([(_judge_pairs(o), pairs(o.label["groups"])) for o in scored])
+    """A failed call is a disagreement."""
     return item_agreement([_field_agrees(judge, o) for o in outcomes])
 
 
@@ -258,25 +250,12 @@ def write_check(result: CheckResult, report: str, started: datetime) -> Path:
     return folder / "report.md"
 
 
-def _label_problems(judge: str, labeled: Labeled) -> list[str]:
-    """Only a duplicate topics label can be wrong in a way that the fields do not show."""
-    if judge != "duplicate_topics":
-        return []
-    known = set(labeled.item.model_dump()["labels"])
-    groups: list[list[str]] = labeled.label["groups"]
-    bad = [g for g in groups if len(set(g)) < 2 or not set(g) <= known]
-    found = [f"group {g} needs two or more labels from item.labels" for g in bad]
-    seen = Counter(label for g in groups for label in set(g))
-    found += [f"{label!r} is in more than one group" for label, n in seen.items() if n > 1]
-    return found
-
-
 def _label_type_problems(judge: str, label: dict[str, Any]) -> list[str]:
     """Each label field must have the type of the verdict field. Strict, so "false" is not a bool: the
     judge would never give it, and the item would count as a disagreement."""
     fields = SPECS[judge].verdict.model_fields
     found = []
-    for f in LABEL_FIELDS[judge]:
+    for f in SPECS[judge].label_fields:
         annotation = cast(Any, fields[f].annotation)  # a verdict field always has an annotation
         try:
             TypeAdapter(annotation).validate_python(label[f], strict=True)
@@ -286,7 +265,7 @@ def _label_type_problems(judge: str, label: dict[str, Any]) -> list[str]:
 
 
 def _type_name(annotation: Any) -> str:
-    return "true or false" if annotation is bool else "a list of lists of labels"
+    return "true or false" if annotation is bool else str(annotation)
 
 
 def _complete(label: dict | None, fields: tuple[str, ...]) -> bool:
@@ -294,8 +273,4 @@ def _complete(label: dict | None, fields: tuple[str, ...]) -> bool:
 
 
 def _field_agrees(judge: str, o: Outcome) -> dict[str, bool]:
-    return {f: o.verdict is not None and o.verdict.get(f) == o.label.get(f) for f in LABEL_FIELDS[judge]}
-
-
-def _judge_pairs(o: Outcome) -> set[frozenset[str]]:
-    return pairs(o.verdict["groups"]) if o.verdict else set()
+    return {f: o.verdict is not None and o.verdict.get(f) == o.label.get(f) for f in SPECS[judge].label_fields}

@@ -1,21 +1,37 @@
-"""Mistake topics (design §4.3). Read from the turn log before each question call."""
+"""The mistake rules (SPEC §6.2, DESIGN-M4c §2.2): which mistake question comes next. No AI call.
 
-from datetime import UTC, datetime
-from uuid import UUID
+The rules read only the turn log (ADR 0002). A question is identified by its first turn: a mistake question that
+comes back is a new turn with the same question.
+"""
 
-from german_practice.db import Database
+from dataclasses import dataclass
 
-MAX_MISTAKE_TOPICS = 5
-RECENT_TURNS = 10
+COMES_BACK_AFTER = 3  # turns after a wrong answer
+OLDEST_EVERY = 5  # every 5th question is the oldest open mistake question
 
 
-async def mistake_topics(db: Database, learner_id: UUID, limit: int = MAX_MISTAKE_TOPICS) -> list[str]:
-    """Topics whose last checked result is wrong, oldest practice first.
+@dataclass(frozen=True)
+class OpenMistake:
+    """A question whose most recent checked answer is wrong."""
 
-    Topics of the last 10 answered turns are left out: the question call already sees them.
+    question_id: int  # the first turn of the question
+    last_seq: int  # the newest turn of the question
+    last_wrong_seq: int  # the newest turn of the question with a wrong answer
+
+
+def next_mistake(mistakes: list[OpenMistake], next_seq: int) -> int | None:
+    """The question_id of the mistake question for the turn next_seq, or None when the tutor writes a new question.
+
+    1. Every 5th question is the oldest open mistake question.
+    2. Else a mistake question comes back 3 turns after its last wrong answer. After an unchecked answer, it waits
+       for rule 1, because an unchecked answer does not open or close it.
+
+    A question never comes in two turns in a row.
     """
-    recent = {t.topic for t in await db.recent_answered(learner_id, RECENT_TURNS)}
-    stats = await db.topic_stats(learner_id)
-    open_mistakes = [s for s in stats if s.last_result == "wrong" and s.topic not in recent]
-    open_mistakes.sort(key=lambda s: s.last_practiced or datetime.min.replace(tzinfo=UTC))
-    return [s.topic for s in open_mistakes[:limit]]
+    ready = [m for m in mistakes if m.last_seq < next_seq - 1]
+    if next_seq % OLDEST_EVERY == 0 and ready:
+        return min(m.question_id for m in ready)
+    due = [m for m in ready if m.last_seq == m.last_wrong_seq and next_seq >= m.last_wrong_seq + COMES_BACK_AFTER]
+    if due:
+        return min(due, key=lambda m: (m.last_wrong_seq, m.question_id)).question_id
+    return None

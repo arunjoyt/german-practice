@@ -2,16 +2,50 @@
 the intervals, the states, and the report."""
 
 from types import SimpleNamespace
+from typing import Literal
 
 import pytest
 import yaml
+from pydantic import BaseModel
 
 import evals.judge_check as judge_check
-from evals.agreement import Agreement, item_agreement, pair_agreement, pairs, wilson
+from evals.agreement import Agreement, item_agreement, wilson
 from evals.judge_check import CheckResult, DatasetNotReady, JudgeCheck, LabeledSet, Outcome, split_difference
 from evals.judge_report import JudgeReport
+from evals.judges import SPECS, JudgeSpec
 
 LESSON = {"text_kind": "question", "text": "Ich ___ müde.", "type": "fill_gap", "difficulty": "A1"}
+
+
+class LessonItem(BaseModel):
+    """The input item of a sample judge. M4c has no judges, so the tests register their own (DESIGN-M4c §2.7)."""
+
+    text_kind: Literal["question", "feedback"]
+    text: str
+    type: str
+    difficulty: Literal["A1", "A2", "B1", "B2"]
+
+
+class LessonVerdict(BaseModel):
+    lesson: bool
+    reason: str
+
+
+class PairItem(BaseModel):
+    text: str
+
+
+class PairVerdict(BaseModel):
+    correct: bool
+    clear: bool
+    reason: str
+
+
+@pytest.fixture(autouse=True)
+def judges(monkeypatch):
+    """Two sample judges: one with one label field, and one with two."""
+    monkeypatch.setitem(SPECS, "lesson", JudgeSpec("lesson", LessonItem, LessonVerdict, ("lesson",)))
+    monkeypatch.setitem(SPECS, "pair", JudgeSpec("pair", PairItem, PairVerdict, ("correct", "clear")))
 
 
 def entry(id: str, label: dict, split: str = "dev", item: dict = LESSON, **extra) -> dict:
@@ -44,40 +78,14 @@ def test_only_complete_labels_that_are_not_skipped_count(labels_dir):
     assert labeled.examples()["done"] == {"inputs": LESSON, "outputs": {"lesson": True}, "split": "dev"}
 
 
-def test_a_tool_call_item_needs_both_labels(tmp_path):
-    item = {"question_input": "x", "tool": "list_topics", "args": {}, "next_question": {}}
+def test_an_item_needs_all_its_labels(tmp_path):
+    item = {"text": "x"}
     entries = [
-        entry("half", {"correct_tool": True, "terms_fit": None}, item=item),
-        entry("full", {"correct_tool": True, "terms_fit": False}, item=item),
+        entry("half", {"correct": True, "clear": None}, item=item),
+        entry("full", {"correct": True, "clear": False}, item=item),
     ]
-    (tmp_path / "tool_call.yaml").write_text(yaml.safe_dump(entries))
-    assert [i.id for i in LabeledSet("tool_call", tmp_path).items] == ["full"]
-
-
-def test_no_duplicates_is_a_label_but_null_is_not(tmp_path):
-    item = {"labels": ["a", "b"]}
-    entries = [entry("none", {"groups": []}, item=item), entry("open", {"groups": None}, item=item)]
-    (tmp_path / "duplicate_topics.yaml").write_text(yaml.safe_dump(entries))
-    assert [i.id for i in LabeledSet("duplicate_topics", tmp_path).items] == ["none"]
-
-
-def test_a_group_with_an_unknown_or_single_label_is_a_problem(tmp_path):
-    item = {"labels": ["present tense", "verb forms present", "modal verbs"]}
-    entries = [
-        entry("typo", {"groups": [["present tense", "verb form present"]]}, item=item),
-        entry("one", {"groups": [["modal verbs"]]}, item=item),
-        entry("good", {"groups": [["present tense", "verb forms present"]]}, item=item),
-    ]
-    (tmp_path / "duplicate_topics.yaml").write_text(yaml.safe_dump(entries))
-    problems = LabeledSet("duplicate_topics", tmp_path).problems
-    assert [p.split(":")[0] for p in problems] == ["typo", "one"]
-
-
-def test_a_label_in_two_groups_is_a_problem(tmp_path):
-    item = {"labels": ["present tense", "verb forms present", "Präsens"]}
-    groups = [["present tense", "verb forms present"], ["present tense", "Präsens"]]
-    (tmp_path / "duplicate_topics.yaml").write_text(yaml.safe_dump([entry("twice", {"groups": groups}, item=item)]))
-    assert LabeledSet("duplicate_topics", tmp_path).problems == ["twice: 'present tense' is in more than one group"]
+    (tmp_path / "pair.yaml").write_text(yaml.safe_dump(entries))
+    assert [i.id for i in LabeledSet("pair", tmp_path).items] == ["full"]
 
 
 def test_a_bad_hand_written_entry_is_a_problem_and_not_a_crash(tmp_path):
@@ -97,13 +105,10 @@ def test_a_bad_hand_written_entry_is_a_problem_and_not_a_crash(tmp_path):
     "judge, label, item",
     [
         ("lesson", {"lesson": "false"}, LESSON),
-        ("tool_call", {"correct_tool": True, "terms_fit": "yes"}, None),
-        ("duplicate_topics", {"groups": True}, {"labels": ["a", "b"]}),
-        ("duplicate_topics", {"groups": [["a", 1]]}, {"labels": ["a", "b"]}),
+        ("pair", {"correct": True, "clear": "yes"}, {"text": "x"}),
     ],
 )
 def test_a_label_of_the_wrong_type_is_a_problem_and_not_a_disagreement(tmp_path, judge, label, item):
-    item = item or {"question_input": "q", "tool": "t", "args": {}, "next_question": {}}
     (tmp_path / f"{judge}.yaml").write_text(yaml.safe_dump([entry("bad", label, item=item)]))
     labeled = LabeledSet(judge, tmp_path)
     assert len(labeled.problems) == 1 and labeled.problems[0].startswith("bad: label ")
@@ -209,49 +214,17 @@ def test_wilson_interval():
     assert wilson(10, 10)[1] == 1.0 and wilson(0, 0) == (None, None)
 
 
-def test_a_tool_call_item_agrees_only_when_both_values_agree():
+def test_an_item_agrees_only_when_all_values_agree():
     a = item_agreement(
         [
-            {"correct_tool": True, "terms_fit": True},
-            {"correct_tool": True, "terms_fit": False},
-            {"correct_tool": False, "terms_fit": True},
-            {"correct_tool": True, "terms_fit": True},
+            {"correct": True, "clear": True},
+            {"correct": True, "clear": False},
+            {"correct": False, "clear": True},
+            {"correct": True, "clear": True},
         ]
     )
     assert a.value == 0.5 and a.size == 4
-    assert a.parts == {"correct_tool": 0.75, "terms_fit": 0.75}
-
-
-def test_pairs_of_a_group():
-    assert pairs([["a", "b", "c"], ["d", "e"]]) == {
-        frozenset(p) for p in [("a", "b"), ("a", "c"), ("b", "c"), ("d", "e")]
-    }
-
-
-def test_pair_agreement_adds_the_pairs_of_all_lists():
-    first = (pairs([["a", "b"], ["c", "d"]]), pairs([["a", "b"]]))  # one extra pair from the judge
-    second = (set(), pairs([["x", "y"]]))  # one missed pair
-    a = pair_agreement([first, second])
-    assert a.value == pytest.approx(1 / 3)
-    assert a.parts == {"precision": 0.5, "recall": 0.5}
-    assert a.size == 2
-
-
-def test_a_judge_that_finds_no_duplicates_gets_zero():
-    assert pair_agreement([(set(), pairs([["a", "b"]]))]).value == 0
-
-
-def test_no_pairs_at_all_gives_no_value():
-    a = pair_agreement([(set(), set())])
-    assert a.value is None and a.state == "not tested"
-
-
-def test_the_bootstrap_interval_contains_the_value_and_repeats():
-    lists = [(pairs([["a", "b"]]), pairs([["a", "b"]]))] * 9 + [(set(), pairs([["c", "d"]]))]
-    a = pair_agreement(lists)
-    assert a.low is not None and a.high is not None
-    assert a.low <= a.value <= a.high  # type: ignore[operator]
-    assert pair_agreement(lists) == a
+    assert a.parts == {"correct": 0.75, "clear": 0.75}
 
 
 @pytest.mark.parametrize(
@@ -288,18 +261,6 @@ def test_a_failed_call_makes_the_state_not_tested():
     assert result.state == "not tested"
 
 
-def test_a_failed_topic_list_is_a_disagreement_but_not_a_match():
-    item = {"labels": ["a", "b", "c"]}
-    lists = [outcome("good", {"groups": [["a", "b"]]}, {"groups": [["a", "b"]]}, item=item)]
-    lists += [outcome("failed", {"groups": []}, None, item=item)]
-    result = CheckResult("duplicate_topics", "test", "k", lists)
-    assert [o.id for o in result.disagreements()] == ["failed"]
-    assert result.agreement.size == 1
-    assert result.state == "not tested"
-    text = JudgeReport(result, "m", "v", "", 0.0).text()
-    assert "The agreement leaves these lists out. So the state is not tested." in text
-
-
 def test_only_the_test_split_has_a_state():
     assert lesson_result("dev").state == "not tested"
     text = JudgeReport(lesson_result("dev"), "anthropic:m", "lesson-v1", "", 0.01).text()
@@ -314,31 +275,6 @@ def test_the_report_shows_the_agreement_and_each_disagreement():
     assert "### wrong" in text and "- lesson: label True, judge False" in text and "Only a hint." in text
     assert "### failed" in text and "Judge call failed: timeout" in text
     assert "### ok1" not in text
-
-
-def test_the_report_shows_the_pairs_that_differ():
-    item = {"labels": ["a", "b", "c"]}
-    o = outcome("list1", {"groups": [["a", "b"]]}, {"groups": [["b", "c"]]}, item=item)
-    text = JudgeReport(CheckResult("duplicate_topics", "dev", "k", [o]), "m", "v", "", 0.0).text()
-    assert "- Only the label: a = b" in text and "- Only the judge: b = c" in text
-    assert "precision: 0.0%" in text
-
-
-def test_the_report_counts_the_pairs_and_the_lists_with_no_pair():
-    item = {"labels": ["a", "b", "c"]}
-    lists = [outcome("pair", {"groups": [["a", "b"]]}, {"groups": [["a", "b"]]}, item=item)]
-    lists += [outcome(f"none{n}", {"groups": []}, {"groups": []}, item=item) for n in range(3)]
-    text = JudgeReport(CheckResult("duplicate_topics", "dev", "k", lists), "m", "v", "", 0.0).text()
-    assert "- Pairs: 1 in the labels, 1 from the judge" in text
-    assert "- Lists with no pair in the label or the judge: 3." in text
-    assert "The labels have no duplicate pair" not in text
-
-
-def test_the_report_says_when_the_labels_have_no_pair():
-    item = {"labels": ["a", "b"]}
-    lists = [outcome("none", {"groups": []}, {"groups": []}, item=item)]
-    text = JudgeReport(CheckResult("duplicate_topics", "test", "k", lists), "m", "v", "", 0.0).text()
-    assert "Agreement: n/a" in text and "The labels have no duplicate pair." in text
 
 
 def test_the_cost_of_a_check_with_a_failed_call_says_it_is_not_complete():

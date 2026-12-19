@@ -1,4 +1,5 @@
-"""The daily question limit and the daily cost limit (DESIGN-M4b §2.3, §6). A stub tutor, so no AI calls."""
+"""The daily question limit, the daily cost limit (DESIGN-M4b §2.3, §6), and the cap on failed question calls
+(DESIGN-M4c §2.5). A stub tutor, so no AI calls."""
 
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
@@ -7,11 +8,11 @@ import pytest
 
 from german_practice.config import Settings
 from german_practice.domain import AICallRecord
-from german_practice.limits import WHY_ATTEMPTS, LimitReached, Limits, WhyLimitReached
+from german_practice.limits import FAILED_QUESTION_CALLS, LimitReached, Limits
+from german_practice.llm import AICallFailed
 from german_practice.prices import MILLION, Prices
-from german_practice.schemas import WhyResult
 from tests.conftest import add_answers, add_open_turn, add_turn, settings
-from tests.fakes import StubTutor, check, stub_practice
+from tests.fakes import StubTutor, stub_practice
 
 PRICES = Prices("2026-12-14", {"cheap": {"input": 1.0, "output": 2.0}, "dear": {"input": 3.0, "output": 10.0}})
 
@@ -29,12 +30,12 @@ def limits(db):
 
 
 @pytest.fixture
-def stub(db, starters, limits):
+def stub(db, limits):
     """Practice with the daily limits and a stub tutor."""
 
     def make(questions: int = 3, cost_usd: float = 100.0, **queued):
         tutor = StubTutor(**queued)
-        return stub_practice(db, starters, tutor, limits(questions, cost_usd)), tutor
+        return stub_practice(db, tutor, limits(questions, cost_usd)), tutor
 
     return make
 
@@ -48,7 +49,6 @@ async def add_call(db, learner, *, model="cheap", kind="check", tokens=(0, 0), c
         prompt_version="v1",
         input_tokens=tokens[0],
         output_tokens=tokens[1],
-        tool_calls=0,
         latency_ms=100,
         usage_complete=complete,
         outcome=fields.pop("outcome", "ok"),
@@ -122,9 +122,9 @@ async def test_cost_counts_the_calls_of_a_deleted_learner(db, learner, limits):
 
 async def test_incomplete_call_uses_the_median_of_complete_calls(db, learner, limits):
     for tokens in ((100, 10), (200, 20), (300, 30)):
-        await add_call(db, learner, kind="why", tokens=tokens)
+        await add_call(db, learner, kind="question", tokens=tokens)
     await add_call(db, learner, kind="check", tokens=(10_000, 10_000))  # a different kind: not in the median
-    await add_call(db, learner, kind="why", tokens=(50, 0), complete=False, outcome="timeout")
+    await add_call(db, learner, kind="question", tokens=(50, 0), complete=False, outcome="timeout")
     complete = (100 + 200 + 300 + 10_000) * 1.0 + (10 + 20 + 30 + 10_000) * 2.0
     estimate = 200 * 1.0 + 20 * 2.0
     assert await limits().cost_since(today()) == pytest.approx((complete + estimate) / MILLION)
@@ -192,49 +192,56 @@ async def test_a_repeated_send_at_the_limit_gets_the_saved_feedback(stub, db, le
     assert (await practice.submit_answer(learner, turn.id, "bin")).result == "correct"
 
 
-async def test_why_does_not_count_as_a_question(stub, db, learner, limits):
-    why = WhyResult(reason="Ich takes bin.", example="Ich bin müde.")
-    practice, tutor = stub(questions=3, check=[check(False, "bin", "Use 'bin'.")], why=[why])
-    turn = await add_open_turn(db, learner)
-    await practice.submit_answer(learner, turn.id, "habe")
-    assert await practice.ask_why(learner, turn.id) == why
-    await limits(questions=3).check(learner)  # two questions answered: no LimitReached
-    assert tutor.calls["why"] == 1
-
-
-async def test_why_works_at_the_question_limit(stub, db, learner):
-    why = WhyResult(reason="Ich takes bin.", example="Ich bin müde.")
-    practice, tutor = stub(questions=2, check=[check(False, "bin", "Use 'bin'.")], why=[why])
-    turn = await add_open_turn(db, learner)
-    await practice.submit_answer(learner, turn.id, "habe")  # the last question of the day
-    assert await practice.ask_why(learner, turn.id) == why
-    assert tutor.calls["why"] == 1
-
-
-# Practice at the cost limit and the "why?" attempts
+# Practice at the cost limit
 
 
 async def test_at_the_cost_limit_practice_makes_no_tutor_call(stub, db, learner):
-    practice, tutor = stub(cost_usd=0.5, check=[check(False, "bin", "Use 'bin'.")])
+    practice, tutor = stub(cost_usd=0.5)
     turn = await add_open_turn(db, learner)
-    await practice.submit_answer(learner, turn.id, "habe")
     await add_call(db, learner, tokens=(MILLION, 0))
     with pytest.raises(LimitReached):
-        await practice.ask_why(learner, turn.id)
+        await practice.submit_answer(learner, turn.id, "habe")
     with pytest.raises(LimitReached):
         await practice.next_question(learner)
-    assert tutor.calls["why"] == 0 and tutor.calls["question"] == 0
+    assert tutor.total_calls == 0
 
 
-async def test_why_stops_after_the_last_attempt(stub, db, learner):
-    practice, tutor = stub(check=[check(False, "bin", "Use 'bin'.")])
-    turn = await add_open_turn(db, learner)
-    await practice.submit_answer(learner, turn.id, "habe")
-    for _ in range(WHY_ATTEMPTS):
-        await add_call(db, learner, kind="why", turn_id=turn.id, outcome="timeout", complete=False)
-    with pytest.raises(WhyLimitReached):
-        await practice.ask_why(learner, turn.id)
-    assert tutor.calls["why"] == 0
+# The cap on failed question calls
+
+
+async def add_failed(db, learner, n: int, outcome: str = "invalid_question") -> None:
+    for _ in range(n):
+        await add_call(db, learner, kind="question", outcome=outcome)
+
+
+@pytest.mark.parametrize("outcome", ["invalid_question", "timeout", "error"])
+async def test_failed_question_calls_stop_practice_until_the_next_day(db, learner, limits, outcome):
+    await add_failed(db, learner, FAILED_QUESTION_CALLS - 1, outcome)
+    await limits().check(learner)
+    await add_failed(db, learner, 1, outcome)
+    with pytest.raises(LimitReached) as reached:
+        await limits().check(learner)
+    assert reached.value.kind == "failed_questions" and reached.value.until == today() + timedelta(days=1)
+
+
+async def test_the_cap_counts_only_failed_question_calls_of_the_learner_today(db, learner, limits):
+    other = await db.create_learner()
+    await add_failed(db, other, FAILED_QUESTION_CALLS)  # another learner
+    await add_call(db, learner, kind="check", outcome="timeout")  # a check call
+    for _ in range(FAILED_QUESTION_CALLS):
+        await add_call(db, learner, kind="question")  # calls that gave a question
+    await limits().check(learner)
+    await add_failed(db, learner, FAILED_QUESTION_CALLS)
+    await move(db, "ai_calls", today() - timedelta(seconds=1))  # an earlier day
+    await limits().check(learner)
+
+
+async def test_try_again_at_the_cap_makes_no_question_call(stub, db, learner):
+    practice, tutor = stub(question=[AICallFailed("invalid_question")])
+    await add_failed(db, learner, FAILED_QUESTION_CALLS)
+    with pytest.raises(LimitReached):
+        await practice.next_question(learner)
+    assert tutor.total_calls == 0
 
 
 # The chat page
@@ -249,7 +256,7 @@ async def test_page_at_the_limit_shows_the_history_and_when_to_continue(chat, db
     assert "You answered 2 questions today. You can continue at" in r.text
     until = (today() + timedelta(days=1)).isoformat()
     assert f'<time class="local" datetime="{until}">00:00 UTC</time>' in r.text
-    assert r.text.count("You can continue at") == 1 and "why?</button>" in r.text  # "why?" works at the limit
+    assert r.text.count("You can continue at") == 1
 
 
 async def test_next_at_the_limit_gives_the_stop_message(chat, db, learner, limits):
@@ -267,23 +274,12 @@ async def test_answer_at_the_cost_limit_is_429_with_the_message(chat, db, learne
     assert c.tutor.total_calls == 0
 
 
-async def test_why_after_the_last_attempt_has_no_button(chat, db, learner, limits):
-    turn = await add_open_turn(db, learner)
-    c = chat(limits=limits(), check=[check(False, "bin", "Use 'bin'.")])
-    await c.http.post(f"/turns/{turn.id}/answer", data={"answer": "habe"})
-    for _ in range(WHY_ATTEMPTS):
-        await add_call(db, learner, kind="why", turn_id=turn.id, outcome="error", complete=False)
-    r = await c.http.post(f"/turns/{turn.id}/why")
-    assert r.status_code == 429 and "The tutor cannot explain this now." in r.text and "why?</button>" not in r.text
-
-
-async def test_why_at_the_cost_limit_has_no_button(chat, db, learner, limits):
-    turn = await add_open_turn(db, learner)
-    c = chat(limits=limits(cost_usd=0.5), check=[check(False, "bin", "Use 'bin'.")])
-    await c.http.post(f"/turns/{turn.id}/answer", data={"answer": "habe"})
-    await add_call(db, learner, tokens=(MILLION, 0))
-    r = await c.http.post(f"/turns/{turn.id}/why")
-    assert r.status_code == 429 and "Practice is paused for today." in r.text and "why?</button>" not in r.text
+async def test_try_again_at_the_cap_gives_the_stop_message(chat, db, learner, limits):
+    await add_failed(db, learner, FAILED_QUESTION_CALLS)
+    c = chat(limits=limits())
+    r = await c.http.post("/next", headers={"HX-Request": "true"})
+    assert r.status_code == 200 and "Practice is paused for today. You can continue at" in r.text
+    assert "Try again" not in r.text and c.tutor.total_calls == 0
 
 
 # Settings

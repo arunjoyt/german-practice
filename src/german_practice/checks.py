@@ -1,7 +1,6 @@
-"""Question checks (design §8), the repeated topic check (M2a §11), and topic label normalization (§8.1)."""
+"""Question checks (design §8, DESIGN-M4c §2.3): the code checks each question from the tutor before it shows it."""
 
 import re
-from collections.abc import Collection
 
 from german_practice.match import normalize
 from german_practice.schemas import Question
@@ -10,63 +9,29 @@ GAP = "___"
 MAX_ACCEPTED = 5
 MAX_ANSWER_LEN = 120
 MAX_PROMPT_LEN = 200
-MAX_TOPIC_LEN = 40
-A1_ONLY_UNTIL = 3  # answered turns (SPEC §7.2)
-RECENT_QUESTIONS = 20  # turns that rule 9 and the safe questions compare (§8, §9)
-
-QuestionKey = tuple[str, str]
+MAX_MEANING_LEN = 200
 
 _WORD = re.compile(r"\w+")
 
 
-def question_errors(question: Question, answered_count: int, recent: Collection[QuestionKey] = ()) -> list[str]:
+def question_errors(q: Question) -> list[str]:
     """Return the failed rules. An empty list means the question is valid.
 
-    `recent` holds the question keys of the last RECENT_QUESTIONS turns (rule 9).
-    Rules 1 and 2 (schema and allowed values) are enforced by the Pydantic schema.
+    The Pydantic schema checks that each field is there.
     """
-    errors = _shape_errors(question)
-    if question.type == "fill_gap" and _shows_answer(question):
-        errors.append("fill_gap prompt contains an accepted answer")
-    if answered_count < A1_ONLY_UNTIL and question.difficulty != "A1":
-        errors.append(f"difficulty must be A1 before {A1_ONLY_UNTIL} answered turns")
-    if question_key(question.type, question.prompt) in recent:
-        errors.append(f"the learner saw the same question in the last {RECENT_QUESTIONS} turns")
-    return errors
-
-
-def repeats_topic(question: Question, previous_topic: str | None, previous_result: str | None) -> bool:
-    """A style rule, not a validity rule: the same topic as the previous turn, after an answer that
-    was not wrong (SPEC §7.3, rule 6). An unchecked answer is not wrong."""
-    if previous_topic is None or previous_result == "wrong":
-        return False
-    return normalize_topic(question.topic) == normalize_topic(previous_topic)
-
-
-def question_key(qtype: str, prompt: str) -> QuestionKey:
-    """Two questions are the same when their keys are the same (§8 rule 9, §9)."""
-    return (qtype, normalize(prompt))
-
-
-def normalize_topic(topic: str) -> str:
-    return " ".join(topic.lower().split())
-
-
-def _shape_errors(q: Question) -> list[str]:
     errors = []
-    if q.type == "fill_gap" and q.prompt.count(GAP) != 1:
-        errors.append("fill_gap prompt must contain ___ one time")
-    if q.type == "free_write":
-        if q.accepted_answers:
-            errors.append("free_write must have no accepted answers")
-    elif not 1 <= len(q.accepted_answers) <= MAX_ACCEPTED:
+    if q.prompt.count(GAP) != 1:
+        errors.append(f"the sentence must contain {GAP} one time")
+    if not 1 <= len(q.accepted_answers) <= MAX_ACCEPTED:
         errors.append(f"needs 1 to {MAX_ACCEPTED} accepted answers")
     if any(not 1 <= len(a.strip()) <= MAX_ANSWER_LEN for a in q.accepted_answers):
         errors.append(f"each accepted answer needs 1 to {MAX_ANSWER_LEN} characters")
     if len(q.prompt) > MAX_PROMPT_LEN:
-        errors.append(f"prompt is longer than {MAX_PROMPT_LEN} characters")
-    if not normalize_topic(q.topic) or len(normalize_topic(q.topic)) > MAX_TOPIC_LEN:
-        errors.append(f"topic needs 1 to {MAX_TOPIC_LEN} characters")
+        errors.append(f"the sentence is longer than {MAX_PROMPT_LEN} characters")
+    if not 1 <= len(q.meaning_en.strip()) <= MAX_MEANING_LEN:
+        errors.append(f"the English meaning needs 1 to {MAX_MEANING_LEN} characters")
+    if _shows_answer(q):
+        errors.append("the sentence contains an accepted answer")
     return errors
 
 

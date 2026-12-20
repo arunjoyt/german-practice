@@ -15,7 +15,7 @@ Stack: Python 3.12, FastAPI, LangChain, Anthropic (default model provider), Post
 
 ## Status
 
-This project is a work in progress. The tutor works as a chat page on a server for a small group of test learners, and as a CLI on the developer's computer. M2b waits for a German teacher. M4c is in progress.
+This project is a work in progress. The tutor works as a chat page on a server for a small group of test learners, and as a CLI on the developer's computer. M2b waits for a German teacher.
 
 | Milestone | Status | What it adds |
 |---|---|---|
@@ -25,7 +25,7 @@ This project is a work in progress. The tutor works as a chat page on a server f
 | M3, Chat page | Done: tag `m3` (2026-12-11) ([DESIGN-M3](docs/DESIGN-M3.md)) | A chat page for one test user. |
 | M4, Sign-in | Done: tag `m4` (2026-12-11) ([DESIGN-M4](docs/DESIGN-M4.md)) | Google sign-in on the chat page. |
 | M4b, Test launch | Done: tag `m4b` (2026-12-15) ([DESIGN-M4b](docs/DESIGN-M4b.md)) | The app on a server for a small group of test learners, with a daily question limit, a daily cost limit, and the privacy note. |
-| M4c, Simpler practice | In progress ([DESIGN-M4c](docs/DESIGN-M4c.md)) | Only A1 gap questions. Wrong questions come back by fixed rules. "Try again" when the tutor gives no question. |
+| M4c, Simpler practice | Done: tag `m4c` (2026-12-20) ([DESIGN-M4c](docs/DESIGN-M4c.md)) | Only A1 gap questions. Wrong questions come back by fixed rules. "Try again" when the tutor gives no question. |
 | M5 and M6 | Not started | Accounts, and a beta with 50 test learners. |
 
 ## Quick start

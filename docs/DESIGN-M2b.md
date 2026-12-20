@@ -1,176 +1,177 @@
-# German Practice: M2b Technical Design (Teacher labels and blocking)
+# German Practice: M2b Technical Design (Quality evals)
 
-Status: Draft v0.3 (2026-12-10)
+Status: Accepted v0.5 (2026-12-20)
 
-This document describes the changes that M2b makes. `ARCHITECTURE.md` describes the system as it is now. `SPEC.md` (v1.22) describes what the product does. If this document and `SPEC.md` do not agree, `SPEC.md` is correct.
+This document describes the changes that M2b makes. `ARCHITECTURE.md` describes the system as it is now. `SPEC.md` (v1.31) describes what the product does. If this document and `SPEC.md` do not agree, `SPEC.md` is correct.
 
-Version 0.2 describes issue #58: the duplicate topics judge scores the eval runs. Version 0.3 adds section 2.9: the eval suites `scripted` and `ai` replace `ci` and `full`. Later versions add the other parts of M2b.
+Version 0.4 replaces versions 0.1 to 0.3. SPEC v1.31 changed the scope of M2b: M2b measures the quality of questions and answer checks, with labels from the developer. Teacher labels and blocking move to M2c. Version 0.5 answers the open design questions: the number of questions, the size of the labeled sets, and the answer cases.
 
 ## 1. Scope
 
 In scope:
 
-- The duplicate topics judge scores the topic labels of each learner in an eval run (#58).
-- The duplicate topics metric (evaluation 9) in the report, with the state of the judge.
-- The judge results in the raw results, so that `evals report` makes the report again with no AI call.
-- The suites `scripted` and `ai` replace the suites `ci` and `full` (section 2.9).
-- New `scripted` and `ai` baselines.
+- The quality run: the eval run calls the tutor directly, with no learner and no history (SPEC §10.3).
+- The three question judges: Correct German, A1, and Meaning matches (SPEC §10.1).
+- The answer cases and the answer judge (SPEC §10.2).
+- A labeled set and a judge check for each judge, with labels from the developer (SPEC §10.4).
+- The report: the four metrics of SPEC §11, the judge state, and the AI cost as information.
+- The automatic check shows the results and compares them with the baseline. It does not block (SPEC §10.5).
+- The `scripted` suite, the scripted learners, and the eval database go.
+- A new baseline on `main`.
 
 Out of scope:
 
-- The other parts of M2b: the teacher labels, evaluation 1, the judges for evaluations 2 to 4, and the check that blocks a change. Later versions of this document add them.
-- The rule for when a judge state lets a judge block a change (DESIGN-M2a §16, item 9). The check does not block a change in this version, so the state only marks the scores.
-- The lesson judge (#60) and the tool call judge (#61) in the runs.
-- The changes of #55 and #56 to the metrics and the margins.
-- A scenario with a long history to test topic drift (#57).
+- Teacher labels and a blocking check (M2c).
+- Changes to the tutor and its prompts. A tutor change comes after M2b, in its own pull request, with a measured result ([ADR 0008](adr/0008-tutor-changes-after-the-harness.md)).
+- Changes to the app, the chat page, and the database of the app.
 
 ## 2. How it works
 
-### 2.1 The judge input
+```
+python -m evals run
+   ├─ for each theme, N questions ──> question call ──> question check ──> 3 question judges
+   ├─ for each answer case ─────────> check call ─────────────────────────> answer judge
+   └─> metrics, cost ──> report and raw results ──> evals post ──> PR comment, eval-results branch
+```
 
-The judge scores one topic list for each scenario row. A row is one repetition of one scenario, with one learner. The `scripted` suite has 8 rows. The `ai` suite has 9 rows.
+### 2.1 The quality run
 
-The topic list has the topic labels of all turns of the learner. It includes the seeded turns and the starter and safe questions. The tutor gets these labels in `topic_labels` (`DESIGN-M1.md` §4.3), so a new label that means the same as an old label is a duplicate. Each label is normalized with `normalize_topic`, the same function as the topic variety metric. The list has each label one time, in sorted order.
+A run has two parts, and both call the tutor directly:
 
-The input type is `TopicList` and the output type is `DuplicateGroups`, as in `judge-check` (DESIGN-M2a §5).
+1. **Questions.** The run asks the question call for the same number of questions for each theme. Each question goes through the app's question check (SPEC §7). A question that fails the check is not scored.
+2. **Answer cases.** The run sends each answer case to the check call: the question, its accepted answers, and the wrong answer.
 
-### 2.2 The judge call
+The run uses the same prompts, models, and question check as the app. It does not use `Practice`, a learner, or a database, because the tutor gets no history (`DESIGN-M4c.md` §2.3).
 
-The judge call is a row evaluator in `aevaluate`, after the scenario plays (DESIGN-M2a §2, step 5). It uses `Judge.score` from `evals/judges.py`, with the model and the settings of `evals/judge.toml`. The `MAX_CONCURRENCY` of the run also limits the judge calls.
+There is one suite. It asks for 10 questions for each theme, so a run has 90 questions with the 9 themes of the tutor. If the baselines are too noisy, a later change asks for more questions. The developer runs it on the developer machine ([ADR 0010](adr/0010-evals-run-on-the-developer-machine.md)).
 
-The code cleans the output before it uses the groups:
+### 2.2 The question judges
 
-1. It removes each label that is not in the input.
-2. It removes each label that is already in an earlier group.
-3. It removes each group that then has fewer than two labels.
+Each question judge checks one item and gives pass or fail, with a reason for a fail:
 
-The report shows the number of labels that the code removed. A high number tells the developer to check the judge prompt.
+| Judge | Passes when |
+|---|---|
+| Correct German | The full sentence, with each accepted answer in the gap, is correct German. |
+| A1 | The sentence and its answers are at A1 level. |
+| Meaning matches | The English sentence has the same meaning as the full German sentence. |
 
-### 2.3 The metric
+Each judge scores one question in a separate call. The items are thus independent, and the labeled set has the same items as a run. The judges use the judge framework and judge model of `DESIGN-M2a.md` §5.
 
-The metric key is `duplicate_topics`. It is a `Ratio` (DESIGN-M2a §4):
+### 2.3 The answer cases and the answer judge
 
-- An event is a played turn with `source=tutor`. Seeded turns, starter questions, and safe questions are not events, because the tutor did not select their topics.
-- A hit is an event whose normalized topic is in a group.
+The developer writes a fixed set of answer cases in git. Each case has a question, its accepted answers, a wrong answer, and the mistake in a few words. The wrong answer matches no accepted answer, so the app sends it to the check call.
 
-The metric counts each question in a group, also the questions on the first label of the group. Section 3 gives the reason.
+A case result is one of these:
 
-The SPEC §11 target is "less than 5%", so `higher_is_better` is false. The margin is 2 points. The report sums the events of all rows, as for the other ratio metrics (`Summary.of`).
+| Tutor result | Case |
+|---|---|
+| Marks the answer correct | Fails. No judge call. |
+| Marks the answer wrong | The answer judge compares the tutor's reason with the mistake of the case. The case passes when the reason names the same mistake. |
 
-### 2.4 A failed judge call
+The set has 50 cases, 10 for each kind of A1 mistake:
 
-If the judge call fails, the row has no `duplicate_topics` score. The metric of that row shows "no data". The report lists each failed judge call with its scenario and the error. The runner does not call the judge again.
+| Kind | Example |
+|---|---|
+| Verb forms | *ich gehst* |
+| Articles and case endings | *mit der Freund* |
+| Prepositions | *in Montag* |
+| Spelling and umlauts | *Muller*, *grosse* |
+| Wrong word | The correct form of a different verb |
 
-A run with a failed judge call does not become a baseline. This is the same rule as for a run with a failed scenario (DESIGN-M2a §8).
+Word order is not a kind, because a question with one gap seldom tests it.
 
-### 2.5 The judge state
+### 2.4 Labeled sets and the judge check
 
-Before the first AI call, the runner computes the judge key of the duplicate topics judge (DESIGN-M2a §5). Then it gets the newest `judge-check` experiment with `split=test` and the same `judge_key` from LangSmith. The check need not be a baseline, so a pull request that changes the judge can show its own `test` result.
+Each of the four judges has a labeled set with labels from the developer. Each set has 30 items in `dev` and 60 items in `test`, as in M2a. With 60 items, a judge can be `tested` with one disagreement at most. The split rules of `DESIGN-M2a.md` §5.1 apply: the developer changes a judge prompt with `dev` only, and measures a finished prompt on `test`.
 
-- If a check exists, the run uses its state, agreement, and interval.
-- If no check exists, the state is `not tested`.
-- If LangSmith does not answer, the run stops before the first AI call and shows the cause.
+The items of the question sets come from question runs. Real questions seldom fail, so about one third of the items in each set are fails that the developer makes from real questions, for example with a wrong ending, a B1 word, or an English meaning that does not match. The items of the answer judge set are tutor reasons for answer cases, with some reasons that name a different mistake added.
 
-The runner writes the judge key, the state, the agreement, the interval, and the experiment link to `run.json`. `evals report` reads them from there and does not call LangSmith.
+`evals judge-check` shows the agreement of each judge with its labels, and its confidence interval. The report marks each judge with the states of `DESIGN-M2a.md` §5.1. A metric from a judge that is not `tested` shows its state next to it.
 
-### 2.6 The report
+### 2.5 The report
 
-The report changes in three places:
+The report shows:
 
-1. The metrics table has a `duplicate_topics` row. The row shows the state of the judge after the label, for example "Tutor questions with a duplicate topic (judge: not tested)".
-2. The cost section has one line for the duplicate topics judge, with the number of calls, the tokens, and the cost (DESIGN-M2a §7, item 4).
-3. A new part lists the failed judge calls and the number of removed labels. It is not in the report when both are zero.
+- The four metrics of SPEC §11, each with its target, its baseline, and the difference.
+- The state of each judge.
+- The number of questions that failed the question check. They are not scored.
+- Each fail, with the reason of the judge, so that the developer can improve the tutor. The reasons are not scored.
+- The AI cost of the run, split into tutor calls and judge calls. The cost is information, not a metric.
 
-A difference larger than the margin shows a warning. It does not block a change.
+`evals report` makes the report again from the raw results, with no AI call. The raw results thus contain the judge verdicts and reasons.
 
-### 2.7 Code key and baselines
+### 2.6 Baselines and the automatic check
 
-The judge prompt, `evals/judge.toml`, and the labels are in `evals/`, a watched path (DESIGN-M2a §9.1). A change to one of them changes the code key, so the pull request needs a new eval report.
+The baseline rules of `DESIGN-M2a.md` §8 and [ADR 0007](adr/0007-baseline-from-the-merge-base.md) stay. A difference that is larger than the SPEC §11 margin is marked in the report. It does not block a merge.
 
-After the merge, make new `scripted` and `ai` baselines (RUNBOOK). Also run `judge-check duplicate_topics --split test --baseline` on `main`, if the judge key changed after the last `test` check.
+The `evals` check stays. It checks that a report comment has the code key of the head commit. The code key now also contains the answer cases and the judge prompts.
 
-### 2.8 Cost
+After the merge, the developer runs the suite on `main` and marks the run as the baseline.
 
-The `dev` check of 2026-12-09 cost $0.03 for 20 topic lists, about $0.0015 for each list.
+### 2.7 What goes
 
-| Suite | Judge calls | Judge cost |
-|---|---|---|
-| `scripted` | 8 | about $0.01 |
-| `ai` | 9 | about $0.015 |
-
-The run lists can be longer than the labeled lists, so the real cost can be higher. The first `scripted` run measures it.
-
-### 2.9 The suites
-
-The suites `scripted` and `ai` replace the suites `ci` and `full` of DESIGN-M2a §3.4. Each suite plays one split of the scenario dataset:
-
-| Suite | Split | Repetitions | Rows | Use |
-|---|---|---|---|---|
-| `scripted` | `scripted` | 1 | 8 | The report on each pull request, and the baseline after each merge |
-| `ai` | `ai` | 3 | 9 | Manual runs and the weekly baseline |
-
-`scripted` is the default suite of `evals run`.
-
-The reasons:
-
-- The name `ci` tells the reader that GitHub CI runs the suite. CI does not run any suite (ADR 0010).
-- A `full` report mixes the scripted and the AI results. It also plays the scripted scenarios again, and the `ci` runs already measure them.
-
-The `evals` check of DESIGN-M2a §9.2 counts only a report of the `scripted` suite. An `ai` report does not play the scripted scenarios, so it cannot show the change of a pull request in them. A newer `ai` report does not hide an older `scripted` report.
-
-A baseline belongs to one suite (DESIGN-M2a §8). The `ci` and `full` baselines do not count for the new suites. Before the first new baselines, a report shows "no baseline". The `full` baseline on `1ca25cc` keeps its mark in LangSmith, but no suite uses it.
+These parts go: the `scripted` suite, the scripted learners and personas, the scenarios, the runs through `Practice`, the eval database, and the metrics for questions that are not valid and for latency.
 
 ## 3. Alternatives considered
 
 | Decision | Options not used | Reason |
 |---|---|---|
-| Judge input | Only the labels of the played turns | The tutor sees the labels of the seeded turns in `topic_labels`. A new label that repeats an old label is the drift that evaluation 9 measures. |
-| What a hit is | Count only the questions on the second and later labels of a group | The first label of a group is not always the correct one, and SPEC evaluation 9 counts each tutor question whose topic means the same as another topic of the same learner. If the results show that this counts too much, change the SPEC first. |
-| When the judge runs | A separate pass after `aevaluate`, with the scores added as LangSmith feedback | The row evaluator keeps the score with its row in the experiment, as DESIGN-M2a §2 describes. A separate pass needs its own code for concurrency and errors. |
-| Which `test` result counts | Only a baseline check from `main` | A pull request that changes the judge prompt would always show `not tested`. The judge key already makes sure that the result is for the same prompt, model, settings, and labels. |
-| A failed judge call | Call the judge again, or stop the run | One more call can fail again and adds cost. A stopped run loses the paid tutor calls. "No data" and no baseline keep the result honest. |
-| Suites | Rename `ci` to `pr` and keep `full`. Or keep `full` and add an `ai` suite. | A `full` report still mixes the scripted and the AI results. Two suites with one split each give one report for each kind of scenario. |
-| Scripted scenarios 3 times | Keep the 3 repetitions of the scripted scenarios in a weekly suite | The `scripted` baseline after each merge already gives many runs of the scripted scenarios. |
-| Normalized labels | The raw labels | The labeled set has normalized labels, and the other topic metric uses them. Two labels that differ only in case are not a duplicate that the judge must find. |
+| The run calls the tutor directly | Keep the runs through `Practice` with scripted learners | The tutor gets no history, so a learner adds nothing to the result. The runs through `Practice` need a database and measured no quality. |
+| One judge call for each question and judge | One call that gives all three verdicts for a question | Separate calls keep each judge simple and each labeled set independent. A single call is cheaper, but one wrong reading of the sentence can fail all three items. |
+| Fixed answer cases from the developer | Wrong answers from AI learners | A fixed case has a known mistake, so the result is the same input on each run. An AI learner gives a different input on each run and no known mistake. |
+| An AI judge compares the reason with the mistake | Match the words of the reason with the words of the mistake | The tutor can name the same mistake in many words. A word match fails correct reasons. |
+| Labels from the developer | Wait for a teacher | Without a teacher, M2b has no quality numbers. Teacher labels come in M2c, and they replace or check the developer labels. |
+
+This design has no new ADR. Each decision follows from SPEC §10 or is easy to change.
 
 ## 4. Data model
 
-No change to the app database or the eval database.
+The app's data model does not change.
 
-The run folder gets one new file, `judges.jsonl`. It has one line for each judge call:
+The eval inputs in git change:
 
-| Field | Value |
-|---|---|
-| `scenario`, `learner_id` | The row, as in the other raw result files |
-| `judge` | `duplicate_topics` |
-| `judge_key` | The judge key of the call |
-| `input` | The `TopicList` |
-| `verdict` | The `DuplicateGroups` from the judge, before the code cleans it, or null |
-| `error` | The error of a failed call, or null |
-| `model`, `input_tokens`, `output_tokens`, `latency_ms` | The call, as in `ai_calls.jsonl` |
+- The answer cases: a new file.
+- The labeled sets: one for each of the four judges, with a `dev` split and a `test` split.
+- The judge prompts: one for each judge.
+- The scenarios and personas go.
 
-`run.json` gets a `judges` object with the judge key and the state of section 2.5. `evals post` pushes the new file to the `eval-results` branch with the other files (DESIGN-M2a §9.4).
+The raw results contain, for each question and each answer case, the tutor output, the judge verdicts, the judge reasons, and the cost.
 
 ## 5. Project layout
 
-| File | Change |
-|---|---|
-| `evals/run_judges.py` (new) | The row evaluator, the cleaning of the output, and the lookup of the `test` result |
-| `evals/metrics.py` | The `duplicate_topics` metric, which reads the cleaned groups |
-| `evals/runner.py` | Adds the row evaluator and the state lookup to a run |
-| `evals/results.py` | Writes and reads `judges.jsonl` and the `judges` object of `run.json` |
-| `evals/report.py` | The metric row with the state, the cost line, and the failed calls |
-| `evals/runner.py`, `evals/__main__.py` | The suites `scripted` and `ai` (section 2.9) |
-| `evals/ci.py` | The check counts only a `scripted` report |
-| `tests/` | Tests with a fake judge: the input, the cleaning, the metric, a failed call, and the state lookup |
+The `evals` package gets the quality run, the four judges, the answer cases, and the labeled sets. The parts of section 2.7 go. The judge framework, the report, the baselines, and `evals post` stay.
+
+The app code does not change. The eval code imports the tutor calls and the question check, and the app never imports the eval code.
 
 ## 6. Risks
 
 | Risk | How we see it | What we do |
 |---|---|---|
-| The judge finds duplicates that are not duplicates, or misses real ones | The `test` agreement is below 90%, and the report shows `not tested` | Change the prompt with the `dev` split. Add labeled lists. |
-| The runs have almost no duplicates, so the metric is always about 0% | The M2a `full` baseline had 0 duplicates inside one learner | The metric still detects a change that makes duplicates. The long history scenario of #57 tests drift. |
-| The judge gives different groups for the same list | The `ai` baseline shows a large standard deviation for the metric | Compare the spread with the 2-point margin before the check blocks a change. |
-| The judge output has labels that are not in the input | The report shows the number of removed labels | Change the prompt if the number is not small. |
-| LangSmith does not answer during the state lookup | The run stops before the first AI call | Run again. No money is lost. |
-| The cost is higher than section 2.8 | The cost line of the first `scripted` run | The judge cost is small next to the tutor cost ($0.16 for `scripted`). Check it again if it is more than $0.05 for `scripted`. |
+| The developer writes both the judge prompts and the labels, so a prompt fits the labels. | The agreement on `test` is much lower than on `dev`. | Follow the split rules of `DESIGN-M2a.md` §5.1. Teacher labels in M2c check the developer labels. |
+| The developer's German is not good enough to label Correct German or A1. | Items where the developer is not sure. | Leave out an item that the developer cannot label with confidence. Mark such items for the teacher in M2c. |
+| The labeled sets are small, so the confidence interval is wide. | The judge state is `tested, small set`. | Add items to `test`. The report shows the state next to each metric. |
+| The answer cases are too easy, so the metric is high but says little. | Almost all cases pass on each run. | Add cases with harder mistakes, for example a wrong case ending in a correct word. |
+| Each run gives different questions, so the metrics are noisy. | The difference to the baseline changes between two runs of the same code. | Use enough questions for each theme. The check does not block in M2b. M2c decides the margins with this data. |
+| The judges cost too much. | The AI cost in the report. | Keep the judge effort low. Use fewer questions for each theme. |
+
+## 7. Tests
+
+- The quality run, the judges, and the report have tests with a stub tutor and stub judges. A test makes no real AI call.
+- A test checks each case result of section 2.3.
+- A test checks that `evals report` makes the same report from the raw results.
+- The suite runs once on the M2b code, and its report goes in the pull request.
+
+## 8. Done criteria for M2b
+
+1. A run calls the tutor directly, with the same number of questions for each theme, and checks all answer cases.
+2. The three question judges and the answer judge score each run.
+3. Each judge has a labeled set from the developer, and `evals judge-check` shows its agreement and state.
+4. The report shows the four metrics of SPEC §11 with the baseline, the judge states, and the AI cost.
+5. The `evals` check shows the results on a pull request and does not block a merge.
+6. The `scripted` suite, the scripted learners, and the eval database are gone.
+7. A baseline on `main` exists.
+8. `ARCHITECTURE.md` describes the system after M2b.
+
+## 9. Open design questions
+
+None. Version 0.5 answers the questions of version 0.4 in sections 2.1, 2.3, and 2.4.

@@ -1,6 +1,6 @@
 # German Practice: Product Spec
 
-Status: Draft v1.29 (2026-12-19)
+Status: Draft v1.30 (2026-12-20)
 
 This is a high-level product document. It describes what the app does and why. A separate technical design will describe how.
 
@@ -231,16 +231,15 @@ The newest turn is at the bottom of the chat. Older turns load when the learner 
 ## 10. Quality and evaluation
 
 1. **Answer checks:** a German teacher labels a set of answers that do not match an accepted answer, as correct or wrong. Measure how often the tutor's result agrees with the teacher.
-2. **Question quality:** four AI judges score the questions that the tutor writes. Each judge checks one item and gives pass or fail:
+2. **Question quality:** three AI judges score the questions that the tutor writes. Each judge checks one item and gives pass or fail:
    - **Correct German:** the full sentence, with each accepted answer in the gap, is correct German.
    - **A1:** the sentence and its answers are at A1 level.
-   - **Clear:** the learner can see what the gap needs.
    - **Meaning matches:** the English sentence has the same meaning as the full German sentence.
 
    A judge can write a reason for a fail. The reason helps to improve the tutor, but it is not scored.
-3. **Feedback quality:** check the reasons that the tutor writes for wrong answers. A reason is correct, has a maximum of two sentences, is in simple English, and is not a lesson.
-4. **Variety:** check that the tutor does not repeat questions. Mistake questions that come back are not repeats.
-5. **Speed:** on a simulated slow phone network, measure the time to the first question after the app opens, the time from "send" to the first visible feedback, and the time from "send" to the next question card.
+3. **Feedback quality:** check the reasons that the tutor writes for wrong answers. A reason is correct and is in simple English. A code check, not a judge, checks that a reason has a maximum of two sentences.
+4. **Variety:** check that the tutor does not repeat questions. Mistake questions that come back are not repeats. The run reports the share of repeated questions. It has no section 11 target.
+5. **Speed:** on a simulated slow phone network, measure the time from "send" to the first visible feedback, and the time from "send" to the next question card.
 6. Run the evaluations automatically on each change to the tutor. Evaluation 1 compares the tutor with answers that the teacher already labeled. Evaluation 2 scores new text that the tutor writes, so AI judges score it. Test each judge against a set that the teacher already labeled. The scores of a judge can block a change only when the judge meets its section 11 target. Thus the check runs with no teacher. A change cannot ship if a result is below its section 11 target, or if it is worse than the result of the current version by more than its margin in section 11. Each run also reports the share of questions that are not valid, its AI cost, and its latency. The check runs on each pull request that changes the tutor. The developer runs the evaluations, and CI checks that the results are for the current code. Until M2b, the check shows the results but does not block a change.
 
 ## 11. Quality targets
@@ -250,14 +249,9 @@ The newest turn is at the bottom of the chat. Older turns load when the learner 
 | Tutor answer checks agree with the teacher | 1 | 90% or more | 3 points |
 | Questions that are not correct German | 2 | Less than 2% | 1 point |
 | Questions at A1 level | 2 | 90% or more | 5 points |
-| Clear questions | 2 | 95% or more | 3 points |
 | Questions whose English meaning matches | 2 | 95% or more | 3 points |
 | Feedback reasons that are correct | 3 | 95% or more | 3 points |
-| Feedback longer than two sentences | 3 | Less than 1% | 1 point |
 | Feedback in English that is simple enough for A1 learners | 3 | 95% or more | 3 points |
-| Feedback that gives a lesson | 3 | Less than 1% | 1 point |
-| Repeated questions | 4 | Set in M6 | Set in M6 |
-| Median time to the first question after the app opens | 5 | Less than 3 seconds | 20% slower |
 | Median time to first visible feedback in a turn | 5 | Less than 3 seconds | 20% slower |
 | Median time from "send" to the next question card | 5 | Less than 6 seconds | 20% slower |
 | AI judge agrees with the teacher's labels, for each judge | 6 | 90% or more | 3 points |
@@ -275,7 +269,7 @@ A margin in points is a difference in percentage points. These are starting valu
 
 1. **M1, Tutor prototype:** the tutor, the turn log, and the starter questions with their fixed reasons, with no UI.
 2. **M2a, Eval harness:** eval runs with simulated learners. Each run reports its results, its AI cost, and its latency. The developer runs the automatic check (section 10, item 6), and CI checks that its results are for the current code. The check does not block a change.
-3. **M2b, Teacher labels and blocking:** answer checks (evaluation 1), and the four question judges (evaluation 2), tested against sets that a teacher labeled. The automatic check starts to block changes. Improve the tutor until the section 11 targets of evaluations 1 and 2 are close. M2b starts when a teacher is available.
+3. **M2b, Teacher labels and blocking:** answer checks (evaluation 1), and the three question judges (evaluation 2), tested against sets that a teacher labeled. The automatic check starts to block changes. Improve the tutor until the section 11 targets of evaluations 1 and 2 are close. M2b starts when a teacher is available.
 4. **M3, Chat page:** chat with a text-input question card and "why?". One test user.
 5. **M4, Sign-in:** Google sign-in and the Sign in page.
 6. **M4b, Test launch:** the app on a server, for a small group of test learners. The team gives the address only to these learners. Any Google account can sign in. A daily question limit, a daily cost limit that stops practice, the privacy note, and trace retention.

@@ -57,9 +57,12 @@ class Settings:
         )
 
     def missing_keys(self) -> list[str]:
-        """The API key variables that the configured providers need and that are not set."""
-        providers = {c.model.split(":", 1)[0] for c in (self.check, self.question)}
-        needed = {PROVIDER_KEYS[p] for p in providers if p in PROVIDER_KEYS}
+        """The API key variables that the configured providers need and that are not set.
+
+        Stops when a model has no provider or an unknown provider (see check_model).
+        """
+        models = {"CHECK_MODEL": self.check.model, "QUESTION_MODEL": self.question.model}
+        needed = {PROVIDER_KEYS[check_model(model, name)] for name, model in models.items()}
         return sorted(k for k in needed if not os.environ.get(k))
 
     def require_keys(self) -> None:
@@ -98,6 +101,20 @@ class Settings:
         if self.trace_retention_days is None:
             raise SystemExit('Not set: TRACE_RETENTION_DAYS. See docs/RUNBOOK.md, "Deploy".')
         return self.trace_retention_days
+
+
+def check_model(model: str, name: str) -> str:
+    """Return the provider of a "provider:model" string. Stop when the model has no provider, or a provider that is
+    not in PROVIDER_KEYS: the app never lets the model library guess a provider. `name` says where the model is set."""
+    provider, sep, _ = model.partition(":")
+    known = ", ".join(PROVIDER_KEYS)
+    if not sep:
+        raise SystemExit(
+            f"The model {model!r} in {name} has no provider. Write it as provider:model, with one of: {known}."
+        )
+    if provider not in PROVIDER_KEYS:
+        raise SystemExit(f"Unknown provider {provider!r} in {name}. Use one of: {known}.")
+    return provider
 
 
 def _whole(env_name: str) -> int | None:

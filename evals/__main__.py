@@ -1,11 +1,10 @@
-"""`python -m evals run | report | post | judge-check` (DESIGN-M2a §2, §5.1, §7, §8, §9.2, DESIGN-M4c §2.7)."""
+"""`python -m evals run | report | post | judge-check` (DESIGN-M2a §5.1, §7, §8, §9.2, DESIGN-M2b §2)."""
 
 import argparse
 import asyncio
 import os
 import secrets
 import subprocess
-from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -18,10 +17,10 @@ from evals.judge_report import JudgeReport
 from evals.judges import SPECS, JudgeConfig, load_judges
 from evals.labels import SPLITS
 from evals.report import write_report
-from evals.results import RESULTS_DIR, RunInfo, load_results, write_results
-from evals.runner import SUITES, Run, eval_database_url
-from german_practice.app import open_practice
-from german_practice.config import PROVIDER_KEYS, ROOT, Settings
+from evals.results import RESULTS_DIR, OldRun, RunInfo, load_results, write_results
+from evals.runner import SUITES, CallLog, Run
+from german_practice.config import PROVIDER_KEYS, ROOT, Settings, check_model
+from german_practice.llm import LLM
 from german_practice.prices import Prices
 from german_practice.prompts import Prompts
 
@@ -31,8 +30,8 @@ KINDS = ("check", "question")
 def main() -> None:
     parser = argparse.ArgumentParser(prog="evals", description="The eval harness of German Practice.")
     commands = parser.add_subparsers(dest="command", required=True)
-    run = commands.add_parser("run", help="play a suite and record an experiment")
-    run.add_argument("--suite", choices=SUITES, default="scripted")
+    run = commands.add_parser("run", help="ask the tutor and record an experiment")
+    run.add_argument("--suite", choices=SUITES, default=SUITES[0])
     run.add_argument("--baseline", action="store_true", help="make the run a baseline; only on main")
     remake = commands.add_parser("report", help="make report.md again from the raw results of a run, with no AI call")
     remake.add_argument("folder", type=Path, help="a run folder in evals/results/")
@@ -58,27 +57,28 @@ def main() -> None:
 
 
 async def run_suite(suite: str, baseline: bool = False) -> int:
-    """Return the exit code: 1 when a scenario failed. The files are written in both cases."""
+    """Return the exit code: 1 when a row failed. The files are written in both cases."""
     if baseline and (problem := check_main()):
         raise SystemExit(problem)
-    settings = replace(Settings.from_env(), database_url=eval_database_url())
+    settings = Settings.from_env()
     _check_keys(settings)
     client = _langsmith()
     info = _run_info(suite, settings)
-    # Find the baseline before any AI call: a failed fetch of origin/main stops the run (§8.1).
+    # Find the baseline before any AI call: a failed fetch of origin/main stops the run (DESIGN-M2a §8.1).
     chosen = choose_baseline(list_baselines(client, suite), info.commit)
     info.baseline = chosen.to_json() if chosen else None
-    async with open_practice(settings) as app:
-        rows = await Run(app, client, info, baseline).play()
+    calls = CallLog()
+    llm = LLM.from_settings(settings, Prompts.load(settings.prompts_dir), calls)
+    rows = await Run(llm, calls, client, info, baseline).play()
     folder = RESULTS_DIR / info.run_id
     write_results(folder, info, rows)
     path = write_report(folder, info, rows, baseline=load_baseline(chosen) if chosen else None)
-    failed = [r.scenario for r in rows if r.error]
+    failed = [r.id for r in rows if r.error]
     print(f"Report: {path}\nExperiment: {info.experiment_url}")
     if failed:
-        print(f"Failed scenarios: {', '.join(failed)}")
+        print(f"Failed rows: {', '.join(failed)}")
     if baseline:
-        print(f"Baseline: {'not made, because a scenario failed' if failed else info.commit}")
+        print(f"Baseline: {'not made, because a row failed' if failed else info.commit}")
     return 1 if failed else 0
 
 
@@ -87,7 +87,11 @@ def remake_report(folder: Path) -> int:
     if not (folder / "run.json").is_file():
         print(f"No run.json in {folder}")
         return 1
-    info, rows = load_results(folder)
+    try:
+        info, rows = load_results(folder)
+    except OldRun as e:
+        print(e)
+        return 1
     print(f"Report: {write_report(folder, info, rows, baseline=_baseline_results(info))}")
     return 0
 
@@ -144,13 +148,8 @@ async def check_judges(names: list[str], split: str, baseline: bool = False) -> 
 
 
 def _check_model_keys(role: str, model: str) -> None:
-    """Stop before any AI call when the judge model has no known provider or its key is missing.
-    The model must be "provider:model", with a provider from PROVIDER_KEYS. No provider is guessed."""
-    provider, sep, _ = model.partition(":")
-    if not sep:
-        raise SystemExit(f"The {role} model {model!r} has no provider. Write it as provider:model.")
-    if provider not in PROVIDER_KEYS:
-        raise SystemExit(f"Unknown provider {provider!r} in the {role} model. Use one of: {', '.join(PROVIDER_KEYS)}.")
+    """Stop before any AI call when the model has no known provider or its key is missing."""
+    provider = check_model(model, f"the {role} model")
     if missing := [k for k in (PROVIDER_KEYS[provider], "LANGSMITH_API_KEY") if not os.environ.get(k)]:
         raise SystemExit(f"Not set: {', '.join(missing)}. See .env.example.")
 

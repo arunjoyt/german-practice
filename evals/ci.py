@@ -19,7 +19,7 @@ WATCHED_PATHS = ("prompts", "config", "src/german_practice", "evals", "migration
 RESULTS_BRANCH = "eval-results"
 WORKFLOW = "evals.yml"
 TRUSTED_AUTHORS = {"OWNER", "COLLABORATOR"}  # GitHub author_association values (§9.2)
-PR_SUITE = "scripted"  # the suite whose report a pull request needs (DESIGN-M2b §2.9)
+PR_SUITE = "quality"  # the suite whose report a pull request needs (DESIGN-M2b §2.6)
 MARKER = re.compile(r"<!-- evals-report code-key=(?P<key>\S+) suite=(?P<suite>\S+) profile=(?P<profile>\S+) -->")
 
 
@@ -53,7 +53,7 @@ class CheckResult:
 
 
 def check_report(comments: list[dict], key: str) -> CheckResult:
-    """The newest `scripted` report comment from a trusted author must have the code key of the head commit (§9)."""
+    """The newest `quality` report comment from a trusted author must have the code key of the head commit (§9)."""
     report = newest_report(comments)
     if report is None:
         return CheckResult(False, f"the pull request has no `{PR_SUITE}` eval report. Run the evals and `evals post`.")

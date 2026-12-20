@@ -1,15 +1,19 @@
-"""The raw results of a run (DESIGN-M2a §7.1): written after the run, and read again to remake the report."""
+"""The raw results of a run (DESIGN-M2a §7.1, DESIGN-M2b §4): written after the run, and read again to remake the
+report."""
 
 import json
-from collections import defaultdict
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
 from evals import EVALS_DIR
-from evals.metrics import Transcript
 
 RESULTS_DIR = EVALS_DIR / "results"  # not in git
+RUN_FILES = ("run.json", "rows.jsonl")
+
+
+class OldRun(Exception):
+    """The run folder is from the `scripted` suite, before M2b. Its files have no rows.jsonl."""
 
 
 @dataclass
@@ -21,17 +25,17 @@ class RunInfo:
     started_at: str
     models: dict[str, str]  # call kind -> provider:model
     prompt_versions: dict[str, str]  # call kind -> version
-    code_key: str = ""  # empty when a watched path had uncommitted changes (§9.1)
+    code_key: str = ""  # empty when a watched path had uncommitted changes (DESIGN-M2a §9.1)
     provider_models: list[str] = field(default_factory=list)  # model IDs from the provider responses
     experiment_name: str = ""
     experiment_url: str = ""
     experiment_id: str = ""
     dataset_id: str = ""
-    baseline_commit: str = ""  # set when this run is a baseline (§8)
+    baseline_commit: str = ""  # set when this run is a baseline (DESIGN-M2a §8)
     baseline: dict | None = None  # the baseline that the report compares with (evals.baseline.Baseline)
 
     def metadata(self) -> dict:
-        """The experiment metadata (§6, item 4). LangSmith adds the commit and the branch itself."""
+        """The experiment metadata. LangSmith adds the commit and the branch itself."""
         marked = {"baseline": True, "baseline_commit": self.baseline_commit} if self.baseline_commit else {}
         return {
             "run_id": self.run_id,
@@ -45,101 +49,51 @@ class RunInfo:
 
 @dataclass
 class RowResult:
-    """One scenario of one run, in plain data, so the files do not depend on the LangSmith types."""
+    """One example of one run, in plain data, so the files do not depend on the LangSmith types.
 
-    scenario: str
-    learner_id: str | None
-    turns: list[dict]
-    ai_calls: list[dict]
+    `outputs` is empty when the row failed. For a question it has the outcome of the question call, the question,
+    the failed question-check rules, and the AI calls.
+    """
+
+    id: str
+    inputs: dict
+    outputs: dict
     scores: list[dict]  # {"key", "score", "comment"}
     error: str | None = None
 
     @classmethod
     def from_langsmith(cls, row: Any) -> "RowResult":
         run, example = row["run"], row["example"]
-        outputs = run.outputs or {}
         scores = [{"key": r.key, "score": r.score, "comment": r.comment} for r in row["evaluation_results"]["results"]]
-        return cls(
-            scenario=example.inputs["id"],
-            learner_id=outputs.get("learner_id"),
-            turns=outputs.get("turns", []),
-            ai_calls=outputs.get("ai_calls", []),
-            scores=scores,
-            error=run.error,
-        )
+        return cls(example.inputs["id"], dict(example.inputs), run.outputs or {}, scores, run.error)
 
-    def transcript(self) -> Transcript:
-        return Transcript(self.turns, self.ai_calls)
+    @property
+    def outcome(self) -> str | None:
+        """The outcome of the tutor call. None when the row failed before the call ended."""
+        return self.outputs.get("outcome")
+
+    @property
+    def ai_calls(self) -> list[dict]:
+        return self.outputs.get("ai_calls", [])
 
     def score(self, key: str) -> float | None:
         return next((s["score"] for s in self.scores if s["key"] == key), None)
 
 
 def write_results(folder: Path, info: RunInfo, rows: list[RowResult]) -> None:
-    """run.json, turns.jsonl, ai_calls.jsonl, and scores.jsonl. Simulated learners only. The learner ID tells the
-    rows apart, also the repetitions of one scenario in runs before M4c."""
+    """run.json, and rows.jsonl with one line for each row."""
     folder.mkdir(parents=True, exist_ok=True)
-    errors = [{"scenario": r.scenario, "learner_id": r.learner_id, "error": r.error} for r in rows if r.error]
+    errors = [{"id": r.id, "error": r.error} for r in rows if r.error]
     (folder / "run.json").write_text(json.dumps(asdict(info) | {"errors": errors}, indent=2) + "\n")
-    _jsonl(folder / "turns.jsonl", [_tagged(r, t) for r in rows for t in r.turns])
-    _jsonl(folder / "ai_calls.jsonl", [_tagged(r, c) for r in rows for c in r.ai_calls])
-    _jsonl(folder / "scores.jsonl", [_tagged(r, s) for r in rows for s in r.scores])
+    lines = [json.dumps(asdict(r), ensure_ascii=False) + "\n" for r in rows]
+    (folder / "rows.jsonl").write_text("".join(lines))
 
 
 def load_results(folder: Path) -> tuple[RunInfo, list[RowResult]]:
-    """Read the files of write_results. Each row has scores, also a row that failed."""
+    """Read the files of write_results. Raise OldRun for a run of the `scripted` suite."""
+    if not (folder / "rows.jsonl").is_file():
+        raise OldRun(f"{folder} has no rows.jsonl. It is a run of the scripted suite, from before M2b.")
     run = json.loads((folder / "run.json").read_text())
-    errors = _errors(run.pop("errors", []))
-    run.pop("profile", None)  # runs before slice 7 have a model profile
-    run.pop("learner_model", None)  # runs before M4c have the AI learner model and the judge states
-    run.pop("judges", None)
-    parts: dict[tuple[str, str | None], dict[str, list[dict]]] = defaultdict(lambda: defaultdict(list))
-    for name in ("turns", "ai_calls", "scores"):
-        for item in _read_jsonl(folder / f"{name}.jsonl"):
-            key = (item.pop("scenario"), item["learner_id"])
-            if name == "scores":
-                del item["learner_id"]  # the turns and the AI calls have their own learner_id
-            parts[key][name].append(item)
-    error_of = {(e["scenario"], e["learner_id"]): e["error"] for e in errors if e["learner_id"]}
-    rows = [
-        RowResult(s, lid, p["turns"], p["ai_calls"], p["scores"], error_of.get((s, lid)))
-        for (s, lid), p in parts.items()
-        if lid is not None
-    ]
-    rows += _rows_with_no_learner([e for e in errors if not e["learner_id"]], parts)
-    rows.sort(key=lambda r: (r.scenario, r.learner_id or ""))
-    return RunInfo(**run), rows
-
-
-def _rows_with_no_learner(errors: list[dict], parts: dict) -> list[RowResult]:
-    """Rows that failed before the learner existed. They have only scores, and the repetitions of one
-    scenario wrote their scores one after the other, so each row gets an equal part."""
-    rows = []
-    for scenario in dict.fromkeys(e["scenario"] for e in errors):
-        failed = [e for e in errors if e["scenario"] == scenario]
-        scores = parts.get((scenario, None), {}).get("scores", [])
-        size = len(scores) // len(failed)
-        for i, e in enumerate(failed):
-            rows.append(RowResult(scenario, None, [], [], scores[i * size : (i + 1) * size], e["error"]))
-    return rows
-
-
-def _errors(saved: list[dict] | dict[str, str]) -> list[dict]:
-    """Runs before slice 7 keep the errors as a map from the scenario to the error, with one row each."""
-    if isinstance(saved, dict):
-        return [{"scenario": s, "learner_id": None, "error": e} for s, e in saved.items()]
-    return saved
-
-
-def _tagged(r: RowResult, item: dict) -> dict:
-    return {"scenario": r.scenario, "learner_id": r.learner_id} | item
-
-
-def _jsonl(path: Path, items: list[dict]) -> None:
-    path.write_text("".join(json.dumps(i, ensure_ascii=False) + "\n" for i in items))
-
-
-def _read_jsonl(path: Path) -> list[dict]:
-    if not path.exists():
-        return []
-    return [json.loads(line) for line in path.read_text().splitlines() if line]
+    del run["errors"]  # the rows have their errors
+    rows = [RowResult(**json.loads(line)) for line in (folder / "rows.jsonl").read_text().splitlines() if line]
+    return RunInfo(**run), sorted(rows, key=lambda r: r.id)

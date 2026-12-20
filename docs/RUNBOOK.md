@@ -190,41 +190,34 @@ The traces go to the project in `LANGSMITH_PROJECT`.
 
 ## Run the evals
 
-The eval harness plays the scenarios of `evals/scenarios.yaml` and records an experiment in LangSmith (DESIGN-M2a §2). An eval run makes real AI calls. A `scripted` run costs about $0.17.
+The eval harness asks the tutor for questions and records an experiment in LangSmith (DESIGN-M2b §2.1). An eval run makes real AI calls. The first `quality` run measures its cost and its time.
 
-1. Make sure that the database is running.
-2. Set `ANTHROPIC_API_KEY` and `LANGSMITH_API_KEY` in `.env`.
-3. Install the dependencies with the `evals` group:
+1. Set `ANTHROPIC_API_KEY` and `LANGSMITH_API_KEY` in `.env`.
+2. Install the dependencies with the `evals` group:
 
    ```sh
    uv sync --extra anthropic --group evals
    ```
 
-4. Run the `scripted` suite:
+3. Run the `quality` suite:
 
    ```sh
-   uv run --env-file .env python -m evals run --suite scripted
+   uv run --env-file .env python -m evals run
    ```
 
-The run uses the database in `EVAL_DATABASE_URL`. The name of this database must end in `_eval`. Each scenario makes a new learner, so you do not reset the database.
+The run uses no database. It calls the tutor directly, with no learner and no history.
 
-Docker makes the `german_practice_eval` database only when it creates the `pgdata` volume. If the run stops with `database "german_practice_eval" does not exist`, your volume is older than the eval database. Make the database:
+During the run, the command writes one line after each row: the rows done, the seconds since the start, and the AI cost so far. A row with no valid question also writes a line with its outcome.
 
-```sh
-docker compose exec db createdb -U german german_practice_eval
-```
-
-The run writes its files to `evals/results/<run-id>/`: `report.md`, `run.json`, `turns.jsonl`, `ai_calls.jsonl`, and `scores.jsonl`. The command shows the path of the report and the link to the experiment. If a scenario fails, the command exits with code 1.
+The run writes its files to `evals/results/<run-id>/`: `report.md`, `run.json`, and `rows.jsonl`. The command shows the path of the report and the link to the experiment. If a row fails, the command exits with code 1.
 
 ### The suite
 
-The `scripted` suite plays 4 scripted learners, each for 30 turns, one time (DESIGN-M4c §2.7). A scripted learner makes no AI call. When the tutor gives no question, the learner taps "Try again", up to 5 times. Each answer that a persona makes wrong is "I don't know".
+The `quality` suite asks the tutor for 10 questions for each of the 9 themes, so 90 questions (DESIGN-M2b §2.1). Each question goes through the question check of the app. A question that fails the check is not scored.
 
-The estimate of $0.17 and 8 minutes is for the M4b suite. The first M4c run measures the new estimate.
+If LangSmith is not available, the run stops before it makes an AI call. If `CHECK_MODEL` or `QUESTION_MODEL` has no provider, or a provider that the app does not know, the run stops before it makes an AI call.
 
-If LangSmith is not available, the run stops before it makes an AI call.
-
-The report shows the share of questions that are not valid, the share of question calls with no question, the cost of each turn, and the latency of the tutor calls (DESIGN-M4c §2.7). The values have no target. The cost comes from the prices in `config/prices.toml`. If a model has no price there, the report shows "no price". When the provider changes its prices, update the file and its date.
+The report shows the questions that pass and fail the question check, the late and failed calls, and the cost of the tutor calls. The judges and the four metrics of SPEC §11 come later in M2b. The cost is information, not a metric. It comes from the prices in `config/prices.toml`. If a model has no price there, the report shows "no price". When the provider changes its prices, update the file and its date.
 
 To make the report again after a change to the metrics or the prices, run the `report` command on the run folder. This command makes no AI call and does not use LangSmith:
 
@@ -269,7 +262,7 @@ Before it makes an AI call, the command checks the labeled items. It stops and s
 
 ## Post the eval report
 
-CI does not run the evals. It makes no AI call and has no API keys. On a pull request that changes a watched path, the `evals` check passes only when the pull request has a `scripted` report for its head commit (DESIGN-M2a §9, DESIGN-M2b §2.9). An `ai` report from before M4c does not count. A report from before DESIGN-M2b has `suite=ci` and does not count. Run the `scripted` suite and post again.
+CI does not run the evals. It makes no AI call and has no API keys. On a pull request that changes a watched path, the `evals` check passes only when the pull request has a `quality` report for its head commit (DESIGN-M2a §9, DESIGN-M2b §2.6). A report of an older suite (`scripted`, `ai`, or `ci`) does not count. Run the `quality` suite and post again.
 
 The watched paths are `prompts/`, `config/`, `src/german_practice/`, `evals/`, `migrations/`, and `uv.lock`. The code key is a hash of their contents in a commit. `evals run` writes the code key to `run.json` and to the top of `report.md`.
 
@@ -278,7 +271,7 @@ The watched paths are `prompts/`, `config/`, `src/german_practice/`, `evals/`, `
 3. Run the evals:
 
    ```sh
-   uv run --env-file .env python -m evals run --suite scripted
+   uv run --env-file .env python -m evals run
    ```
 
 4. Post the run. You must be logged in to the `gh` CLI:
@@ -297,7 +290,7 @@ On `main`, `evals post` does only step 2.
 
 If you push a new commit that changes a watched path, the code key changes. Run the evals and post again. A merge of `main` into the branch can also change the code key.
 
-The check reads only the newest `scripted` report comment from the owner or a collaborator of the repo. In M2a the check does not block a merge.
+The check reads only the newest `quality` report comment from the owner or a collaborator of the repo.
 
 ### `evals post` stops with an error
 
@@ -309,19 +302,19 @@ The check reads only the newest `scripted` report comment from the owner or a co
 
 A baseline is a run on `main` that the reports of later runs compare with (DESIGN-M2a §8). Make the baselines on `main`, with no uncommitted changes.
 
-After each merge that changes a watched path, make a `scripted` baseline:
+After each merge that changes a watched path, make a `quality` baseline:
 
 1. Update `main`: `git switch main && git pull`.
-2. If the newest `scripted` report on the pull request has the code key of `HEAD`, mark the run of the pull request. This makes no AI call:
+2. If the newest `quality` report on the pull request has the code key of `HEAD`, mark the run of the pull request. This makes no AI call:
 
    ```sh
    uv run --env-file .env python -m evals post evals/results/<run-id> --baseline
    ```
 
-3. If not, run the `scripted` suite as a baseline, and post the run:
+3. If not, run the `quality` suite as a baseline, and post the run:
 
    ```sh
-   uv run --env-file .env python -m evals run --suite scripted --baseline
+   uv run --env-file .env python -m evals run --baseline
    uv run python -m evals post evals/results/<run-id>
    ```
 
@@ -331,7 +324,7 @@ Check each judge whose prompt, model, settings, or labels changed since its last
 uv run --env-file .env python -m evals judge-check --split test --baseline
 ```
 
-A run with a failed scenario, or a judge check with a failed call, does not become a baseline. The command tells you.
+A run with a failed row, or a judge check with a failed call, does not become a baseline. The command tells you.
 
 `evals post --baseline` marks the run only when all these conditions are true. If one is false, use `evals run --baseline`.
 
@@ -344,11 +337,13 @@ A run with a failed scenario, or a judge check with a failed call, does not beco
 
 Before any AI call, `evals run` fetches `origin/main` and finds the merge base of the run commit and `origin/main`. From the merge base, it goes back along the first-parent history of `main`, and uses the first commit that has a baseline of the same suite. If the fetch fails, the run stops.
 
-The report shows the baseline value and the difference for each metric. If a metric is worse than the baseline by more than its SPEC §11 margin, the report shows a warning. In M2a the warning does not block a merge. If a model ID from the provider is different from the baseline, the report shows "Model changed" at the top. If no baseline fits, the report shows "no baseline".
+The report shows the baseline value next to each value of the run. If a model ID from the provider is different from the baseline, the report shows "Model changed" at the top. If no baseline fits, the report shows "no baseline".
 
 The report reads the raw results of the baseline from `evals/results/` or from the `eval-results` branch. Thus post each baseline run. `evals report` also finds the baseline in these places.
 
-To show the comparison in the LangSmith UI, set the newest `scripted` baseline as the baseline of the dataset `german-practice-scenarios`. The comparison shows only the rows of the `scripted` split.
+To show the comparison in the LangSmith UI, set the newest `quality` baseline as the baseline of the dataset `german-practice-quality`.
+
+Runs of the `scripted` suite, from before M2b, have other files. `evals report` cannot read them, and they are never a baseline of a `quality` run.
 
 ## Deploy
 
@@ -526,11 +521,6 @@ Docker makes the test database only when it makes a new data volume. If your vol
 docker compose exec db psql -U german -d german_practice -c "CREATE DATABASE german_practice_test;"
 ```
 
-The eval harness uses a third database, `german_practice_eval` (DESIGN-M2a §12). Docker makes it on a new volume. If your volume is older, make it yourself:
-
-```sh
-docker compose exec db psql -U german -d german_practice -c "CREATE DATABASE german_practice_eval;"
-```
 
 ### An AI call fails
 

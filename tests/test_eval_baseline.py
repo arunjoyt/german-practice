@@ -53,7 +53,7 @@ def project(id: str, metadata: dict, start: str = "2026-12-08T10:00:00") -> Simp
 
 
 def baseline(name: str, commit: str, started: str = "2026-12-08T10:00:00") -> Baseline:
-    return Baseline(name, "scripted", commit, f"exp-{name}", f"scripted-{name}", started)
+    return Baseline(name, "quality", commit, f"exp-{name}", f"quality-{name}", started)
 
 
 def head(root: Path, ref: str = "HEAD") -> str:
@@ -167,11 +167,11 @@ def test_a_failed_fetch_stops(repo):
 
 def test_list_baselines_keeps_the_baselines_of_the_suite():
     experiments = FakeExperiments(
-        project("1", {"baseline": True, "suite": "scripted", "baseline_commit": "c1", "run_id": "r1"}),
+        project("1", {"baseline": True, "suite": "quality", "baseline_commit": "c1", "run_id": "r1"}),
         project("2", {"baseline": True, "suite": "ai", "baseline_commit": "c2", "run_id": "r2"}),
-        project("3", {"suite": "scripted", "run_id": "r3"}),
+        project("3", {"suite": "quality", "run_id": "r3"}),
     )
-    found = list_baselines(experiments, "scripted")
+    found = list_baselines(experiments, "quality")
     assert [(b.run_id, b.baseline_commit, b.experiment_id) for b in found] == [("r1", "c1", "1")]
     assert experiments.listed == [{"dataset": DATASET, "metadata": {"baseline": True}}]
 
@@ -188,7 +188,7 @@ def test_a_baseline_needs_main_with_no_changes(repo):
 
 
 def test_a_baseline_run_has_the_baseline_metadata():
-    info = RunInfo("r", "scripted", "abc", "main", "2026-12-08", {}, {})
+    info = RunInfo("r", "quality", "abc", "main", "2026-12-08", {}, {})
     assert "baseline" not in info.metadata()
     info.baseline_commit = "abc"
     assert info.metadata()["baseline"] is True and info.metadata()["baseline_commit"] == "abc"
@@ -207,14 +207,14 @@ def merged_run(tmp_path, repo) -> tuple[Path, FakeExperiments]:
     folder.mkdir(parents=True)
     url = "https://smith.example/o/org/projects/p/exp-1"
     (folder / "run.json").write_text(json.dumps({"commit": run_commit, "code_key": key, "experiment_url": url}))
-    return folder, FakeExperiments(project("exp-1", {"suite": "scripted", "run_id": "run-1"}))
+    return folder, FakeExperiments(project("exp-1", {"suite": "quality", "run_id": "run-1"}))
 
 
 def test_post_marks_the_run_of_a_merged_pull_request(repo, merged_run):
     folder, experiments = merged_run
     assert BaselineMark(folder, experiments, repo).mark() == head(repo)
     metadata = experiments.projects["exp-1"].metadata
-    assert metadata == {"suite": "scripted", "run_id": "run-1", "baseline": True, "baseline_commit": head(repo)}
+    assert metadata == {"suite": "quality", "run_id": "run-1", "baseline": True, "baseline_commit": head(repo)}
     assert json.loads((folder / "run.json").read_text())["baseline_commit"] == head(repo)
 
 
@@ -268,40 +268,24 @@ def test_the_experiment_id_of_an_old_run_comes_from_its_link():
 # The comparison in the report (§7, §8.2, §8.3)
 
 
-def turn(seq: int) -> dict:
-    return {
-        "id": f"turn-{seq}",
-        "seq": seq,
-        "result": "correct",
-        "source": "tutor",
-        "prompt": f"Satz {seq} mit ___ Lücke.",
-        "accepted_answers": ["x"],
-        "answered_at": f"2026-12-08T10:{seq:02d}:00+00:00",
-    }
-
-
 def rows(invalid: int, model: str = "claude-haiku-5-5") -> list[RowResult]:
-    """One scenario with 10 turns and 10 question calls, of which `invalid` gave a question that is not valid."""
-    turns = [turn(i) for i in range(1, 11)]
-    calls = [
-        {
-            "id": i,
-            "turn_id": t["id"],
-            "kind": "question",
-            "outcome": "invalid_question" if i < invalid else "ok",
-            "model": "fake",
-            "provider_model": model,
-        }
-        for i, t in enumerate(turns)
-    ]
-    return [RowResult("s", "learner", turns, calls, [])]
+    """10 question rows, of which `invalid` gave a question that fails the question check."""
+    found = []
+    for i in range(10):
+        outcome = "invalid_question" if i < invalid else "ok"
+        calls = [{"kind": "question", "outcome": outcome, "model": "fake", "provider_model": model}]
+        outputs = {"outcome": outcome, "question": None, "check_errors": [], "detail": "", "ai_calls": calls}
+        found.append(
+            RowResult(f"work-{i:02}", {"id": f"work-{i:02}", "kind": "question", "theme": "work"}, outputs, [])
+        )
+    return found
 
 
 def run_info(run_id: str, provider_models: list[str], **fields) -> RunInfo:
-    return RunInfo(run_id, "scripted", "abc1234", "pr", "2026-12-08", {}, {}, provider_models=provider_models, **fields)
+    return RunInfo(run_id, "quality", "abc1234", "pr", "2026-12-08", {}, {}, provider_models=provider_models, **fields)
 
 
-BASE = Baseline("base", "scripted", "def5678", "exp-base", "scripted-def5678", "2026-12-07")
+BASE = Baseline("base", "quality", "def5678", "exp-base", "quality-def5678", "2026-12-07")
 
 
 def test_the_report_shows_the_baseline_and_the_difference():
@@ -314,17 +298,17 @@ def test_the_report_shows_the_baseline_and_the_difference():
         baseline=BASE.to_json(),
     )
     text = report(info, rows(3), PRICES, (run_info("base", ["claude-haiku-5-5"]), rows(1)))
-    assert "| Questions that are not valid | 30% | 10% |" in text
+    assert "| Fail the question check | 3 of 10 (30%) | 1 of 10 (10%) |" in text
     compare = "https://smith.example/o/org/datasets/ds/compare?selectedSessions=exp-base,exp-run"
-    assert f"- Baseline: run `base` on `def5678`, experiment scripted-def5678, [comparison]({compare})" in text
+    assert f"- Baseline: run `base` on `def5678`, experiment quality-def5678, [comparison]({compare})" in text
     assert "Model changed" not in text
 
 
 def test_the_report_has_no_target_and_no_warning():
-    """DESIGN-M4c §2.7: the values have no target and no block."""
+    """DESIGN-M2b §2.6: the check does not block."""
     info = run_info("run", [], baseline=BASE.to_json())
     text = report(info, rows(9), PRICES, (run_info("base", []), rows(0)))
-    assert "| Questions that are not valid | 90% | 0% |" in text
+    assert "| Fail the question check | 9 of 10 (90%) | 0 of 10 (0%) |" in text
     assert "⚠" not in text and "Target" not in text
 
 
@@ -337,7 +321,7 @@ def test_the_report_shows_a_changed_model():
 def test_the_report_with_no_baseline():
     text = report(run_info("run", []), rows(1), PRICES)
     assert "- Baseline: no baseline" in text
-    assert "| Questions that are not valid | 10% | no data |" in text
+    assert "| Fail the question check | 1 of 10 (10%) | no data |" in text
 
 
 def test_the_report_when_the_baseline_results_are_not_found():
@@ -353,14 +337,14 @@ def test_the_baseline_results_come_from_the_results_branch(tmp_path, repo):
     loaded = load_baseline(BASE, repo, empty)
     assert loaded is not None
     info, found = loaded
-    assert info.run_id == "base" and sum(c["outcome"] == "invalid_question" for c in found[0].ai_calls) == 2
-    assert load_baseline(Baseline("missing", "scripted", "c", "e", "n", "t"), repo, empty) is None
+    assert info.run_id == "base" and sum(r.outcome == "invalid_question" for r in found) == 2
+    assert load_baseline(Baseline("missing", "quality", "c", "e", "n", "t"), repo, empty) is None
 
 
 def test_the_local_run_folder_comes_first(tmp_path, repo):
     write_results(tmp_path / "base", run_info("base", []), rows(4))
     loaded = load_baseline(BASE, repo, tmp_path)
-    assert loaded is not None and sum(c["outcome"] == "invalid_question" for c in loaded[1][0].ai_calls) == 4
+    assert loaded is not None and sum(r.outcome == "invalid_question" for r in loaded[1]) == 4
 
 
 def test_no_comparison_link_without_a_baseline():

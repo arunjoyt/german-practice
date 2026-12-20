@@ -50,7 +50,7 @@ Do not say that a run was done, or that it passed, from memory or from an old me
 
 ## Commands that cost money
 
-`python -m evals run` makes real AI calls. A `scripted` run costs about $0.17 and takes about 8 minutes. Ask before you start a run. To make a report again from old results, use `python -m evals report <run folder>`. It makes no AI call. See `docs/RUNBOOK.md`.
+`python -m evals run` makes real AI calls. A `quality` run makes about 90 tutor calls. The first run measures its cost and its time. Ask before you start a run. To make a report again from old results, use `python -m evals report <run folder>`. It makes no AI call. See `docs/RUNBOOK.md`.
 
 ## Writing
 

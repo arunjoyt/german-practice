@@ -93,7 +93,7 @@ KEY = "a" * 64
 OLD = "b" * 64
 
 
-def comment(key: str, author: str = "OWNER", n: int = 1, suite: str = "scripted") -> dict:
+def comment(key: str, author: str = "OWNER", n: int = 1, suite: str = "quality") -> dict:
     body = f"{marker(key, suite, 'anthropic')}\n# Eval run"
     return {"body": body, "author_association": author, "html_url": f"https://github.com/c/{n}"}
 
@@ -117,10 +117,10 @@ def test_the_newest_report_wins():
     assert result.url == "https://github.com/c/2"
 
 
-def test_only_a_scripted_report_counts():
-    assert not check_report([comment(KEY, suite="ai")], KEY).passed
-    # A newer ai report does not hide the scripted report.
-    assert check_report([comment(KEY), comment(OLD, suite="ai", n=2)], KEY).passed
+def test_only_a_quality_report_counts():
+    """A report of the scripted suite, from before M2b, does not count."""
+    assert not check_report([comment(KEY, suite="scripted")], KEY).passed
+    assert check_report([comment(KEY), comment(OLD, suite="scripted", n=2)], KEY).passed
 
 
 def test_a_collaborator_report_counts():

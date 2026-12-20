@@ -15,11 +15,10 @@ from typing import Any, Protocol
 
 from evals.ci import RESULTS_BRANCH, ROOT, run_key
 from evals.dataset import DATASET
-from evals.results import RESULTS_DIR, RowResult, RunInfo, load_results
+from evals.results import RESULTS_DIR, RUN_FILES, RowResult, RunInfo, load_results
 
 MAIN = "main"
 REMOTE = "origin"
-RUN_FILES = ("run.json", "turns.jsonl", "ai_calls.jsonl", "scores.jsonl")
 USE_RUN = "Use `evals run --baseline` on main to make a baseline."
 
 
@@ -56,7 +55,7 @@ def check_main(root: Path = ROOT) -> str | None:
 
 
 def list_baselines(client: Experiments, suite: str) -> list[Baseline]:
-    """All baseline experiments of the suite on the scenario dataset."""
+    """All baseline experiments of the suite on the dataset of the quality run."""
     projects = client.list_projects(reference_dataset_name=DATASET, metadata={"baseline": True})
     found = []
     for p in projects:

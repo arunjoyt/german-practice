@@ -1,152 +1,155 @@
-"""The target function, the evaluators, the raw result files, and the report (DESIGN-M2a §14, test 5).
+"""The quality run (DESIGN-M2b §2.1, §7): the target, the progress lines, the raw result files, and the report.
 
 No AI call and no LangSmith: the tutor uses the fake chat model.
 """
 
 import json
+from collections import Counter
 
 import pytest
 
-from evals.learners import RULE_WRONG_UNTIL, Persona
-from evals.metrics import answered_turns, invalid_questions
-from evals.report import write_report
-from evals.results import RowResult, RunInfo, load_results, write_results
-from evals.runner import ScenarioPlayer, eval_database_url
-from evals.scenarios import Scenario
-from german_practice.app import App
+from evals.__main__ import remake_report
+from evals.dataset import QUESTIONS_PER_THEME, question_examples
+from evals.metrics import question_check
+from evals.report import report, write_report
+from evals.results import OldRun, RowResult, RunInfo, load_results, write_results
+from evals.runner import CallLog, Progress, QuestionAsker
 from german_practice.prices import Prices
-from german_practice.records import Records
-from tests.fakes import call, make_llm, make_practice, reply
+from german_practice.tutor import THEMES
+from tests.fakes import Slow, call, make_llm, reply
 
-PERSONA = Persona(id="test", wrong_until=1)
-SCENARIO = Scenario(id="five", persona="test", turns=5)
 PRICES = Prices("2026-12-04", {"fake:question": {"input": 1.0, "output": 1.0}})
+INFO = RunInfo("run1", "quality", "abc1234def", "main", "2026-12-20T10:00:00+00:00", {"question": "fake:question"}, {})
 
 
-def question(prompt: str, answer: str, **fields):
-    q = dict(theme="daily life", prompt=prompt, meaning_en="Meaning.", accepted_answers=[answer]) | fields
+def question(prompt: str, answer: str):
+    q = dict(theme="work", prompt=prompt, meaning_en="Meaning.", accepted_answers=[answer])
     return reply(call("Question", **q))
 
 
-# Turn 1: the learner gives up, so the question comes back at turn 4 with no question call.
-# The second call gives a question that is not valid, so the learner taps "Try again".
-REPLIES = [
-    question("Ich ___ müde.", "bin"),
-    question("Du bist ___.", "bist"),  # not valid: the sentence contains the answer
-    question("Du ___ nett.", "bist"),
-    question("Ich ___ einen Hund.", "habe"),
-    question("Das ist ___ Tisch.", "der"),
-]
+class Lines:
+    def __init__(self):
+        self.lines: list[str] = []
+
+    def __call__(self, line: str) -> None:
+        self.lines.append(line)
 
 
-@pytest.fixture
-async def outputs(db) -> dict:
-    llm, _ = make_llm(record=db.insert_ai_call, question=REPLIES)
-    player = ScenarioPlayer(App(make_practice(db, llm), Records(db)), {"test": PERSONA})
-    return await player.play_scenario(SCENARIO.model_dump(mode="json"))
+def asker(*replies, time_limits=None) -> tuple[QuestionAsker, Lines, dict]:
+    calls, lines = CallLog(), Lines()
+    llm, fakes = make_llm(record=calls, time_limits=time_limits, question=list(replies))
+    ticks = iter(range(0, 1000, 3))
+    return QuestionAsker(llm, calls, Progress(9, PRICES, clock=lambda: next(ticks), out=lines)), lines, fakes
 
 
-async def test_plays_the_scenario(outputs):
-    turns = outputs["turns"]
-    assert [t["seq"] for t in turns] == [1, 2, 3, 4, 5]
-    assert [t["source"] for t in turns] == ["tutor", "tutor", "tutor", "mistake", "tutor"]
-    assert [t["persona_rule"] for t in turns] == [RULE_WRONG_UNTIL, None, None, None, None]
-    assert [t["checked_by"] for t in turns] == ["gave_up", "exact", "exact", "exact", "exact"]
-    assert [t["prompt"] for t in turns] == ["Ich ___ müde.", "Du ___ nett.", "Ich ___ einen Hund.", "Ich ___ müde."] + [
-        "Das ist ___ Tisch."
-    ]
-    outcomes = [c["outcome"] for c in outputs["ai_calls"]]
-    assert outcomes == ["ok", "invalid_question", "ok", "ok", "ok"]  # no call for the mistake question
+def test_the_run_asks_the_same_number_of_questions_for_each_theme():
+    examples = question_examples()
+    themes = Counter(e["inputs"]["theme"] for e in examples.values())
+    assert themes == dict.fromkeys(THEMES, QUESTIONS_PER_THEME)
+    assert len(examples) == 90 and all(e["inputs"]["id"] == i for i, e in examples.items())
+    assert "daily-life-01" in examples
+
+
+async def test_a_valid_question():
+    target, lines, fakes = asker(question("Ich ___ müde.", "bin"))
+    outputs = await target.ask({"id": "work-01", "kind": "question", "theme": "work"})
+    assert outputs["outcome"] == "ok" and outputs["check_errors"] == []
+    assert outputs["question"]["prompt"] == "Ich ___ müde."
+    assert fakes["question"].seen[0][1].content == "theme: work"  # the theme of the example, not a random one
+    assert [c["kind"] for c in outputs["ai_calls"]] == ["question"]
+    assert question_check({}, outputs) == {"key": "question_check", "score": 1.0, "comment": None}
+    assert lines.lines == ["1/9 rows, 3 s, $0.000"]
     json.dumps(outputs)  # LangSmith and the raw files get the outputs as they are
 
 
-async def test_a_scenario_stops_after_the_last_try(db):
-    bad = question("Ich bin ___.", "bin")
-    llm, _ = make_llm(record=db.insert_ai_call, question=[bad] * 5)
-    player = ScenarioPlayer(App(make_practice(db, llm), Records(db)), {"test": PERSONA})
-    with pytest.raises(Exception, match="the tutor gave no question"):
-        await player.play_scenario(SCENARIO.model_dump(mode="json"))
+async def test_a_question_that_fails_the_question_check_is_kept_but_not_scored():
+    target, lines, _ = asker(question("Ich bin ___.", "bin"))
+    outputs = await target.ask({"id": "work-02", "kind": "question", "theme": "work"})
+    assert outputs["outcome"] == "invalid_question"
+    assert outputs["question"]["prompt"] == "Ich bin ___."
+    assert outputs["check_errors"] == ["the sentence contains an accepted answer"]
+    assert question_check({}, outputs)["score"] == 0.0
+    assert lines.lines[0].startswith("work-02: invalid_question the sentence contains")
 
 
-async def test_evaluators(outputs):
-    inputs = SCENARIO.model_dump(mode="json")
-    assert answered_turns(inputs, outputs) == {"key": "answered_turns", "score": 1.0}
-    assert invalid_questions(inputs, outputs) == {"key": "invalid_questions", "score": 0.2, "comment": "1/5"}
+async def test_a_late_call():
+    target, lines, _ = asker(Slow(1, question("Ich ___ müde.", "bin")), time_limits={"question": 0.01})
+    outputs = await target.ask({"id": "work-03", "kind": "question", "theme": "work"})
+    assert outputs["outcome"] == "timeout" and outputs["question"] is None
+    assert [c["outcome"] for c in outputs["ai_calls"]] == ["timeout"]
+    assert lines.lines[0] == "work-03: timeout"
 
 
-async def test_raw_results_and_report(outputs, tmp_path):
-    scores = [answered_turns(SCENARIO.model_dump(mode="json"), outputs) | {"comment": None}]
-    row = RowResult("five", outputs["learner_id"], outputs["turns"], outputs["ai_calls"], scores)
-    failed = RowResult("broken", None, [], [], [], error="RuntimeError('fake model has no more replies')")
-    info = RunInfo("run1", "scripted", "abc1234def", "main", "2026-12-19T10:00:00+00:00", {"question": "fake"}, {})
-    write_results(tmp_path, info, [row, failed])
-    write_report(tmp_path, info, [row, failed], PRICES)
-
-    assert json.loads((tmp_path / "run.json").read_text())["suite"] == "scripted"
-    assert len((tmp_path / "turns.jsonl").read_text().splitlines()) == 5
-    assert len((tmp_path / "ai_calls.jsonl").read_text().splitlines()) == 5
-    report = (tmp_path / "report.md").read_text()
-    assert "| Questions that are not valid | 20% | no data |" in report
-    assert '| Question calls with no question ("Try again") | 20% | no data |' in report
-    assert "| AI cost for each played turn | $0.00012 | no data |" in report  # 5 calls, $0.00012 each, 5 turns
-    assert "- Question calls: 5. Valid 4, not valid 1, late 0, failed 0." in report
-    assert "- Mistake questions that came back: 1" in report
-    assert "| five | 100% | 1 | 5 | 1 of 5 (20%) | 5 | $0.001 |  |" in report
-    assert "| broken | no data | 0 | 0 | 0 of 0 | 0 | $0.000 | RuntimeError" in report
-    assert "| question | 5 |" in report and "## Latency of the tutor calls" in report
-
-    loaded_info, loaded = load_results(tmp_path)
-    assert loaded_info == info
-    assert [(r.scenario, r.error) for r in loaded] == [("broken", failed.error), ("five", None)]
-    assert loaded[1].turns == outputs["turns"] and loaded[1].ai_calls == outputs["ai_calls"]
+async def test_a_row_that_fails_writes_a_line(monkeypatch):
+    target, lines, _ = asker()
+    monkeypatch.setattr(target.calls, "pop", lambda trace_id: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        await target.ask({"id": "work-04", "kind": "question", "theme": "work"})
+    assert lines.lines == ["work-04: failed: ZeroDivisionError('division by zero')", "1/9 rows, 3 s, $0.000"]
 
 
-async def test_the_report_compares_with_the_baseline(outputs, tmp_path):
-    row = RowResult("five", outputs["learner_id"], outputs["turns"], outputs["ai_calls"], [])
-    base_calls = [c | {"outcome": "ok"} for c in outputs["ai_calls"]]
-    base = RowResult("five", "old", outputs["turns"], base_calls, [])
-    info = RunInfo("run2", "scripted", "abc", "branch", "2026-12-19", {}, {})
-    report = write_report(tmp_path, info, [row], PRICES, baseline=(info, [base])).read_text()
-    assert "| Questions that are not valid | 20% | 0% |" in report
+def test_progress_adds_the_cost():
+    lines = Lines()
+    progress = Progress(2, PRICES, clock=iter([0, 4, 10]).__next__, out=lines)
+    priced = {"model": "fake:question", "input_tokens": 1_000_000, "output_tokens": 0}
+    progress.row("a", {"outcome": "ok", "detail": "", "ai_calls": [priced]})
+    progress.row("b", {"outcome": "ok", "detail": "", "ai_calls": [priced | {"model": "other"}]})
+    assert lines.lines == ["1/2 rows, 4 s, $1.000", "2/2 rows, 10 s, $1.000 and calls with no price"]
 
 
-def test_old_raw_results_load(tmp_path):
-    """Runs before M4c have judge calls, seeded turns, and the AI learner model. Runs before slice 7 keep the
-    errors as a map."""
-    info = RunInfo("run1", "scripted", "abc", "main", "2026-12-06", {}, {})
-    write_results(tmp_path, info, [])
-    run = json.loads((tmp_path / "run.json").read_text()) | {
-        "profile": "anthropic",
-        "errors": {"b1": "boom"},
-        "learner_model": "x",
-        "judges": {"j": {}},
-    }
-    (tmp_path / "run.json").write_text(json.dumps(run))
-    (tmp_path / "judges.jsonl").write_text('{"scenario": "b1", "learner_id": null, "judge": "j"}\n')
-    loaded_info, loaded = load_results(tmp_path)
-    assert loaded_info == info
-    assert [(r.scenario, r.error) for r in loaded] == [("b1", "boom")]
+def row(id: str, outcome: str | None, theme: str = "work", **outputs) -> RowResult:
+    calls = [{"kind": "question", "model": "fake:question", "input_tokens": 100, "output_tokens": 20}]
+    out = {"outcome": outcome, "question": None, "check_errors": [], "detail": "", "ai_calls": calls} | outputs
+    return RowResult(id, {"id": id, "kind": "question", "theme": theme}, out if outcome else {}, [])
 
 
-def test_the_raw_results_keep_the_rows_of_one_scenario_apart(tmp_path):
-    rows = [
-        RowResult("a1", "learner-1", [{"seq": 1}], [], [{"key": "k", "score": 1.0, "comment": None}]),
-        RowResult("a1", "learner-2", [{"seq": 1}], [], [{"key": "k", "score": 0.5, "comment": None}]),
-        RowResult("a1", None, [], [], [{"key": "k", "score": None, "comment": None}], error="first"),
-        RowResult("a1", None, [], [], [{"key": "k", "score": None, "comment": None}], error="second"),
+ROWS = [
+    row("work-01", "ok"),
+    row("work-02", "ok"),
+    row(
+        "work-03",
+        "invalid_question",
+        question={"prompt": "Ich bin ___.", "accepted_answers": ["bin"]},
+        check_errors=["the sentence contains an accepted answer"],
+    ),
+    row("work-04", "timeout"),
+    RowResult("work-05", {"id": "work-05", "kind": "question", "theme": "work"}, {}, [], error="RuntimeError('x')"),
+]
+
+
+def test_the_report():
+    text = report(INFO, ROWS, PRICES)
+    assert "| Pass the question check | 2 of 5 (40%) | no data |" in text
+    assert "| Fail the question check | 1 of 5 (20%) | no data |" in text
+    assert "| Late calls | 1 of 5 (20%) | no data |" in text
+    assert "| Failed calls | 1 of 5 (20%) | no data |" in text
+    assert "| work-03 | Ich bin ___. | bin | the sentence contains an accepted answer |" in text
+    assert "| work-04 | timeout |  |" in text and "| work-05 | row failed | RuntimeError('x') |" in text
+    assert "| question | 4 | 400 | 80 | $0.000 |" in text
+    assert "Latency" not in text
+
+
+def test_the_report_compares_with_the_baseline():
+    base = [row("work-01", "ok"), row("work-02", "invalid_question")]
+    text = report(INFO, ROWS[:2], PRICES, baseline=(INFO, base))
+    assert "| Pass the question check | 2 of 2 (100%) | 1 of 2 (50%) |" in text
+
+
+def test_the_raw_results_load_again(tmp_path):
+    write_results(tmp_path, INFO, ROWS)
+    write_report(tmp_path, INFO, ROWS, PRICES)
+    assert json.loads((tmp_path / "run.json").read_text())["errors"] == [
+        {"id": "work-05", "error": "RuntimeError('x')"}
     ]
-    info = RunInfo("run1", "scripted", "abc", "main", "2026-12-08", {}, {})
-    write_results(tmp_path, info, rows)
-    _, loaded = load_results(tmp_path)
-    assert [(r.learner_id, r.score("k"), r.error) for r in loaded] == [
-        (None, None, "first"),
-        (None, None, "second"),
-        ("learner-1", 1.0, None),
-        ("learner-2", 0.5, None),
-    ]
+    info, rows = load_results(tmp_path)
+    assert info == INFO and rows == ROWS
+    assert report(info, rows, PRICES) == (tmp_path / "report.md").read_text()  # the same report from the raw results
 
 
-def test_eval_database_only(monkeypatch):
-    monkeypatch.setenv("EVAL_DATABASE_URL", "postgresql://german:german@127.0.0.1:5433/german_practice")
-    with pytest.raises(SystemExit, match="_eval"):
-        eval_database_url()
+def test_a_run_of_the_scripted_suite_does_not_load(tmp_path, capsys):
+    (tmp_path / "run.json").write_text(json.dumps({"suite": "scripted"}))
+    (tmp_path / "turns.jsonl").write_text("")
+    with pytest.raises(OldRun):
+        load_results(tmp_path)
+    assert remake_report(tmp_path) == 1
+    assert "scripted suite" in capsys.readouterr().out

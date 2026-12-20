@@ -1,0 +1,12 @@
+{"scenario": "steady", "learner_id": "179390d6-0aa3-4c17-bc18-11e850fc1d9c", "key": "answered_turns", "score": 1.0, "comment": null}
+{"scenario": "steady", "learner_id": "179390d6-0aa3-4c17-bc18-11e850fc1d9c", "key": "invalid_questions", "score": 0.0625, "comment": "2/32"}
+{"scenario": "steady", "learner_id": "179390d6-0aa3-4c17-bc18-11e850fc1d9c", "key": "tutor_cost_usd", "score": 0.0085066, "comment": null}
+{"scenario": "haben_sein", "learner_id": "9bba8db0-5651-420c-ab86-14de24bd6d7c", "key": "answered_turns", "score": 1.0, "comment": null}
+{"scenario": "haben_sein", "learner_id": "9bba8db0-5651-420c-ab86-14de24bd6d7c", "key": "invalid_questions", "score": 0.0, "comment": "0/18"}
+{"scenario": "haben_sein", "learner_id": "9bba8db0-5651-420c-ab86-14de24bd6d7c", "key": "tutor_cost_usd", "score": 0.004783, "comment": null}
+{"scenario": "struggling", "learner_id": "8dd73c4a-a26b-4a43-b919-49ca59fd2951", "key": "answered_turns", "score": 1.0, "comment": null}
+{"scenario": "struggling", "learner_id": "8dd73c4a-a26b-4a43-b919-49ca59fd2951", "key": "invalid_questions", "score": 0.0, "comment": "0/20"}
+{"scenario": "struggling", "learner_id": "8dd73c4a-a26b-4a43-b919-49ca59fd2951", "key": "tutor_cost_usd", "score": 0.0053082, "comment": null}
+{"scenario": "dative_weak", "learner_id": "86079097-9e13-4bd0-a249-797f95a4f3de", "key": "answered_turns", "score": 1.0, "comment": null}
+{"scenario": "dative_weak", "learner_id": "86079097-9e13-4bd0-a249-797f95a4f3de", "key": "invalid_questions", "score": 0.0, "comment": "0/30"}
+{"scenario": "dative_weak", "learner_id": "86079097-9e13-4bd0-a249-797f95a4f3de", "key": "tutor_cost_usd", "score": 0.0080366, "comment": null}

@@ -1,10 +1,10 @@
 # German Practice: M2b Technical Design (Quality evals)
 
-Status: Draft v0.4 (2026-12-20)
+Status: Draft v0.5 (2026-12-20)
 
 This document describes the changes that M2b makes. `ARCHITECTURE.md` describes the system as it is now. `SPEC.md` (v1.31) describes what the product does. If this document and `SPEC.md` do not agree, `SPEC.md` is correct.
 
-Version 0.4 replaces versions 0.1 to 0.3. SPEC v1.31 changed the scope of M2b: M2b measures the quality of questions and answer checks, with labels from the developer. Teacher labels and blocking move to M2c.
+Version 0.4 replaces versions 0.1 to 0.3. SPEC v1.31 changed the scope of M2b: M2b measures the quality of questions and answer checks, with labels from the developer. Teacher labels and blocking move to M2c. Version 0.5 answers the open design questions: the number of questions, the size of the labeled sets, and the answer cases.
 
 ## 1. Scope
 
@@ -43,7 +43,7 @@ A run has two parts, and both call the tutor directly:
 
 The run uses the same prompts, models, and question check as the app. It does not use `Practice`, a learner, or a database, because the tutor gets no history (`DESIGN-M4c.md` §2.3).
 
-There is one suite. The suite sets the number of questions for each theme. The developer runs it on the developer machine ([ADR 0010](adr/0010-evals-run-on-the-developer-machine.md)).
+There is one suite. It asks for 10 questions for each theme, so a run has 90 questions with the 9 themes of the tutor. If the baselines are too noisy, a later change asks for more questions. The developer runs it on the developer machine ([ADR 0010](adr/0010-evals-run-on-the-developer-machine.md)).
 
 ### 2.2 The question judges
 
@@ -68,13 +68,23 @@ A case result is one of these:
 | Marks the answer correct | Fails. No judge call. |
 | Marks the answer wrong | The answer judge compares the tutor's reason with the mistake of the case. The case passes when the reason names the same mistake. |
 
-The cases cover common A1 mistakes: verb forms, articles, case endings, word order, and wrong words.
+The set has 50 cases, 10 for each kind of A1 mistake:
+
+| Kind | Example |
+|---|---|
+| Verb forms | *ich gehst* |
+| Articles and case endings | *mit der Freund* |
+| Prepositions | *in Montag* |
+| Spelling and umlauts | *Muller*, *grosse* |
+| Wrong word | The correct form of a different verb |
+
+Word order is not a kind, because a question with one gap seldom tests it.
 
 ### 2.4 Labeled sets and the judge check
 
-Each of the four judges has a labeled set with labels from the developer. Each set has a `dev` split and a `test` split. The split rules of `DESIGN-M2a.md` §5.1 apply: the developer changes a judge prompt with `dev` only, and measures a finished prompt on `test`.
+Each of the four judges has a labeled set with labels from the developer. Each set has 30 items in `dev` and 60 items in `test`, as in M2a. With 60 items, a judge can be `tested` with one disagreement at most. The split rules of `DESIGN-M2a.md` §5.1 apply: the developer changes a judge prompt with `dev` only, and measures a finished prompt on `test`.
 
-The items of the question sets come from question runs. The items of the answer judge set are tutor reasons for answer cases, with some reasons that name a different mistake added.
+The items of the question sets come from question runs. Real questions seldom fail, so about one third of the items in each set are fails that the developer makes from real questions, for example with a wrong ending, a B1 word, or an English meaning that does not match. The items of the answer judge set are tutor reasons for answer cases, with some reasons that name a different mistake added.
 
 `evals judge-check` shows the agreement of each judge with its labels, and its confidence interval. The report marks each judge with the states of `DESIGN-M2a.md` §5.1. A metric from a judge that is not `tested` shows its state next to it.
 
@@ -164,6 +174,4 @@ The app code does not change. The eval code imports the tutor calls and the ques
 
 ## 9. Open design questions
 
-1. How many questions does a run ask for each theme? More questions give less noise but cost more.
-2. How many items does each labeled set have in `dev` and in `test`?
-3. How many answer cases does the set have, and how many for each kind of mistake?
+None. Version 0.5 answers the questions of version 0.4 in sections 2.1, 2.3, and 2.4.

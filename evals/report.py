@@ -1,12 +1,14 @@
-"""report.md (DESIGN-M2a §7, DESIGN-M4c §2.7). The report reads only the raw results, so it can be made again for an
-old run. It shows the share of questions that are not valid, the AI cost, and the latency, with no target and no block.
+"""report.md (DESIGN-M2b §2.5). The report reads only the raw results, so it can be made again for an old run.
+
+Until the judges come, it shows the question check results and the AI cost, with no target and no block.
 """
 
 from pathlib import Path
 
 from evals.baseline import comparison_url
 from evals.cost import kind_stats, total_cost
-from evals.metrics import QuestionCalls, Transcript, mistake_turns
+from evals.dataset import QUESTIONS_PER_THEME
+from evals.metrics import QuestionCounts
 from evals.results import RowResult, RunInfo
 from german_practice.prices import Prices
 
@@ -27,14 +29,13 @@ def write_report(
 
 
 def report(info: RunInfo, rows: list[RowResult], prices: Prices, baseline: BaselineResults = None) -> str:
-    rows = sorted(rows, key=lambda r: r.scenario)
-    transcripts = [r.transcript() for r in rows]
+    rows = sorted(rows, key=lambda r: r.id)
     sections = [
         _header(info, prices, baseline),
-        _values(rows, transcripts, prices, baseline),
-        _scenarios(rows, transcripts, prices),
-        _cost(rows, transcripts, prices),
-        _latency(rows, prices),
+        _questions(rows, baseline),
+        _not_scored(rows),
+        _failed_rows(rows),
+        _cost(rows, prices),
     ]
     return "\n\n".join("\n".join(s) for s in sections if s) + "\n"
 
@@ -58,7 +59,7 @@ def _header(info: RunInfo, prices: Prices, baseline: BaselineResults) -> list[st
 
 
 def _model_changed(info: RunInfo, baseline: BaselineResults) -> list[str]:
-    """A provider can change the model behind a model name (§8.2)."""
+    """A provider can change the model behind a model name (DESIGN-M2a §8.2)."""
     if not baseline or not info.provider_models or not baseline[0].provider_models:
         return []
     if set(info.provider_models) == set(baseline[0].provider_models):
@@ -77,62 +78,61 @@ def _baseline_line(info: RunInfo, baseline: BaselineResults) -> str:
     return line if baseline else line + ". The raw results of the baseline are not found."
 
 
-def _values(rows: list[RowResult], transcripts: list[Transcript], prices: Prices, base: BaselineResults) -> list[str]:
-    """The three values of DESIGN-M4c §2.7, and the baseline values when the raw results of the baseline are found."""
-    now = _run_values(rows, transcripts, prices)
-    was = _run_values(base[1], [r.transcript() for r in base[1]], prices) if base else None
-    q = QuestionCalls.of(transcripts)
+def _questions(rows: list[RowResult], baseline: BaselineResults) -> list[str]:
+    now = _counts(rows)
+    was = _counts(baseline[1]) if baseline else None
     lines = [
-        "## Values",
+        "## Questions",
         "",
-        "No target and no block (DESIGN-M4c §2.7). The app does not ask the tutor again, so each question call is one",
-        "request for a question. A mistake question that comes back makes no call.",
+        f"The run asks the tutor for {QUESTIONS_PER_THEME} questions for each theme. Each question goes through the",
+        "question check of the app. Only a question that passes the check is scored.",
         "",
-        "| Value | This run | Baseline |",
+        "| Questions | This run | Baseline |",
         "|---|---|---|",
     ]
-    for key, label, fmt in VALUES:
-        lines.append(f"| {label} | {fmt(now[key])} | {fmt(was[key]) if was else 'no data'} |")
-    return lines + [
-        "",
-        f"- Question calls: {q.calls}. Valid {q.ok}, not valid {q.invalid}, late {q.timeout}, failed {q.error}.",
-        f"- Mistake questions that came back: {sum(mistake_turns(t) for t in transcripts)}",
-    ]
-
-
-def _run_values(rows: list[RowResult], transcripts: list[Transcript], prices: Prices) -> dict[str, float | None]:
-    q = QuestionCalls.of(transcripts)
-    calls = [c for r in rows for c in r.ai_calls]
-    question_latency = next((s.latency_median for s in kind_stats(calls, prices) if s.kind == "question"), None)
-    total = total_cost(calls, prices)
-    turns = sum(len(t.turns) for t in transcripts)
-    return {
-        "invalid": q.invalid_share,
-        "failed": q.failed_share,
-        "cost": total / turns if total is not None and turns else None,
-        "latency": question_latency,
-    }
-
-
-def _scenarios(rows: list[RowResult], transcripts: list[Transcript], prices: Prices) -> list[str]:
-    heads = ["Scenario", "Answered", "Mistake questions", "Question calls", "Not valid", "AI calls", "Cost", "Error"]
-    lines = ["## Scenarios", "", _table_row(heads), _table_row(["---"] * len(heads))]
-    for r, t in zip(rows, transcripts, strict=True):
-        q = QuestionCalls.of([t])
-        error = r.error.splitlines()[0][:80].replace("|", "\\|") if r.error else ""
-        cost = _money(total_cost(r.ai_calls, prices))
-        answered = _fmt(r.score("answered_turns"), True)
-        cells = [r.scenario, answered, str(mistake_turns(t)), str(q.calls), _part(q.invalid, q.calls)]
-        lines.append(_table_row([*cells, str(len(r.ai_calls)), cost, error]))
+    for label, value in COUNTS:
+        lines.append(
+            f"| {label} | {_part(value(now), now.asked)} | {_part(value(was), was.asked) if was else 'no data'} |"
+        )
     return lines
 
 
-def _cost(rows: list[RowResult], transcripts: list[Transcript], prices: Prices) -> list[str]:
+def _not_scored(rows: list[RowResult]) -> list[str]:
+    """The questions that failed the question check, with the rules that they failed."""
+    failed = [r for r in rows if r.outcome == "invalid_question"]
+    if not failed:
+        return []
+    lines = ["## Questions that failed the question check", "", "| Row | Sentence | Answers | Failed rules |"]
+    lines.append("|---|---|---|---|")
+    for r in failed:
+        q = r.outputs["question"] or {}
+        answers = ", ".join(q.get("accepted_answers", []))
+        rules = "; ".join(r.outputs["check_errors"]) or r.outputs["detail"]
+        lines.append(_table_row([r.id, _cell(q.get("prompt", "")), _cell(answers), _cell(rules)]))
+    return lines
+
+
+def _failed_rows(rows: list[RowResult]) -> list[str]:
+    """Late and failed calls, and rows that failed in the harness."""
+    failed = [r for r in rows if r.outcome not in ("ok", "invalid_question")]
+    if not failed:
+        return []
+    lines = ["## Calls with no question", "", "| Row | Outcome | Detail |", "|---|---|---|"]
+    for r in failed:
+        detail = r.error or r.outputs.get("detail", "")
+        lines.append(
+            _table_row([r.id, r.outcome or "row failed", _cell(detail.splitlines()[0][:120] if detail else "")])
+        )
+    return lines
+
+
+def _cost(rows: list[RowResult], prices: Prices) -> list[str]:
     calls = [c for r in rows for c in r.ai_calls]
-    played = sum(len(t.turns) for t in transcripts)
     total = total_cost(calls, prices)
     lines = [
         "## Cost of the tutor calls",
+        "",
+        "The cost is information, not a metric.",
         "",
         "| Call kind | Calls | Input tokens | Output tokens | Cost |",
         "|---|---|---|---|---|",
@@ -140,55 +140,41 @@ def _cost(rows: list[RowResult], transcripts: list[Transcript], prices: Prices) 
     stats = kind_stats(calls, prices)
     for s in stats:
         lines.append(f"| {s.kind} | {s.calls} | {s.input_tokens:,} | {s.output_tokens:,} | {_money(s.cost)} |")
-    tokens_in, tokens_out = (
-        sum(c.get("input_tokens") or 0 for c in calls),
-        sum(c.get("output_tokens") or 0 for c in calls),
-    )
+    tokens_in = sum(c.get("input_tokens") or 0 for c in calls)
+    tokens_out = sum(c.get("output_tokens") or 0 for c in calls)
     lines.append(f"| Total | {len(calls)} | {tokens_in:,} | {tokens_out:,} | {_money(total)} |")
-    per_turn = total / played if total is not None and played else None
-    lines += ["", f"Cost for each played turn: {_money(per_turn, 5)}"]
     if unpriced := sorted({m for s in stats for m in s.unpriced}):
-        lines.append(f"No price in `config/prices.toml`: {', '.join(unpriced)}")
+        lines += ["", f"No price in `config/prices.toml`: {', '.join(unpriced)}"]
     return lines
 
 
-def _latency(rows: list[RowResult], prices: Prices) -> list[str]:
-    calls = [c for r in rows for c in r.ai_calls]
-    lines = ["## Latency of the tutor calls", "", "| Call kind | Median | 90th percentile |", "|---|---|---|"]
-    for s in kind_stats(calls, prices):
-        lines.append(f"| {s.kind} | {_ms(s.latency_median)} | {_ms(s.latency_p90)} |")
-    return lines
-
-
-def _fmt(value: float | None, percent: bool) -> str:
-    if value is None:
-        return "no data"
-    return f"{value:.0%}" if percent else f"{value:.1f}"
+def _counts(rows: list[RowResult]) -> QuestionCounts:
+    return QuestionCounts.of([r.outcome for r in rows if r.inputs.get("kind") == "question"])
 
 
 def _part(n: int, of: int) -> str:
     return f"{n} of {of} ({n / of:.0%})" if of else f"{n} of 0"
 
 
-def _money(value: float | None, places: int = 3) -> str:
-    return "no price" if value is None else f"${value:.{places}f}"
-
-
-def _ms(value: float | None) -> str:
-    return "no data" if value is None else f"{value:,.0f} ms"
+def _money(value: float | None) -> str:
+    return "no price" if value is None else f"${value:.3f}"
 
 
 def _pairs(values: dict[str, str]) -> str:
     return ", ".join(f"{k} `{v}`" for k, v in values.items())
 
 
+def _cell(text: str) -> str:
+    return text.replace("|", "\\|").replace("\n", " ")
+
+
 def _table_row(cells: list[str]) -> str:
     return "| " + " | ".join(cells) + " |"
 
 
-VALUES = [
-    ("invalid", "Questions that are not valid", lambda v: _fmt(v, True)),
-    ("failed", 'Question calls with no question ("Try again")', lambda v: _fmt(v, True)),
-    ("cost", "AI cost for each played turn", lambda v: _money(v, 5)),
-    ("latency", "Median latency of a question call", lambda v: _ms(v)),
+COUNTS = [
+    ("Pass the question check", lambda q: q.valid),
+    ("Fail the question check", lambda q: q.invalid),
+    ("Late calls", lambda q: q.timeout),
+    ("Failed calls", lambda q: q.error),
 ]

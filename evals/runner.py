@@ -1,95 +1,50 @@
-"""The target function and the run (DESIGN-M2a §2): one learner for each scenario, played through `Practice`."""
+"""The quality run (DESIGN-M2b §2.1): the run calls the tutor directly, with no learner and no database."""
 
 import json
-import os
-from collections.abc import Sequence
+import time
+from collections import defaultdict
+from collections.abc import Callable, Sequence
+from dataclasses import asdict
 from typing import Any, cast
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from langsmith import Client, aevaluate
 from langsmith.evaluation import EvaluationResult, EvaluationResults
 from langsmith.schemas import Example
 from langsmith.schemas import Run as LangSmithRun
-from psycopg.conninfo import conninfo_to_dict
 
-from evals.cost import tutor_cost
-from evals.dataset import DATASET, sync_dataset
-from evals.learners import Persona, ScriptedLearner
-from evals.metrics import answered_turns, invalid_questions, summary_metrics
+from evals.cost import total_cost, tutor_cost
+from evals.dataset import DATASET, SPLIT, sync_dataset
+from evals.metrics import question_check, summary_metrics
 from evals.results import RowResult, RunInfo
-from evals.scenarios import SPLIT, Scenario, load_all
-from german_practice.app import App
-from german_practice.practice import TutorUnavailable
+from german_practice.checks import question_errors
+from german_practice.domain import AICallRecord
+from german_practice.llm import LLM, AICallFailed
+from german_practice.prices import Prices
+from german_practice.schemas import Question
+from german_practice.tutor import Tutor
 
-EVAL_DB = "postgresql://german:german@127.0.0.1:5433/german_practice_eval"
 MAX_CONCURRENCY = 1  # more than 1 can go over the rate limit of the provider
-TRIES = 5  # requests for one question: the first, and "Try again" after each one that gives no question
-SUITES = ("scripted",)  # DESIGN-M4c §2.7
-ROW_EVALUATORS = [answered_turns, invalid_questions, tutor_cost]
-
-
-class ScenarioPlayer:
-    """Plays one scenario for aevaluate. Each call makes a new learner, so the runs need no reset (§12)."""
-
-    def __init__(self, app: App, personas: dict[str, Persona]):
-        self.practice = app.practice
-        self.records = app.records
-        self.personas = personas
-
-    async def play_scenario(self, inputs: dict) -> dict:
-        """The target. aevaluate needs a coroutine function, not a callable object."""
-        scenario = Scenario.model_validate(inputs)
-        learner_id = await self.practice.create_learner()
-        learner = ScriptedLearner(self.personas[scenario.persona])
-        rules = [await self._play_turn(learner_id, learner, n) for n in range(1, scenario.turns + 1)]
-        return await self._outputs(learner_id, rules)
-
-    async def _play_turn(self, learner_id: UUID, learner: ScriptedLearner, turn_no: int) -> int | None:
-        """Play one turn. Return the persona_rule of the answer."""
-        card = await self._card(learner_id)
-        turn = await self.records.turn(learner_id, card.turn_id)  # only the runner reads the accepted answers
-        assert turn is not None
-        action = learner.act(turn_no, turn)
-        if action.answer is None:
-            await self.practice.give_up(learner_id, card.turn_id)
-        else:
-            await self.practice.submit_answer(learner_id, card.turn_id, action.answer)
-        return action.persona_rule
-
-    async def _card(self, learner_id: UUID):
-        """The learner taps "Try again" when the tutor gives no question (SPEC §7.1)."""
-        for _ in range(TRIES - 1):
-            try:
-                return await self.practice.next_question(learner_id)
-            except TutorUnavailable:
-                pass
-        return await self.practice.next_question(learner_id)
-
-    async def _outputs(self, learner_id: UUID, rules: list[int | None]) -> dict:
-        turns = sorted(await self.records.last_turns(learner_id, len(rules)), key=lambda t: t.seq)
-        rows = [t.model_dump(mode="json") | {"persona_rule": r} for t, r in zip(turns, rules, strict=True)]
-        return {
-            "learner_id": str(learner_id),
-            "turns": rows,
-            "ai_calls": _plain(await self.records.ai_calls(learner_id)),
-        }
+SUITES = ("quality",)  # DESIGN-M2b §2.1: one suite
+ROW_EVALUATORS = [question_check, tutor_cost]
 
 
 class Run:
-    """One `evals run`: copy the scenarios to LangSmith, play them, and collect the rows."""
+    """One `evals run`: copy the examples to LangSmith, ask the tutor, and collect the rows."""
 
-    def __init__(self, app: App, client: Client, info: RunInfo, mark_baseline: bool = False):
-        self.app = app
+    def __init__(self, llm: LLM, calls: "CallLog", client: Client, info: RunInfo, mark_baseline: bool = False):
+        self.llm = llm
+        self.calls = calls
         self.client = client
         self.info = info
-        self.mark_baseline = mark_baseline  # `evals run --baseline` (§8, item 1)
+        self.mark_baseline = mark_baseline  # `evals run --baseline` (DESIGN-M2a §8, item 1)
 
     async def play(self) -> list[RowResult]:
-        personas, scenarios = load_all()
-        sync_dataset(self.client, scenarios)
-        examples = self.client.list_examples(dataset_name=DATASET, splits=[SPLIT])
+        sync_dataset(self.client)
+        examples = list(self.client.list_examples(dataset_name=DATASET, splits=[SPLIT]))
+        asker = QuestionAsker(self.llm, self.calls, Progress(len(examples), Prices.load()))
         results = await aevaluate(
-            ScenarioPlayer(self.app, personas).play_scenario,
+            asker.ask,
             data=examples,
             evaluators=cast(list[Any], ROW_EVALUATORS),
             summary_evaluators=[run_summary],
@@ -106,8 +61,8 @@ class Run:
         return rows
 
     def _finish_metadata(self, rows: list[RowResult]) -> None:
-        """The model IDs are known only after the calls (§6, item 4), so add them at the end. A baseline
-        run becomes a baseline only at the end, and only when no scenario failed."""
+        """The model IDs are known only after the calls, so add them at the end. A baseline run becomes a baseline
+        only at the end, and only when no row failed."""
         self.info.provider_models = sorted({c["provider_model"] for r in rows for c in r.ai_calls} - {""})
         if self.mark_baseline and not any(r.error for r in rows):
             self.info.baseline_commit = self.info.commit
@@ -118,20 +73,91 @@ class Run:
         self.client.update_project(self.info.experiment_id, metadata=metadata)
 
 
+class QuestionAsker:
+    """The target: one question call for one theme, with the prompt, the model, and the question check of the app."""
+
+    def __init__(self, llm: LLM, calls: "CallLog", progress: "Progress"):
+        self.llm = llm
+        self.calls = calls
+        self.progress = progress
+
+    async def ask(self, inputs: dict) -> dict:
+        """aevaluate needs a coroutine function, not a callable object."""
+        try:
+            outputs = await self._ask(inputs["theme"])
+        except Exception as e:
+            self.progress.failed(inputs["id"], e)
+            raise
+        self.progress.row(inputs["id"], outputs)
+        return outputs
+
+    async def _ask(self, theme: str) -> dict:
+        trace_id = uuid4()  # the call needs a learner ID for its trace; the run has no learner
+        try:
+            output = await Tutor(self.llm, pick=lambda themes: theme).question(trace_id)
+            outputs = {"outcome": "ok", "question": output.question.model_dump(), "check_errors": [], "detail": ""}
+        except AICallFailed as e:
+            outputs = _failed_call(e)
+        return outputs | {"ai_calls": self.calls.pop(trace_id)}
+
+
+class CallLog:
+    """Collects the ai_calls records of the run in place of the database. Each question has its own trace ID."""
+
+    def __init__(self):
+        self.calls: dict[UUID, list[dict]] = defaultdict(list)
+
+    async def __call__(self, record: AICallRecord) -> None:
+        # UUIDs as strings, so the rows go to LangSmith and to the raw files unchanged.
+        self.calls[record.learner_id].append(json.loads(json.dumps(asdict(record), default=str)))
+
+    def pop(self, trace_id: UUID) -> list[dict]:
+        return self.calls.pop(trace_id, [])
+
+
+class Progress:
+    """One plain line after each row, so a run of some minutes shows that it moves (issue #67)."""
+
+    def __init__(self, total: int, prices: Prices, clock: Callable[[], float] = time.monotonic, out=print):
+        self.total = total
+        self.prices = prices
+        self.clock = clock
+        self.out = out
+        self.start = clock()
+        self.done = 0
+        self.cost = 0.0
+        self.unpriced = False
+
+    def row(self, row_id: str, outputs: dict) -> None:
+        cost = total_cost(outputs["ai_calls"], self.prices)
+        self.cost += cost or 0.0
+        self.unpriced = self.unpriced or cost is None
+        if outputs["outcome"] != "ok":
+            self.out(f"{row_id}: {outputs['outcome']} {outputs['detail']}".rstrip())
+        self._line()
+
+    def failed(self, row_id: str, error: Exception) -> None:
+        self.out(f"{row_id}: failed: {error!r}")
+        self._line()
+
+    def _line(self) -> None:
+        self.done += 1
+        note = " and calls with no price" if self.unpriced else ""
+        self.out(f"{self.done}/{self.total} rows, {self.clock() - self.start:.0f} s, ${self.cost:.3f}{note}")
+
+
 def run_summary(runs: Sequence[LangSmithRun], examples: Sequence[Example]) -> EvaluationResults:
     """The summary evaluator. The values read only the outputs of the runs."""
     return {"results": [EvaluationResult(**r) for r in summary_metrics([r.outputs for r in runs])]}
 
 
-def eval_database_url() -> str:
-    """The runner never uses the database of the CLI (§12)."""
-    url = os.environ.get("EVAL_DATABASE_URL", EVAL_DB)
-    name = str(conninfo_to_dict(url).get("dbname", ""))
-    if not name.endswith("_eval"):
-        raise SystemExit(f"EVAL_DATABASE_URL must name a database that ends in _eval, not {name!r}")
-    return url
-
-
-def _plain(rows: list[dict]) -> list[dict]:
-    """UUIDs and times as strings, so the rows go to LangSmith and to the raw files unchanged."""
-    return json.loads(json.dumps(rows, default=str))
+def _failed_call(e: AICallFailed) -> dict:
+    """A late or failed call, or a question that fails the question check. A question that fails the check is kept
+    for the report, but it is not scored (DESIGN-M2b §2.1)."""
+    question = e.raw if isinstance(e.raw, Question) else None
+    return {
+        "outcome": e.outcome,
+        "question": question.model_dump() if question else None,
+        "check_errors": question_errors(question) if question else [],
+        "detail": e.detail,
+    }

@@ -28,10 +28,19 @@ def test_each_provider_in_use_needs_its_key(env):
     assert Settings.from_env().missing_keys() == ["OPENAI_API_KEY"]
 
 
-def test_unknown_provider_is_not_checked(env):
-    for name in ("CHECK_MODEL", "QUESTION_MODEL"):
-        env.setenv(name, "ollama:llama4")
-    assert Settings.from_env().missing_keys() == []
+@pytest.mark.parametrize("name", ["CHECK_MODEL", "QUESTION_MODEL"])
+def test_an_unknown_provider_stops(env, name):
+    env.setenv(name, "ollama:llama4")
+    with pytest.raises(SystemExit, match=f"Unknown provider 'ollama' in {name}. Use one of: anthropic, openai"):
+        Settings.from_env().missing_keys()
+
+
+@pytest.mark.parametrize("name", ["CHECK_MODEL", "QUESTION_MODEL"])
+def test_a_model_with_no_provider_stops(env, name):
+    """init_chat_model would guess the provider at the first AI call (issue #72)."""
+    env.setenv(name, "claude-haiku-5-5")
+    with pytest.raises(SystemExit, match=f"'claude-haiku-5-5' in {name} has no provider"):
+        Settings.from_env().require_keys()
 
 
 def test_sign_in_keys_are_required_for_the_web_server(env):

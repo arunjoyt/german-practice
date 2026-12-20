@@ -15,17 +15,17 @@ from typing import Any, Protocol
 
 from evals.ci import RESULTS_BRANCH, ROOT, run_key
 from evals.dataset import DATASET
-from evals.results import RESULTS_DIR, RowResult, RunInfo, load_results
+from evals.results import RESULTS_DIR, RUN_FILES, RowResult, RunInfo, load_results
 
 MAIN = "main"
 REMOTE = "origin"
-RUN_FILES = ("run.json", "turns.jsonl", "ai_calls.jsonl", "scores.jsonl")
 USE_RUN = "Use `evals run --baseline` on main to make a baseline."
 
 
 class Experiments(Protocol):
     """The part of the LangSmith client that the baselines use. The tests give a fake."""
 
+    def has_dataset(self, *, dataset_name: str) -> bool: ...
     def list_projects(self, *, reference_dataset_name: str, metadata: dict[str, Any]) -> Any: ...
     def read_project(self, *, project_id: str) -> Any: ...
     def update_project(self, project_id: str, *, metadata: dict) -> Any: ...
@@ -56,7 +56,10 @@ def check_main(root: Path = ROOT) -> str | None:
 
 
 def list_baselines(client: Experiments, suite: str) -> list[Baseline]:
-    """All baseline experiments of the suite on the scenario dataset."""
+    """All baseline experiments of the suite on the dataset of the quality run. The first run makes the dataset, so
+    before it there is no baseline: list_projects raises when the dataset does not exist."""
+    if not client.has_dataset(dataset_name=DATASET):
+        return []
     projects = client.list_projects(reference_dataset_name=DATASET, metadata={"baseline": True})
     found = []
     for p in projects:

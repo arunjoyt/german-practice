@@ -1,7 +1,6 @@
-"""The cost and the latency of the tutor calls (DESIGN-M2a §7), from the `ai_calls` rows of a run."""
+"""The cost of the tutor calls (DESIGN-M2b §2.5), from the `ai_calls` records of a run. The cost is information,
+not a metric."""
 
-import math
-import statistics
 from dataclasses import dataclass
 
 from german_practice.prices import Prices
@@ -17,13 +16,10 @@ class KindStats:
     output_tokens: int
     cost: float | None  # None when one of the models has no price
     unpriced: list[str]
-    latency_median: float | None
-    latency_p90: float | None
 
     @classmethod
     def of(cls, kind: str, calls: list[dict], prices: Prices) -> "KindStats":
         costs = [prices.cost(c) for c in calls]
-        latencies = sorted(c["latency_ms"] for c in calls if c.get("latency_ms") is not None)
         return cls(
             kind=kind,
             calls=len(calls),
@@ -31,8 +27,6 @@ class KindStats:
             output_tokens=sum(c.get("output_tokens") or 0 for c in calls),
             cost=None if None in costs else sum(c for c in costs if c is not None),
             unpriced=sorted({c["model"] for c, cost in zip(calls, costs, strict=True) if cost is None}),
-            latency_median=statistics.median(latencies) if latencies else None,
-            latency_p90=_p90(latencies),
         )
 
 
@@ -47,13 +41,8 @@ def total_cost(calls: list[dict], prices: Prices) -> float | None:
 
 
 def tutor_cost(inputs: dict, outputs: dict | None) -> dict:
-    """The cost of the tutor calls of one scenario. The runner records its own cost as a score (§7)."""
+    """The cost of the tutor calls of one row, as a score in LangSmith."""
     if not outputs:
-        return {"key": "tutor_cost_usd", "score": None, "comment": "the scenario failed"}
+        return {"key": "tutor_cost_usd", "score": None, "comment": "the row failed"}
     cost = total_cost(outputs["ai_calls"], Prices.load())
     return {"key": "tutor_cost_usd", "score": cost, "comment": None if cost is not None else "no price"}
-
-
-def _p90(values: list[float]) -> float | None:
-    """The nearest-rank 90th percentile of sorted values."""
-    return values[math.ceil(0.9 * len(values)) - 1] if values else None

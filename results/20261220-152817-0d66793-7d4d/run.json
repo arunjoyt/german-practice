@@ -20,7 +20,7 @@
   "experiment_url": "https://aws.smith.langchain.com/o/3b6552f7-e6be-428d-a038-69643758b071/projects/p/c42ae856-cfd0-4d5f-ab97-672ac4a49f12",
   "experiment_id": "c42ae856-cfd0-4d5f-ab97-672ac4a49f12",
   "dataset_id": "0845032e-4d0f-4d4a-b124-cf6f510ba1cb",
-  "baseline_commit": "",
+  "baseline_commit": "9e42b208f8ee6d0b739be840d0cb9ec79466cd7f",
   "baseline": null,
   "errors": []
 }

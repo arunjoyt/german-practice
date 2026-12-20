@@ -1,0 +1,6 @@
+{# The tutor gave no question: late or not valid (SPEC §7.1). "Try again" asks for the next question again. #}
+<div class="bubble tutor retry" role="status">
+  <p>The tutor could not write a question now.</p>
+  <button type="button" class="pill" hx-post="/next" hx-target="closest .retry" hx-swap="outerHTML"
+          hx-disable="this">Try again</button>
+</div>

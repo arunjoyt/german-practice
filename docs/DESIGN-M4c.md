@@ -1,6 +1,6 @@
 # German Practice: M4c Technical Design (Simpler practice)
 
-Status: Accepted v0.3 (2026-12-19)
+Status: Implemented v0.3 (2026-12-20). M4c is merged and tagged `m4c`. This document does not change. `ARCHITECTURE.md` describes the system as it is now.
 
 This document describes the changes that M4c makes. `ARCHITECTURE.md` describes the system as it is now. `SPEC.md` (v1.29) describes what the product does. If this document and `SPEC.md` do not agree, `SPEC.md` is correct.
 

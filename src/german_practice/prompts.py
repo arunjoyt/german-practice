@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-CALLS = ("check", "question", "why")
+CALLS = ("check", "question")
 
 
 @dataclass(frozen=True)

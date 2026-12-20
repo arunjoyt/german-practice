@@ -64,10 +64,9 @@ If no learner has this ID, the app makes a learner with this ID.
 |---|---|
 | Your answer | The tutor checks the answer. |
 | `?` | You do not know the answer. The tutor shows it. |
-| `why` | After the feedback, the tutor gives a longer reason. |
 | `q` | Quit. The app prints the median time of each kind of AI call. |
 
-After each AI call, the app prints a line in square brackets. This line shows the call kind, the time in ms, the outcome, the token counts, and the tool calls.
+After each AI call, the app prints a line in square brackets. This line shows the call kind, the time in ms, the outcome, and the token counts. If the tutor gives no question, the app asks you to press Enter to try again.
 
 ## Set up Google sign-in
 
@@ -125,6 +124,8 @@ The stub server shows the chat page with a stub tutor. The stub tutor makes no A
 
 To use a different port, add `--port <port>`.
 
+To see "Try again", add `--fail-every <n>`: each n-th question call fails, for example `--fail-every 3`.
+
 To check the daily limits, add `--question-limit <number>`, for example `--question-limit 3`. The daily cost limit is then $1, or the value of `--cost-limit <US dollars>`. The stub tutor makes no AI call records, so its cost is 0.
 
 The stub server needs no Google client. "Continue with Google" signs in at once, with no call to Google.
@@ -137,7 +138,6 @@ Each AI call has its own model setting in `.env`:
 
 - `CHECK_MODEL` checks the answer.
 - `QUESTION_MODEL` makes the next question.
-- `WHY_MODEL` gives the longer reason.
 
 Write each value as `provider:model`, for example `openai:gpt-5`. The default is `anthropic:claude-haiku-5-5`.
 
@@ -214,28 +214,17 @@ Docker makes the `german_practice_eval` database only when it creates the `pgdat
 docker compose exec db createdb -U german german_practice_eval
 ```
 
-The run writes its files to `evals/results/<run-id>/`: `report.md`, `run.json`, `turns.jsonl`, `ai_calls.jsonl`, `scores.jsonl`, and `judges.jsonl`. The command shows the path of the report and the link to the experiment. If a scenario or a judge call fails, the command exits with code 1.
+The run writes its files to `evals/results/<run-id>/`: `report.md`, `run.json`, `turns.jsonl`, `ai_calls.jsonl`, and `scores.jsonl`. The command shows the path of the report and the link to the experiment. If a scenario fails, the command exits with code 1.
 
-### The suites
+### The suite
 
-| Suite | Scenarios | Repetitions | Estimate | Use |
-|---|---|---|---|---|
-| `scripted` (the default) | The scripted scenarios | 1 | about $0.17 and 8 minutes | The report on each pull request, and the baseline after each merge |
-| `ai` | The three `ai_*` scenarios with AI learners | 3 | about $0.80 and 16 minutes | Manual runs and the weekly baseline |
+The `scripted` suite plays 4 scripted learners, each for 30 turns, one time (DESIGN-M4c §2.7). A scripted learner makes no AI call. When the tutor gives no question, the learner taps "Try again", up to 5 times. Each answer that a persona makes wrong is "I don't know".
 
-The first `ai` run measures its estimate (DESIGN-M2b §2.9).
-
-```sh
-uv run --env-file .env python -m evals run --suite ai
-```
-
-The AI learner model is the `model` in `evals/learner.toml`. `LEARNER_MODEL` overrides it. Write it as `provider:model`. Before any AI call, the command stops if the model has no known provider, or if the provider key is not set. The AI learner calls write no `ai_calls` rows. Each turn row in `turns.jsonl` has a `learner_call` with the model, the tokens, and the latency. The report shows their cost on a separate line.
+The estimate of $0.17 and 8 minutes is for the M4b suite. The first M4c run measures the new estimate.
 
 If LangSmith is not available, the run stops before it makes an AI call.
 
-The duplicate topics judge scores the topic labels of each learner (DESIGN-M2b §2). The judge model is the `model` in `evals/judge.toml`, and the command stops before any AI call if its provider key is not set. Before the first AI call, the run gets the state of the judge from the newest `judge-check duplicate_topics --split test` with the same judge key. With no such check, the state is `not tested`. If a judge call fails, the metric of that scenario shows "no data", and the run does not become a baseline.
-
-The report shows the metrics, the counts, the cost, and the latency of the tutor calls (DESIGN-M2a §7). The judge metric shows the state of the judge, and the judge calls have their own cost line. The cost comes from the prices in `config/prices.toml`. If a model has no price there, the report shows "no price". When the provider changes its prices, update the file and its date.
+The report shows the share of questions that are not valid, the share of question calls with no question, the cost of each turn, and the latency of the tutor calls (DESIGN-M4c §2.7). The values have no target. The cost comes from the prices in `config/prices.toml`. If a model has no price there, the report shows "no price". When the provider changes its prices, update the file and its date.
 
 To make the report again after a change to the metrics or the prices, run the `report` command on the run folder. This command makes no AI call and does not use LangSmith:
 
@@ -245,16 +234,9 @@ uv run python -m evals report evals/results/<run-id>
 
 ## Check the judges
 
-Each judge has a labeled set in `evals/labels/<judge>.yaml`, with a `dev` split and a `test` split (DESIGN-M2a §5.1). The judges are `lesson`, `tool_call`, and `duplicate_topics`.
+Each judge has a labeled set in `evals/labels/<judge>.yaml`, with a `dev` split and a `test` split (DESIGN-M2a §5.1). M4c removed the `lesson`, `tool_call`, and `duplicate_topics` judges (DESIGN-M4c §2.7). Now there are no judges, and `judge-check` makes no AI call. M2b adds the question judges.
 
-1. Add items from the runs in `evals/results/` to a labeled set. This command makes no AI call:
-
-   ```sh
-   uv run --env-file .env python -m evals candidates lesson
-   ```
-
-   The `tool_call` judge reads the traces of the runs from LangSmith. The other judges use only the run folders.
-
+1. Add items to a labeled set by hand.
 2. Fill in each `label` field. The top of each file has the rules. Do not change `split`.
 3. Compare the judges with the labels of the `dev` split:
 
@@ -262,7 +244,7 @@ Each judge has a labeled set in `evals/labels/<judge>.yaml`, with a `dev` split 
    uv run --env-file .env python -m evals judge-check
    ```
 
-   To check one judge, give its name, for example `judge-check lesson`. The command makes one AI call for each labeled item. Items with a `null` label are not used, so a set with no labels makes no AI call.
+   To check one judge, give its name. The command makes one AI call for each labeled item. Items with a `null` label are not used, so a set with no labels makes no AI call.
 
 4. Change a judge prompt only with the `dev` split. When the prompt is finished, measure it on the `test` split:
 
@@ -272,7 +254,7 @@ Each judge has a labeled set in `evals/labels/<judge>.yaml`, with a `dev` split 
 
 `judge-check` copies each labeled set to the LangSmith dataset `german-practice-judge-<judge>`, and records an experiment for each judge. It shows the agreement, its 95% interval, and each item where the judge and the label do not agree. On the `test` split, it also shows the state of the judge: `tested`, `tested, small set`, or `not tested`.
 
-The report shows each failed judge call with the disagreements. For the `lesson` and `tool_call` judges, a failed call counts as a disagreement. The `duplicate_topics` agreement does not use a failed list. A `test` check with a failed call has the state `not tested`. Run the check again. It writes `report.md` and `items.jsonl` to `evals/results/judge-<time>-<judge>-<split>/`.
+The report shows each failed judge call with the disagreements. A failed call counts as a disagreement. A `test` check with a failed call has the state `not tested`. Run the check again. It writes `report.md` and `items.jsonl` to `evals/results/judge-<time>-<judge>-<split>/`.
 
 The judge model is the `model` in `evals/judge.toml`. `JUDGE_MODEL` overrides it. Write it as `provider:model`, with the provider `anthropic`, `openai`, or `google_genai`. Before it reads the labels, the command stops if the model has no provider, if the provider is not one of these, or if the provider key or `LANGSMITH_API_KEY` is not set.
 
@@ -282,14 +264,14 @@ Before it makes an AI call, the command checks the labeled items. It stops and s
 
 - No `id`, or an `id` that another item also has.
 - A `split` that is not `dev` or `test`.
-- An `item` with a missing or wrong field, for example `difficulty: a1`.
-- A `duplicate_topics` group with only one label, with a label that is not in `item.labels`, or with a label that is also in another group.
+- An `item` with a missing or wrong field.
+- A `label` value of the wrong type.
 
 ## Post the eval report
 
-CI does not run the evals. It makes no AI call and has no API keys. On a pull request that changes a watched path, the `evals` check passes only when the pull request has a `scripted` report for its head commit (DESIGN-M2a §9, DESIGN-M2b §2.9). An `ai` report does not count. A report from before DESIGN-M2b has `suite=ci` and does not count. Run the `scripted` suite and post again.
+CI does not run the evals. It makes no AI call and has no API keys. On a pull request that changes a watched path, the `evals` check passes only when the pull request has a `scripted` report for its head commit (DESIGN-M2a §9, DESIGN-M2b §2.9). An `ai` report from before M4c does not count. A report from before DESIGN-M2b has `suite=ci` and does not count. Run the `scripted` suite and post again.
 
-The watched paths are `prompts/`, `config/`, `src/german_practice/`, `evals/`, `data/`, `migrations/`, and `uv.lock`. The code key is a hash of their contents in a commit. `evals run` writes the code key to `run.json` and to the top of `report.md`.
+The watched paths are `prompts/`, `config/`, `src/german_practice/`, `evals/`, `migrations/`, and `uv.lock`. The code key is a hash of their contents in a commit. `evals run` writes the code key to `run.json` and to the top of `report.md`.
 
 1. Commit all changes in the watched paths. If a watched path has uncommitted changes, the report has no code key and cannot pass the check.
 2. Push the branch and open the pull request.
@@ -343,7 +325,7 @@ After each merge that changes a watched path, make a `scripted` baseline:
    uv run python -m evals post evals/results/<run-id>
    ```
 
-Each week, run the `ai` suite with `--baseline` and post it. Then check each judge whose prompt, model, settings, or labels changed since its last baseline:
+Check each judge whose prompt, model, settings, or labels changed since its last baseline:
 
 ```sh
 uv run --env-file .env python -m evals judge-check --split test --baseline
@@ -398,7 +380,7 @@ The container reads all settings from environment variables. It reads no `.env` 
 |---|---|---|
 | `DATABASE_URL` | Yes | The PostgreSQL URL. |
 | `ANTHROPIC_API_KEY` | Yes, for the default models | The API key of each model provider in use: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_API_KEY`. |
-| `CHECK_MODEL`, `QUESTION_MODEL`, `WHY_MODEL` | No | The model of each AI call, as `provider:model`. The default is `anthropic:claude-haiku-5-5`. |
+| `CHECK_MODEL`, `QUESTION_MODEL` | No | The model of each AI call, as `provider:model`. The default is `anthropic:claude-haiku-5-5`. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Yes | The Google OAuth client. |
 | `SESSION_KEY` | Yes | The key that signs the sign-in cookie. |
 | `SECURE_COOKIE` | Yes, behind HTTPS | `true`: the browser sends the sign-in cookie over HTTPS only. The default is `false`. If the server listens on an address other than `127.0.0.1` and the value is not `true`, the server shows a warning when it starts. |
@@ -481,6 +463,8 @@ A release is a container image that CI tests and publishes (ADR 0015). The `rele
 
 3. Look at the result: `gh run list --workflow release`.
 
+The first release with M4c deletes all turns one time, with migration `005_simpler_practice.sql` (DESIGN-M4c §2.6). The learners and their accounts stay. The `ai_calls` rows stay, with no turn. Tell the test learners before you release it.
+
 The workflow stops with no image if:
 
 - The tagged commit is not on `main`.
@@ -550,7 +534,7 @@ docker compose exec db psql -U german -d german_practice -c "CREATE DATABASE ger
 
 ### An AI call fails
 
-The app prints the cause of each failed call in square brackets. When a call fails, the app shows a safe question or an unchecked answer, so the session continues.
+The app prints the cause of each failed call in square brackets. When the check call fails, the answer stays unchecked, so the session continues. When the question call fails, the app shows "Try again".
 
 - If the cause is a 401 error, check the API key.
 - If the cause is a timeout, check your network. You can also increase `timeout` in `config/models.toml`.

@@ -2,11 +2,11 @@
 
 [![tests](https://github.com/arunjoyt/german-practice/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/arunjoyt/german-practice/actions/workflows/tests.yml)
 
-German Practice is an AI tutor for German learners at levels A1 to B2. The tutor asks one short question at a time, checks the answer, and chooses the next question from the learner's history.
+German Practice is an AI tutor for German learners at level A1. The tutor asks one short gap question at a time, checks the answer, and brings back the questions that the learner got wrong.
 
-- **Tutor:** an AI agent writes each question from the recent turns and the open mistake topics. The code checks each question, and a safe question replaces a question that is not valid.
+- **Tutor:** an AI call writes each new question: an A1 sentence with one gap and its English meaning. The code checks each question. Fixed rules in the code bring back a wrong question, with no AI call.
 - **Chat page:** a web page with Google sign-in, and a CLI.
-- **Eval harness:** simulated learners play through the tutor. The report shows the code metrics, the cost, and the latency, and compares the run with a baseline. AI judges are checked against labeled sets.
+- **Eval harness:** scripted learners play through the tutor. The report shows the share of questions that are not valid, the cost, and the latency, and compares the run with a baseline.
 - **Observability:** each AI call writes a row with the model, the prompt version, the tokens, the latency, and the outcome. It also writes a LangSmith trace.
 
 Stack: Python 3.12, FastAPI, LangChain, Anthropic (default model provider), PostgreSQL, LangSmith, and GitHub Actions.
@@ -15,7 +15,7 @@ Stack: Python 3.12, FastAPI, LangChain, Anthropic (default model provider), Post
 
 ## Status
 
-This project is a work in progress. The tutor works as a chat page on a server for a small group of test learners, and as a CLI on the developer's computer. M2b waits for a German teacher. The next milestone is M5.
+This project is a work in progress. The tutor works as a chat page on a server for a small group of test learners, and as a CLI on the developer's computer. M2b waits for a German teacher.
 
 | Milestone | Status | What it adds |
 |---|---|---|
@@ -25,6 +25,7 @@ This project is a work in progress. The tutor works as a chat page on a server f
 | M3, Chat page | Done: tag `m3` (2026-12-11) ([DESIGN-M3](docs/DESIGN-M3.md)) | A chat page for one test user. |
 | M4, Sign-in | Done: tag `m4` (2026-12-11) ([DESIGN-M4](docs/DESIGN-M4.md)) | Google sign-in on the chat page. |
 | M4b, Test launch | Done: tag `m4b` (2026-12-15) ([DESIGN-M4b](docs/DESIGN-M4b.md)) | The app on a server for a small group of test learners, with a daily question limit, a daily cost limit, and the privacy note. |
+| M4c, Simpler practice | Done: tag `m4c` (2026-12-20) ([DESIGN-M4c](docs/DESIGN-M4c.md)) | Only A1 gap questions. Wrong questions come back by fixed rules. "Try again" when the tutor gives no question. |
 | M5 and M6 | Not started | Accounts, and a beta with 50 test learners. |
 
 ## Quick start
@@ -39,25 +40,25 @@ The chat page also needs a Google OAuth client. To see the chat page with no Goo
 
 ## What works now
 
-### Tutor (M1)
+### Tutor (M1, M4c)
 
-- The tutor asks one question at a time and checks the answer. An exact match needs no AI call.
-- An AI call writes the next question from the last 10 turns and the open mistake topics. It can call a tool to search older history.
-- The code checks each question from the AI. If a question is not valid or is late, the tutor shows a safe question from the history or the starter set.
+- The tutor asks one A1 gap question at a time, with the English meaning of the sentence, and checks the answer. An exact match needs no AI call.
+- An AI call writes each new question. The call gets no history.
+- The code checks each question from the AI. If a question is not valid or is late, the page shows "Try again".
+- A wrong question comes back 3 turns later, and an open mistake comes back every 5th question. These rules need no AI call.
 - If the check call fails, the answer is "unchecked", not wrong.
 - A setting selects the model for each AI call. Anthropic is the default. OpenAI and Google are optional installs.
 
-### Eval harness (M2a)
+### Eval harness (M2a, M4c)
 
-- `python -m evals run` plays scripted and AI learners through the tutor, and writes a report with the code metrics, the cost, and the latency.
+- `python -m evals run` plays scripted learners through the tutor, and writes a report with the share of questions that are not valid, the cost, and the latency.
 - Each run is a LangSmith experiment. A run can be a baseline, and the report compares a run with its baseline.
 - On a pull request, CI checks that the eval report is for the current code. The check does not block a merge.
-- `python -m evals judge-check` compares each AI judge with its labeled set. The judges do not score the turns of a run yet.
+- `python -m evals judge-check` compares AI judges with labeled sets. M4c removed the old judges. M2b adds new judges.
 
 ### Chat page (M3)
 
-- The page shows the question card, the umlaut buttons, "I don't know", the feedback, and "why?".
-- After every 10 answers, the feedback shows a milestone, for example "8 of 10 correct! 🎉".
+- The page shows the question card, the umlaut buttons, "I don't know", and the feedback. A wrong answer shows "Correct answer:" and a reason.
 - The page opens with the newest 20 answered turns. It loads older turns when the learner scrolls to the top.
 - Two requests at the same time, for example a double tap on "send", save one answer.
 
@@ -70,19 +71,20 @@ The chat page also needs a Google OAuth client. To see the chat page with no Goo
 ### Test launch (M4b)
 
 - The app runs as one container with PostgreSQL. A `v*` tag makes CI test and publish the container image. The repository names no host.
-- Each learner can answer a fixed number of questions a day. When the AI cost of the day reaches a limit, practice stops until the next day. The page shows when the learner can continue.
+- Each learner can answer a fixed number of questions a day. When the AI cost of the day reaches a limit, or a learner has too many failed question calls, practice stops until the next day. The page shows when the learner can continue.
 - The Sign in page shows the privacy note.
 - The chat page shows the learner ID under "Your ID", for problem reports and deletion requests.
 
 ### Known problems
 
-- The tutor makes the questions harder too slowly: one metric is below its target (see [Eval results](#eval-results)).
-- About 15% of the questions from the AI are not valid on the first try. The tutor then asks the AI again, or shows a safe question.
+- Some questions from the AI are not valid. The learner then taps "Try again". The `scripted` report measures the share.
 - Open bugs, for example [#9](https://github.com/arunjoyt/german-practice/issues/9) and [#11](https://github.com/arunjoyt/german-practice/issues/11).
 
 Each fix gets a measured before and after against the baselines ([ADR 0008](docs/adr/0008-tutor-changes-after-the-harness.md)).
 
 ## Eval results
+
+These results are for the M4b code, before M4c. M4c removed most of these metrics. The results of the M4c code come with its `scripted` baseline.
 
 The baselines on `main` at commit `4e9eb42` (2026-12-15). The tutor uses `claude-haiku-5-5` for all its AI calls.
 
@@ -114,9 +116,9 @@ The full reports are on the `eval-results` branch: [`scripted`](https://github.c
 1. [docs/adr/](docs/adr/): the main decisions and their reasons.
 2. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the modules, the AI calls, and the data model.
 3. [`src/german_practice/practice.py`](src/german_practice/practice.py): the entry point for each turn.
-4. [`src/german_practice/llm.py`](src/german_practice/llm.py): the models and the question agent. LangChain code is only in this module, `tools.py`, and `usage.py` ([ADR 0011](docs/adr/0011-langchain-only-in-three-modules.md)).
+4. [`src/german_practice/llm.py`](src/german_practice/llm.py): the models and the AI calls. LangChain code is only in this module and `usage.py` ([ADR 0011](docs/adr/0011-langchain-only-in-three-modules.md)).
 5. [docs/DESIGN-M2a.md](docs/DESIGN-M2a.md): the design of the eval harness.
-6. [docs/DESIGN-M4b.md](docs/DESIGN-M4b.md): the design of the newest milestone, the test launch.
+6. [docs/DESIGN-M4c.md](docs/DESIGN-M4c.md): the design of the newest milestone, simpler practice.
 
 ## Documents
 

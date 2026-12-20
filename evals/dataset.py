@@ -2,13 +2,13 @@
 
 from langsmith import Client
 
-from evals.scenarios import Scenario
+from evals.scenarios import SPLIT, Scenario
 
 DATASET = "german-practice-scenarios"
 
 
 def sync_dataset(client: Client, scenarios: list[Scenario]) -> None:
-    wanted = {s.id: {"inputs": s.model_dump(mode="json"), "split": s.kind} for s in scenarios}
+    wanted = {s.id: {"inputs": s.model_dump(mode="json"), "split": SPLIT} for s in scenarios}
     sync_examples(client, DATASET, "The scenarios of evals/scenarios.yaml. Edit them in git.", "scenario", wanted)
 
 

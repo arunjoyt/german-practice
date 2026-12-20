@@ -6,6 +6,6 @@
 {% for h in history %}
 <article class="turn past">
   {% with card = h.question %}{% include "_question.html" %}{% endwith %}
-  {% with fb = h.feedback, why = h.why %}{% include "_feedback.html" %}{% endwith %}
+  {% with fb = h.feedback %}{% include "_feedback.html" %}{% endwith %}
 </article>
 {% endfor %}

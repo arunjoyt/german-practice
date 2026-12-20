@@ -1,6 +1,6 @@
 # German Practice: Architecture
 
-Current as of: M4b (tag `m4b`, 2026-12-15)
+Current as of: M4c (tag `m4c`, 2026-12-20)
 
 This document describes the system as it is now. `SPEC.md` describes what the product does. The design documents describe the changes of each milestone, and the ADRs in `adr/` record the reasons for the main decisions. If this document and the code do not agree, the code is correct and this document has an error.
 
@@ -15,7 +15,7 @@ How to keep this document current:
 
 ## 1. Overview
 
-German Practice is an AI tutor for German learners at levels A1 to B2. The tutor asks one short question at a time, checks the answer, and chooses the next question from the learner's history.
+German Practice is an AI tutor for German learners at level A1. Each question is an A1 sentence with one gap. The tutor writes new questions and checks the answers. A question with a wrong answer comes back by fixed rules, with no AI call (`DESIGN-M4c.md` §2.2).
 
 The system now is a Python package with a chat page, a CLI, a Postgres database, and AI calls through LangChain. The chat page is a web server, on the developer's computer or in a container on a host (section 3.4). A learner signs in with Google (section 3.2). Daily limits cap the AI cost (section 3.3).
 
@@ -26,37 +26,33 @@ browser (htmx) ──> web (FastAPI, Jinja2) ──┐
 cli.py, evals ────────────────────────────┴──> open_practice (app.py) ──> App: Practice, Records
 
 Practice (practice.py) ──> Tutor (tutor.py) ──> llm.py ──> model provider
-       │                        │
-       │                        └──> tools.py ──┐
-       └──> match, checks, SafePicker, mistakes ┴──> db.py ──> Postgres
+       │
+       └──> match, mistakes, limits ──> db.py ──> Postgres
 ```
 
-- `open_practice` is the composition root. It builds `Database`, `LLM`, `Tutor`, `SafePicker`, and the limits, and gives them to `Practice`. A client gets `App` and does not use `Database`.
-- `Practice` declares the tutor interface that it uses (`TutorProtocol`) and does not import `tutor.py`. The `Practice` tests use plain stubs for the tutor and the safe picker.
-- `domain.py` holds the plain data types that `db.py`, `llm.py`, and `tools.py` share (`AICallRecord`, `TopicStat`). It imports nothing from the project, so `llm.py` does not import `db.py`.
-- LangChain code is only in `llm.py`, `tools.py`, and `usage.py` (ADR 0011).
+- `open_practice` is the composition root. It builds `Database`, `LLM`, `Tutor`, and the limits, and gives them to `Practice`. A client gets `App` and does not use `Database`.
+- `Practice` declares the tutor interface that it uses (`TutorProtocol`) and does not import `tutor.py`. The `Practice` tests use a plain stub for the tutor.
+- `domain.py` holds `AICallRecord`, the plain data type that `db.py` and `llm.py` share. It imports nothing from the project, so `llm.py` does not import `db.py`.
+- LangChain code is only in `llm.py` and `usage.py`. The rule of ADR 0011 still holds for these two modules.
 
 ## 2. Modules
 
 | Module | Does | Details |
 |---|---|---|
 | `app.py` | `open_practice` loads the settings, starts the database, and returns `App` (`practice`, `records`). Each client starts here. Only the web server asks for the daily limits. | Issue #69, `DESIGN-M4b.md` §2.3 |
-| `practice.py` | The learner interface: `create_learner`, `google_learner`, `learner_exists`, `database_ok`, `open_app`, `submit_answer`, `next_question`, `give_up`, `ask_why`, `get_history`. `ask_why` raises `TutorUnavailable` when the why call fails. A feedback has a milestone after every 10 answers. | `DESIGN-M1.md` §13, §18.2 |
+| `practice.py` | The learner interface: `create_learner`, `google_learner`, `learner_exists`, `database_ok`, `open_app`, `submit_answer`, `next_question`, `give_up`, `get_history`. `next_question` raises `TutorUnavailable` when the tutor gives no question. | `DESIGN-M1.md` §13, `DESIGN-M4c.md` §2.2 |
 | `records.py` | `Records`: read access to the saved turns and AI calls (`turn`, `last_turns`, `ai_calls`), for the CLI, the evals, and the tests. A turn here includes its accepted answers. | Issue #69 |
-| `tutor.py` | The three AI calls: check, question, why. | `DESIGN-M1.md` §4 |
-| `llm.py` | Models, the question agent, `ai_calls` records. With `tools.py` and `usage.py`, the only LangChain code. | `DESIGN-M1.md` §3, ADR 0011 |
+| `tutor.py` | The two AI calls: check and question. The question call gets a random theme and no turns of the learner. | `DESIGN-M1.md` §4, `DESIGN-M4c.md` §2.3 |
+| `llm.py` | Models, the two calls, `ai_calls` records. With `usage.py`, the only LangChain code. | `DESIGN-M1.md` §3, ADR 0011 |
 | `usage.py` | Counts the tokens of each model call, also when a call fails. | `DESIGN-M1.md` §3.4 |
-| `tools.py` | `search_turn_log` and `list_topics`, for the question call. | `DESIGN-M1.md` §6 |
 | `match.py` | Exact match of an answer with the accepted answers. | `DESIGN-M1.md` §7 |
-| `checks.py` | Checks each question from the tutor before the app uses it. | `DESIGN-M1.md` §8 |
-| `safe.py` | Finds a safe question when the tutor question is late or not valid. | `DESIGN-M1.md` §9 |
-| `limits.py` | `Limits`: the daily question limit and the daily cost limit (section 3.3). `NoLimits` for the CLI and the evals. | `DESIGN-M4b.md` §2.3 |
+| `checks.py` | Checks each question from the tutor before the app uses it. | `DESIGN-M1.md` §8, `DESIGN-M4c.md` §2.3 |
+| `limits.py` | `Limits`: the daily question limit, the daily cost limit, and the cap on failed question calls (section 3.3). `NoLimits` for the CLI and the evals. | `DESIGN-M4b.md` §2.3 |
 | `prices.py` | The model prices from `config/prices.toml`, for the daily cost limit and the eval cost. | `DESIGN-M2a.md` §7 |
-| `mistakes.py` | Finds the mistake topics before each question call. | `DESIGN-M1.md` §4.3 |
-| `starter.py` | Loads and checks `data/starter_questions.yaml`. | `DESIGN-M1.md` §12 |
-| `turns.py` | Turn records and the turn format for the model. | `DESIGN-M1.md` §6.3 |
+| `mistakes.py` | The mistake rules: which mistake question comes next. No AI call. | `DESIGN-M4c.md` §2.2 |
+| `turns.py` | Turn records, and the draft of a new turn: a tutor question or a mistake question. | `DESIGN-M1.md` §5.2, `DESIGN-M4c.md` §4 |
 | `db.py` | The connection pool, all SQL, and the migration runner. | ADR 0003 |
-| `domain.py` | `AICallRecord` and `TopicStat`. Imports nothing from the project. | Issue #69 |
+| `domain.py` | `AICallRecord`. Imports nothing from the project. | Issue #69 |
 | `config.py`, `prompts.py`, `schemas.py` | Settings, prompt loader, Pydantic schemas. | `DESIGN-M1.md` §3.1, §10, §11 |
 | `cli.py` | Plays turns in the terminal and shows the latency of each AI call. | `DESIGN-M1.md` §14 |
 | `web/` | The chat page (section 3.1) and sign-in (section 3.2). `server.py` builds the FastAPI app and starts it. `routes.py` has the routes, the health check route, and the error pages. `signin.py` has the Sign in page, the Google callback, and log out. `google.py` wraps Authlib. `templates/` and `static/` have the HTML, the CSS, and the pinned htmx file. | `DESIGN-M3.md` §2, `DESIGN-M4.md` §2, `DESIGN-M4b.md` §2, ADR 0012, ADR 0013 |
@@ -65,11 +61,11 @@ Practice (practice.py) ──> Tutor (tutor.py) ──> llm.py ──> model pro
 
 1. `submit_answer` compares the answer with the accepted answers. If it matches, the result is correct, with no AI call.
 2. If it does not match, the check call decides. If the check call fails, the answer stays unchecked.
-3. `next_question` runs the question call. The call gets the last 10 turns, the mistake topics, and the topic labels. It can use one tool.
-4. The code checks the question. If it is not valid, or the call is late, the app uses a safe question.
-5. The app saves the question as a new open turn.
+3. `next_question` applies the mistake rules. If a mistake question is due, the app makes a new turn with the same question, with no AI call. The new turn refers to the first turn of the question.
+4. Else the question call writes a new question, and the code checks it.
+5. The app saves the question as a new open turn. If the call is late or the question is not valid, the app saves no turn and raises `TutorUnavailable`. The app does not ask the tutor again by itself.
 
-`DESIGN-M1.md` §4.1 has the full flow, with "I don't know" and "why?".
+"I don't know" records a wrong answer with no AI call, and shows the first accepted answer. `DESIGN-M4c.md` §2 has the full flow.
 
 Two requests for the same learner at the same time give one result. An answer saves only on an open turn: a second send gets the saved feedback. A new turn locks the learner row: a second request gets the open turn (`DESIGN-M3.md` §2.5).
 
@@ -83,15 +79,15 @@ Each route gets the learner from one function and calls one `Practice` method. O
 | `GET /history?before_seq=<n>` | `get_history` |
 | `POST /turns/{turn_id}/answer` | `submit_answer` |
 | `POST /turns/{turn_id}/give-up` | `give_up` |
-| `POST /next` | `next_question` |
-| `POST /turns/{turn_id}/why` | `ask_why` |
+| `POST /next` | `next_question`, also for "Try again" |
 | `GET /health` | `database_ok`, with no sign-in |
 
 - The page asks for the feedback first and the next card after it, in two requests (`DESIGN-M3.md` §2.4).
-- The templates get only `QuestionCard`, `Feedback`, `WhyResult`, and `HistoryTurn`. The routes do not use `Records`.
+- The templates get only `QuestionCard`, `Feedback`, and `HistoryTurn`. The routes do not use `Records`.
 - Jinja2 escapes all text. On the developer's computer, the server listens on `127.0.0.1` only. The `--host` option sets another address for the container.
 - `page.html` has htmx and one short script. The script controls the scroll, shows a limit time in the browser's time zone, and copies the learner ID.
-- `NotFound` gives 404, `Rejected` gives 400, and a failed why call gives a message in place of the reason (`DESIGN-M3.md` §2.7).
+- `NotFound` gives 404 and `Rejected` gives 400 (`DESIGN-M3.md` §2.7). `TutorUnavailable` gives a short message and a "Try again" button. "Try again" asks for the next question as a new action (`DESIGN-M4c.md` §2.3).
+- Each feedback uses "Correct answer:" for the answer that it shows (issue #81).
 - `tests/stub_server.py` runs the page with no AI calls (`RUNBOOK.md`).
 
 ### 3.2 Sign-in
@@ -118,7 +114,8 @@ A request with a valid sign-in session is from a learner. All other requests are
 
 Only the web server uses the limits (`DESIGN-M4b.md` §2.3). The CLI and the evals use `NoLimits`.
 
-- Before an answer, "I don't know", and the next question, `Practice` checks the questions that the learner answered today and the AI cost of today for all learners. Before "why?", it checks the cost and a cap of 3 why calls for each turn. A day starts at 00:00 UTC.
+- Before an answer, "I don't know", and the next question, `Practice` checks the questions that the learner answered today, the failed question calls of the learner today, and the AI cost of today for all learners. A day starts at 00:00 UTC.
+- The cap on failed question calls is 20. A failed question call saves no turn, so the daily question limit does not count it (`DESIGN-M4c.md` §2.5).
 - The cost comes from the `ai_calls` token counts and `config/prices.toml`.
 - At a limit, `LimitReached` stops practice with no AI call, and the page shows when the learner can continue.
 - The web server stops if `DAILY_QUESTION_LIMIT` or `DAILY_COST_LIMIT_USD` is not set, or if a model in use has no price.
@@ -135,30 +132,29 @@ The app runs as one container with PostgreSQL on a host that the operator choose
 | Call | Tools | Time limit | Prompt |
 |---|---|---|---|
 | Check | None | 6 s | `prompts/check.md` |
-| Question | `search_turn_log`, `list_topics`, max 1 call | 10 s | `prompts/question.md` |
-| Why | None | 10 s | `prompts/why.md` |
+| Question | None | 10 s | `prompts/question.md` |
 
 - `config/models.toml` and the `*_MODEL` variables set the model of each call. A provider change needs no code change (`DESIGN-M1.md` §3.1).
 - Each call sets its structured output method explicitly (ADR 0004).
 - The prompts are in git only (ADR 0005).
 - Each call writes one `ai_calls` row, also when it fails.
-- A question on the same topic as the previous turn, after an answer that was not wrong, is still valid. The question call records the outcome `ok_repeated_topic` (`DESIGN-M2a.md` §11).
+- The question call gets only a theme. It gets no turns of the learner, so it gets no learner answers (`DESIGN-M4c.md` §2.3).
 - Each call sends trace metadata to LangSmith. The traces of one learner are one thread (`DESIGN-M1.md` §3.3).
 
 ## 5. Data model
 
-The turn log is the only record of a learner (ADR 0002). There is no topic table and no score table.
+The turn log is the only record of a learner (ADR 0002). There is no topic table and no score table. The mistake rules read only the turn log.
 
 | Table | One row is | Details |
 |---|---|---|
 | `learners` | One learner: an ID, and `google_sub`, the Google account ID of a learner who signs in on the chat page. CLI and eval learners have no `google_sub`. | `DESIGN-M1.md` §5.1, `DESIGN-M4.md` §4 |
-| `turns` | One question, its answer, and the response. | `DESIGN-M1.md` §5.2 |
+| `turns` | One question, its answer, and the response. The source is `tutor` or `mistake`. A mistake turn refers to the first turn of its question (`origin_turn_id`). | `DESIGN-M1.md` §5.2, `DESIGN-M4c.md` §4 |
 | `ai_calls` | One AI call: model, prompt version, tokens, latency, outcome. | `DESIGN-M1.md` §5.3 |
 | `schema_migrations` | One applied migration file. | ADR 0003 |
 
-`ai_calls` also records the tool calls that the model asked for (`tools`, with no tool results) and the model ID from the provider response (`provider_model`).
+`ai_calls` also records the model ID from the provider response (`provider_model`). Old rows can have tool calls and why calls. New rows have none.
 
-Migrations: `001_init.sql`, `002_tool_calls.sql`, `003_google_sign_in.sql`, `004_daily_limits.sql` (indexes for the daily limits).
+Migrations: `001_init.sql`, `002_tool_calls.sql`, `003_google_sign_in.sql`, `004_daily_limits.sql` (indexes for the daily limits), `005_simpler_practice.sql` (deletes all turns once, drops the columns of the removed parts, adds `origin_turn_id`).
 
 ## 6. Rules that the code keeps
 
@@ -167,18 +163,17 @@ These rules hold in all modules. A change that breaks one needs a SPEC or ADR ch
 1. The code never records a wrong answer from a comparison. Only the check call or "I don't know" records a wrong answer.
 2. A failed check leaves the answer unchecked: not correct and not wrong.
 3. Each learner has a maximum of one open turn.
-4. A tool gets the learner ID from the context, never from the model.
-5. The question card never contains the accepted answers.
-6. The model sees the learner's answers as data in `learner_answer`, never as instructions.
-7. A safe question is never free write.
-8. The chat page gets the learner ID only from the signed session cookie, never from the request data.
-9. On the web server, each action that can cause an AI call checks the daily limits first.
+4. The question card never contains the accepted answers.
+5. The model sees the learner's answers as data in `learner_answer`, never as instructions. The question call gets no learner answers.
+6. A mistake question comes back by the mistake rules, never by an AI call.
+7. The chat page gets the learner ID only from the signed session cookie, never from the request data.
+8. On the web server, each action that can cause an AI call checks the daily limits first.
 
 ## 7. External services
 
 | Service | Use | If it is not available |
 |---|---|---|
-| Model provider (Anthropic now) | The three AI calls | The call fails. The app uses an unchecked answer or a safe question. |
+| Model provider (Anthropic now) | The two AI calls | The call fails. The answer stays unchecked, or the chat shows "Try again". |
 | LangSmith | Traces. For the evals: the datasets and the experiments. | The app works with no traces. An eval run stops. |
 | Postgres 16 | All data | The app does not start. |
 | Google sign-in | Sign-in on the chat page | The Sign in page shows "Sign-in did not work. Try again." A learner with a valid session can still practice. |
@@ -189,35 +184,33 @@ The LangSmith traces contain learner answers. The operator sets their retention 
 
 ## 8. Eval harness
 
-The `evals` package tests the tutor with simulated learners, for evaluations 5 to 9 (`DESIGN-M2a.md`). The app never imports it.
+The `evals` package plays scripted learners through `Practice` and reports the share of questions that are not valid, the AI cost, and the latency (`DESIGN-M4c.md` §2.7). The app never imports it.
 
 ```
 python -m evals run ──> aevaluate (LangSmith) ──> runner.py ──> Practice ──> eval database
         │                                              │
-        └──> metrics, counts, cost ──> report.md and raw results ──> evals post ──> PR comment, eval-results branch
+        └──> metrics, cost ──> report.md and raw results ──> evals post ──> PR comment, eval-results branch
 ```
 
 | Module | Does | Details |
 |---|---|---|
-| `runner.py`, `scenarios.py`, `seed.py` | Plays each scenario of a suite: a new learner, an optional seeded history, and its turns. | `DESIGN-M2a.md` §2, §3.3, §3.4 |
-| `learners.py`, `ai_learner.py` | Scripted learners (no AI call) and AI learners (`evals/learner.toml`). | `DESIGN-M2a.md` §3.1, §3.2 |
-| `metrics.py`, `counts.py`, `cost.py` | The code metrics of SPEC §11, the counts with no target, and the cost and latency. | `DESIGN-M2a.md` §4, §7 |
+| `runner.py`, `scenarios.py` | Plays each scenario of a suite: a new learner and its turns. | `DESIGN-M2a.md` §2, §3.4 |
+| `learners.py` | The personas and the scripted learners. A scripted learner makes no AI call. | `DESIGN-M2a.md` §3.1 |
+| `metrics.py`, `cost.py` | The share of questions that are not valid, and the cost and latency. No target and no block. | `DESIGN-M4c.md` §2.7 |
 | `report.py`, `results.py` | `report.md` and the raw results. `evals report` makes a report again with no AI call. | `DESIGN-M2a.md` §7 |
 | `baseline.py` | Marks a run as a baseline, finds the baseline of a run, and compares. | `DESIGN-M2a.md` §8, ADR 0007 |
 | `ci.py` | The code key and `evals post`. `evals.yml` runs it with no install and no secrets. | `DESIGN-M2a.md` §9, ADR 0010 |
-| `judges.py`, `judge_check.py`, `agreement.py`, `candidates.py` | The lesson, tool call, and duplicate topics judges (`evals/judge.toml`), and their agreement with the labeled sets. | `DESIGN-M2a.md` §5 |
-| `run_judges.py`, `duplicates.py` | The duplicate topics judge in a run, its test state, and the duplicate topics metric (evaluation 9). | `DESIGN-M2b.md` §2 |
+| `judges.py`, `judge_check.py`, `judge_report.py`, `agreement.py`, `labels.py` | The judge framework: the judge runner and the agreement check with a labeled set. It has no judges now. M2b adds the four question judges. | `DESIGN-M2a.md` §5, `DESIGN-M4c.md` §2.7 |
 
-- Suites: `scripted` plays the scripted scenarios one time. `ai` plays the AI scenarios three times. The `evals` check counts only a `scripted` report.
+- Suite: `scripted` plays the scripted scenarios one time. It is the only suite.
 - The runs use a separate database, `german_practice_eval`. Each scenario makes a new learner.
 - The inputs are in git. The results are LangSmith experiments, and the raw results are on the `eval-results` branch (ADR 0006, ADR 0009).
 - The developer runs the evals (ADR 0010). On a pull request that changes a watched path, `evals.yml` checks that a report comment has the code key of the head commit. The check does not block a merge.
-- The duplicate topics judge scores the topic labels of each learner in a run. The report shows its metric with the state of the judge from its newest `test` check. The lesson and tool call judges score only the labeled sets in `evals judge-check` (issues #60, #61).
 
 ## 9. Not built yet
 
 | Part | Milestone | Where |
 |---|---|---|
-| Teacher labels, blocking eval check | M2b | SPEC §13, issues #55 to #57 |
+| Teacher labels, the four question judges, blocking eval check | M2b | SPEC §13, issues #55 to #57 |
 | Settings page, display name, account deletion by the learner | M5 | SPEC §13, issues #21, #22 |
-| Safe questions at the daily cost limit, live checks, the alert for unusual use | M6 | SPEC §13, issue #24 |
+| Feedback quality, variety, and speed checks | M6 | SPEC §13 |

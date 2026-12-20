@@ -29,7 +29,6 @@ class Settings:
     database_url: str
     check: CallConfig
     question: CallConfig
-    why: CallConfig
     google_client_id: str = ""
     google_client_secret: str = field(default="", repr=False)
     session_key: str = field(default="", repr=False)
@@ -38,7 +37,6 @@ class Settings:
     daily_cost_limit_usd: float | None = None
     trace_retention_days: int | None = None  # the days in the privacy note (DESIGN-M4b §2.4)
     prompts_dir: Path = ROOT / "prompts"
-    starter_path: Path = ROOT / "data" / "starter_questions.yaml"
     prices_path: Path = PRICES_FILE
     migrations_dir: Path = ROOT / "migrations"
 
@@ -49,7 +47,6 @@ class Settings:
             database_url=os.environ.get("DATABASE_URL", DEFAULT_DB),
             check=_call("CHECK_MODEL", params.get("check", {})),
             question=_call("QUESTION_MODEL", params.get("question", {})),
-            why=_call("WHY_MODEL", params.get("why", {})),
             google_client_id=os.environ.get("GOOGLE_CLIENT_ID", ""),
             google_client_secret=os.environ.get("GOOGLE_CLIENT_SECRET", ""),
             session_key=os.environ.get("SESSION_KEY", ""),
@@ -61,12 +58,12 @@ class Settings:
 
     def missing_keys(self) -> list[str]:
         """The API key variables that the configured providers need and that are not set."""
-        providers = {c.model.split(":", 1)[0] for c in (self.check, self.question, self.why)}
+        providers = {c.model.split(":", 1)[0] for c in (self.check, self.question)}
         needed = {PROVIDER_KEYS[p] for p in providers if p in PROVIDER_KEYS}
         return sorted(k for k in needed if not os.environ.get(k))
 
     def require_keys(self) -> None:
-        """Stop if a key is not set. Without a key, every AI call fails and the app shows only safe questions."""
+        """Stop if a key is not set. Without a key, every AI call fails and the app shows only "Try again"."""
         if missing := self.missing_keys():
             raise SystemExit(f"Not set: {', '.join(missing)}. See .env.example.")
 
@@ -89,7 +86,7 @@ class Settings:
         if missing := [name for name, value in limits.items() if value is None]:
             raise SystemExit(f'Not set: {", ".join(missing)}. See docs/RUNBOOK.md, "Deploy".')
         prices = Prices.load(self.prices_path)
-        if unpriced := prices.missing([c.model for c in (self.check, self.question, self.why)]):
+        if unpriced := prices.missing([c.model for c in (self.check, self.question)]):
             raise SystemExit(f"No price in {self.prices_path.name}: {', '.join(unpriced)}.")
         return prices
 

@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 # The paths that evals.yml watches, in the order of the §9 table. Keep the two lists the same.
-WATCHED_PATHS = ("prompts", "config", "src/german_practice", "evals", "data", "migrations", "uv.lock")
+WATCHED_PATHS = ("prompts", "config", "src/german_practice", "evals", "migrations", "uv.lock")
 RESULTS_BRANCH = "eval-results"
 WORKFLOW = "evals.yml"
 TRUSTED_AUTHORS = {"OWNER", "COLLABORATOR"}  # GitHub author_association values (§9.2)

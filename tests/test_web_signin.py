@@ -4,8 +4,9 @@ from uuid import uuid4
 
 import pytest
 
+from german_practice.llm import QuestionOutput
 from german_practice.web.routes import LEARNER_KEY
-from tests.conftest import RETENTION_DAYS, add_open_turn, counts, session_cookie
+from tests.conftest import RETENTION_DAYS, add_open_turn, counts, question, session_cookie
 from tests.fake_google import CLIENT_ID, OTHER_KEY, FakeGoogle
 
 FRAGMENTS = [
@@ -13,7 +14,6 @@ FRAGMENTS = [
     ("POST", "/next"),
     ("POST", "/turns/1/answer"),
     ("POST", "/turns/1/give-up"),
-    ("POST", "/turns/1/why"),
 ]
 
 
@@ -141,15 +141,15 @@ async def test_start_asks_google_only_for_the_account_id(visitor):
     assert "redirect_uri=http%3A%2F%2Ftest%2Fsignin%2Fgoogle%2Fcallback" in location
 
 
-async def test_first_sign_in_makes_a_learner_with_a_starter_question(visitor, db):
-    c = visitor()
+async def test_first_sign_in_makes_a_learner_with_a_question_from_the_tutor(visitor, db):
+    c = visitor(question=[QuestionOutput(question=question(), call_id=uuid4())])
     r = await sign_in(c)
     assert r.status_code == 303 and r.headers["location"] == "/"
     [request] = c.google.token_requests
     assert request["code_verifier"] and request["redirect_uri"] == "http://test/signin/google/callback"
     page = await c.http.get("/")
     assert page.status_code == 200 and "Hallo!" in page.text and "Log out" in page.text
-    assert c.tutor.total_calls == 0  # the first question is a starter question
+    assert c.tutor.calls["question"] == 1  # SPEC §6.1: the tutor writes the first question
     [(_, account, turns)] = await google_learners(db)
     assert account == "stub-account" and turns == 1
 

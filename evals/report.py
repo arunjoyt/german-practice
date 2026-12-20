@@ -1,19 +1,17 @@
-"""report.md (DESIGN-M2a §7). The report reads only the raw results, so it can be made again for an old run."""
+"""report.md (DESIGN-M2a §7, DESIGN-M4c §2.7). The report reads only the raw results, so it can be made again for an
+old run. It shows the share of questions that are not valid, the AI cost, and the latency, with no target and no block.
+"""
 
 from pathlib import Path
 
 from evals.baseline import comparison_url
-from evals.cost import KindStats, kind_stats, learner_calls, total_cost
-from evals.counts import Counts
-from evals.duplicates import JUDGE, JUDGE_METRICS, removed_labels
-from evals.metrics import METRICS, Metric, Ratio, Summary, Transcript
+from evals.cost import kind_stats, total_cost
+from evals.metrics import QuestionCalls, Transcript, mistake_turns
 from evals.results import RowResult, RunInfo
 from german_practice.prices import Prices
 
 # The raw results of the baseline, from evals.baseline.load_baseline. None when they are not found.
 BaselineResults = tuple[RunInfo, list[RowResult]] | None
-ALL_METRICS = [*METRICS, *JUDGE_METRICS]
-JUDGE_NAMES = {JUDGE: "Duplicate topics judge"}
 
 
 def write_report(
@@ -31,13 +29,10 @@ def write_report(
 def report(info: RunInfo, rows: list[RowResult], prices: Prices, baseline: BaselineResults = None) -> str:
     rows = sorted(rows, key=lambda r: r.scenario)
     transcripts = [r.transcript() for r in rows]
-    base = [r.transcript() for r in baseline[1]] if baseline else None
     sections = [
         _header(info, prices, baseline),
-        _metrics(info, transcripts, base),
+        _values(rows, transcripts, prices, baseline),
         _scenarios(rows, transcripts, prices),
-        _counts(transcripts),
-        _judge_calls(rows, transcripts),
         _cost(rows, transcripts, prices),
         _latency(rows, prices),
     ]
@@ -53,7 +48,6 @@ def _header(info: RunInfo, prices: Prices, baseline: BaselineResults) -> list[st
         f"- Code key: `{info.code_key}`" if info.code_key else "- Code key: none (uncommitted changes)",
         f"- Suite: `{info.suite}`",
         f"- Models: {_pairs(info.models)}",
-        *([f"- AI learner model: `{info.learner_model}`"] if info.learner_model else []),
         f"- Provider model IDs: {', '.join(info.provider_models) or 'none'}",
         f"- Prompt versions: {_pairs(info.prompt_versions)}",
         f"- Experiment: [{info.experiment_name}]({info.experiment_url})",
@@ -83,92 +77,59 @@ def _baseline_line(info: RunInfo, baseline: BaselineResults) -> str:
     return line if baseline else line + ". The raw results of the baseline are not found."
 
 
-def _metrics(info: RunInfo, transcripts: list[Transcript], base: list[Transcript] | None) -> list[str]:
+def _values(rows: list[RowResult], transcripts: list[Transcript], prices: Prices, base: BaselineResults) -> list[str]:
+    """The three values of DESIGN-M4c §2.7, and the baseline values when the raw results of the baseline are found."""
+    now = _run_values(rows, transcripts, prices)
+    was = _run_values(base[1], [r.transcript() for r in base[1]], prices) if base else None
+    q = QuestionCalls.of(transcripts)
     lines = [
-        "## Metrics",
+        "## Values",
         "",
-        "The metrics of SPEC §11. A judge metric shows the state of its judge (DESIGN-M2b §2.6). "
-        "The lesson and tool call judges do not score the runs yet.",
+        "No target and no block (DESIGN-M4c §2.7). The app does not ask the tutor again, so each question call is one",
+        "request for a question. A mistake question that comes back makes no call.",
         "",
-        "| Metric | Value | Std dev | Target | Baseline | Difference | Data |",
-        "|---|---|---|---|---|---|---|",
+        "| Value | This run | Baseline |",
+        "|---|---|---|",
     ]
-    warnings = []
-    for m in ALL_METRICS:
-        s = Summary.of(m, transcripts)
-        b = Summary.of(m, base).value if base is not None else None
-        cells = [_label(m, info), _fmt(s.value, s.percent), _fmt(s.stdev, s.percent), m.target]
-        lines.append(_table_row([*cells, _fmt(b, s.percent), _difference(s.value, b, s.percent), s.detail]))
-        if s.value is not None and b is not None and m.worse_by(s.value, b) > m.margin + 1e-9:
-            warnings.append(_warning(m, s.percent))
-    if warnings:
-        lines += ["", "Worse than the baseline by more than the SPEC §11 margin. This does not block yet:", ""]
-        lines += warnings
-    return lines + ["", *(_state_line(name, state) for name, state in info.judges.items())]
+    for key, label, fmt in VALUES:
+        lines.append(f"| {label} | {fmt(now[key])} | {fmt(was[key]) if was else 'no data'} |")
+    return lines + [
+        "",
+        f"- Question calls: {q.calls}. Valid {q.ok}, not valid {q.invalid}, late {q.timeout}, failed {q.error}.",
+        f"- Mistake questions that came back: {sum(mistake_turns(t) for t in transcripts)}",
+    ]
 
 
-def _label(m: Metric, info: RunInfo) -> str:
-    if m not in JUDGE_METRICS:
-        return m.label
-    return f"{m.label} (judge: {info.judges.get(m.key, {}).get('state', 'not tested')})"
-
-
-def _state_line(judge: str, state: dict) -> str:
-    """The test check that gives the state (DESIGN-M2b §2.5)."""
-    line = f"- {JUDGE_NAMES.get(judge, judge)}: `{state['state']}`, judge key `{state['judge_key'][:12]}`"
-    if not state.get("experiment"):
-        return line + ", no `test` check with this judge key"
-    agreement, low, high = (_fmt(state.get(k), True) for k in ("agreement", "low", "high"))
-    return line + f", test agreement {agreement} (95% interval {low} to {high}), check {state['experiment']}"
-
-
-def _difference(value: float | None, baseline: float | None, percent: bool) -> str:
-    if value is None or baseline is None:
-        return "no data"
-    d = value - baseline
-    return f"{d * 100:+.1f} points" if percent else f"{d:+.1f}"
-
-
-def _warning(m: Metric, percent: bool) -> str:
-    margin = f"{m.margin * 100:.0f} points" if percent else f"{m.margin:g}"
-    return f"- ⚠ {m.label}: margin {margin}"
+def _run_values(rows: list[RowResult], transcripts: list[Transcript], prices: Prices) -> dict[str, float | None]:
+    q = QuestionCalls.of(transcripts)
+    calls = [c for r in rows for c in r.ai_calls]
+    question_latency = next((s.latency_median for s in kind_stats(calls, prices) if s.kind == "question"), None)
+    total = total_cost(calls, prices)
+    turns = sum(len(t.turns) for t in transcripts)
+    return {
+        "invalid": q.invalid_share,
+        "failed": q.failed_share,
+        "cost": total / turns if total is not None and turns else None,
+        "latency": question_latency,
+    }
 
 
 def _scenarios(rows: list[RowResult], transcripts: list[Transcript], prices: Prices) -> list[str]:
-    heads = ["Scenario", "Answered", *(m.key for m in ALL_METRICS), "AI calls", "Cost", "Error"]
+    heads = ["Scenario", "Answered", "Mistake questions", "Question calls", "Not valid", "AI calls", "Cost", "Error"]
     lines = ["## Scenarios", "", _table_row(heads), _table_row(["---"] * len(heads))]
     for r, t in zip(rows, transcripts, strict=True):
-        values = [_cell(m.measure(t)) for m in ALL_METRICS]
+        q = QuestionCalls.of([t])
         error = r.error.splitlines()[0][:80].replace("|", "\\|") if r.error else ""
         cost = _money(total_cost(r.ai_calls, prices))
-        answered = r.score("answered_turns")
-        lines.append(_table_row([r.scenario, _fmt(answered, True), *values, str(len(r.ai_calls)), cost, error]))
+        answered = _fmt(r.score("answered_turns"), True)
+        cells = [r.scenario, answered, str(mistake_turns(t)), str(q.calls), _part(q.invalid, q.calls)]
+        lines.append(_table_row([*cells, str(len(r.ai_calls)), cost, error]))
     return lines
-
-
-def _counts(transcripts: list[Transcript]) -> list[str]:
-    c = Counts()
-    for t in transcripts:
-        c.add(t)
-    types = ", ".join(f"{k} {c.question_types[k]}" for k in ("fill_gap", "translate", "free_write"))
-    return [
-        "## Counts",
-        "",
-        f"- Played turns: {c.played_turns}",
-        f"- Question types: {types}",
-        f"- Not valid on the first try: {_part(c.invalid_first_try, c.question_turns)} of the question turns",
-        f"- Not valid on the second try: {_part(c.invalid_second_try, c.invalid_first_try)} of the second tries",
-        f"- Safe questions: {c.safe_questions}",
-        f"- Repeated topics (`ok_repeated_topic`): {c.repeated_topics}",
-        f"- Questions one word different from an earlier question (issue #8): {c.one_word_changed}",
-        f"- `free_write` turns that the persona answered correctly and the app recorded wrong: "
-        f"{_part(c.free_write_app_wrong, c.free_write_persona_correct)}",
-    ]
 
 
 def _cost(rows: list[RowResult], transcripts: list[Transcript], prices: Prices) -> list[str]:
     calls = [c for r in rows for c in r.ai_calls]
-    played = sum(len(t.played) for t in transcripts)
+    played = sum(len(t.turns) for t in transcripts)
     total = total_cost(calls, prices)
     lines = [
         "## Cost of the tutor calls",
@@ -176,7 +137,8 @@ def _cost(rows: list[RowResult], transcripts: list[Transcript], prices: Prices) 
         "| Call kind | Calls | Input tokens | Output tokens | Cost |",
         "|---|---|---|---|---|",
     ]
-    for s in kind_stats(calls, prices):
+    stats = kind_stats(calls, prices)
+    for s in stats:
         lines.append(f"| {s.kind} | {s.calls} | {s.input_tokens:,} | {s.output_tokens:,} | {_money(s.cost)} |")
     tokens_in, tokens_out = (
         sum(c.get("input_tokens") or 0 for c in calls),
@@ -185,43 +147,8 @@ def _cost(rows: list[RowResult], transcripts: list[Transcript], prices: Prices) 
     lines.append(f"| Total | {len(calls)} | {tokens_in:,} | {tokens_out:,} | {_money(total)} |")
     per_turn = total / played if total is not None and played else None
     lines += ["", f"Cost for each played turn: {_money(per_turn, 5)}"]
-    learners = KindStats.of("AI learner", learner_calls([t for r in rows for t in r.turns]), prices)
-    others = [s for s in [learners, *_judge_stats(rows, prices)] if s.calls]
-    unpriced = sorted({m for s in [*kind_stats(calls, prices), *others] for m in s.unpriced})
-    if unpriced:
+    if unpriced := sorted({m for s in stats for m in s.unpriced}):
         lines.append(f"No price in `config/prices.toml`: {', '.join(unpriced)}")
-    if others:
-        lines += ["", *_other_calls(others)]
-    return lines
-
-
-def _judge_stats(rows: list[RowResult], prices: Prices) -> list[KindStats]:
-    """A failed judge call has no model and no tokens, so it is not in the cost."""
-    calls = [c for r in rows for c in r.judge_calls if c.get("verdict") is not None]
-    return [KindStats.of(name, [c for c in calls if c["judge"] == j], prices) for j, name in JUDGE_NAMES.items()]
-
-
-def _judge_calls(rows: list[RowResult], transcripts: list[Transcript]) -> list[str]:
-    """The failed judge calls and the labels removed from the judge output (DESIGN-M2b §2.2, §2.4).
-    Empty when there are none."""
-    failed = [(r.scenario, c) for r in rows for c in r.judge_calls if c.get("verdict") is None]
-    removed = sum(removed_labels(t) for t in transcripts)
-    if not failed and not removed:
-        return []
-    lines = ["## Judge calls", ""]
-    for scenario, c in failed:
-        error = (c.get("error") or "").splitlines()[0][:80] if c.get("error") else "no error"
-        lines.append(f"- Failed: {JUDGE_NAMES.get(c['judge'], c['judge'])}, `{scenario}`: {error}")
-    if removed:
-        lines.append(f"- Labels removed from the duplicate topics judge output: {removed}")
-    return lines
-
-
-def _other_calls(stats: list[KindStats]) -> list[str]:
-    """Calls that are not the tutor's, on separate lines (§7, item 4)."""
-    lines = ["Other calls:", "", "| Calls of | Calls | Input tokens | Output tokens | Cost |", "|---|---|---|---|---|"]
-    for s in stats:
-        lines.append(f"| {s.kind} | {s.calls} | {s.input_tokens:,} | {s.output_tokens:,} | {_money(s.cost)} |")
     return lines
 
 
@@ -231,12 +158,6 @@ def _latency(rows: list[RowResult], prices: Prices) -> list[str]:
     for s in kind_stats(calls, prices):
         lines.append(f"| {s.kind} | {_ms(s.latency_median)} | {_ms(s.latency_p90)} |")
     return lines
-
-
-def _cell(value: Ratio | float | None) -> str:
-    if isinstance(value, Ratio):
-        return f"{_fmt(value.score, True)} ({value.hits}/{value.events})"
-    return _fmt(value, False)
 
 
 def _fmt(value: float | None, percent: bool) -> str:
@@ -263,3 +184,11 @@ def _pairs(values: dict[str, str]) -> str:
 
 def _table_row(cells: list[str]) -> str:
     return "| " + " | ".join(cells) + " |"
+
+
+VALUES = [
+    ("invalid", "Questions that are not valid", lambda v: _fmt(v, True)),
+    ("failed", 'Question calls with no question ("Try again")', lambda v: _fmt(v, True)),
+    ("cost", "AI cost for each played turn", lambda v: _money(v, 5)),
+    ("latency", "Median latency of a question call", lambda v: _ms(v)),
+]

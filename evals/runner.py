@@ -3,7 +3,6 @@
 import json
 import os
 from collections.abc import Sequence
-from dataclasses import dataclass
 from typing import Any, cast
 from uuid import UUID
 
@@ -13,94 +12,64 @@ from langsmith.schemas import Example
 from langsmith.schemas import Run as LangSmithRun
 from psycopg.conninfo import conninfo_to_dict
 
-from evals.ai_learner import AiLearner, LearnerFactory
-from evals.cost import learner_calls, tutor_cost
+from evals.cost import tutor_cost
 from evals.dataset import DATASET, sync_dataset
-from evals.learners import AiPersona, AnyPersona, ScriptedLearner
-from evals.metrics import answered_turns, code_metrics, summary_metrics
+from evals.learners import Persona, ScriptedLearner
+from evals.metrics import answered_turns, invalid_questions, summary_metrics
 from evals.results import RowResult, RunInfo
-from evals.run_judges import RunJudges
-from evals.scenarios import Scenario, load_all
-from evals.seed import History, seed_history
+from evals.scenarios import SPLIT, Scenario, load_all
 from german_practice.app import App
+from german_practice.practice import TutorUnavailable
 
 EVAL_DB = "postgresql://german:german@127.0.0.1:5433/german_practice_eval"
-MAX_CONCURRENCY = 1  # §2 allows 4; more than 1 goes over the Haiku rate limit of 500k input tokens a minute
-
-
-@dataclass(frozen=True)
-class Suite:
-    splits: list[str]
-    repetitions: int
-
-    @property
-    def needs_learner_model(self) -> bool:
-        return "ai" in self.splits
-
-
-SUITES = {"scripted": Suite(["scripted"], 1), "ai": Suite(["ai"], 3)}  # DESIGN-M2b §2.9
-ROW_EVALUATORS = [answered_turns, code_metrics, tutor_cost]
+MAX_CONCURRENCY = 1  # more than 1 can go over the rate limit of the provider
+TRIES = 5  # requests for one question: the first, and "Try again" after each one that gives no question
+SUITES = ("scripted",)  # DESIGN-M4c §2.7
+ROW_EVALUATORS = [answered_turns, invalid_questions, tutor_cost]
 
 
 class ScenarioPlayer:
     """Plays one scenario for aevaluate. Each call makes a new learner, so the runs need no reset (§12)."""
 
-    def __init__(self, app: App, personas: dict[str, AnyPersona], learners: LearnerFactory | None = None):
+    def __init__(self, app: App, personas: dict[str, Persona]):
         self.practice = app.practice
         self.records = app.records
         self.personas = personas
-        self.learners = learners  # None when the suite has no AI scenario
 
     async def play_scenario(self, inputs: dict) -> dict:
         """The target. aevaluate needs a coroutine function, not a callable object."""
         scenario = Scenario.model_validate(inputs)
         learner_id = await self.practice.create_learner()
-        seeded = await self._seed(learner_id, scenario)
-        learner = self._learner(self.personas[scenario.persona])
-        extras = [await self._play_turn(learner_id, learner, n) for n in range(1, scenario.turns + 1)]
-        return await self._outputs(learner_id, seeded, extras)
+        learner = ScriptedLearner(self.personas[scenario.persona])
+        rules = [await self._play_turn(learner_id, learner, n) for n in range(1, scenario.turns + 1)]
+        return await self._outputs(learner_id, rules)
 
-    def _learner(self, persona: AnyPersona) -> ScriptedLearner | AiLearner:
-        if isinstance(persona, AiPersona):
-            if self.learners is None:
-                raise RuntimeError(f"persona {persona.id!r} needs a learner model")
-            return self.learners.learner(persona)
-        return ScriptedLearner(persona)
-
-    async def _seed(self, learner_id: UUID, scenario: Scenario) -> int:
-        path = scenario.history_path()
-        if path is None:
-            return 0
-        history = History.load(path)
-        await seed_history(self.practice.db, learner_id, history)
-        return len(history.turns)
-
-    async def _play_turn(self, learner_id: UUID, learner: ScriptedLearner | AiLearner, turn_no: int) -> dict:
-        """Play one turn. Return the fields that the runner adds to its turn row: the persona_rule of a
-        scripted learner, or the learner_call of an AI learner."""
-        card = await self.practice.next_question(learner_id)
-        if isinstance(learner, AiLearner):
-            action, call = await learner.act(card)  # the AI learner sees only the card (§3.2)
-            extra: dict = {"learner_call": call}
-        else:
-            turn = await self.records.turn(learner_id, card.turn_id)  # only the runner reads the accepted answers
-            assert turn is not None
-            action = learner.act(turn_no, turn)
-            extra = {"persona_rule": action.persona_rule}
+    async def _play_turn(self, learner_id: UUID, learner: ScriptedLearner, turn_no: int) -> int | None:
+        """Play one turn. Return the persona_rule of the answer."""
+        card = await self._card(learner_id)
+        turn = await self.records.turn(learner_id, card.turn_id)  # only the runner reads the accepted answers
+        assert turn is not None
+        action = learner.act(turn_no, turn)
         if action.answer is None:
             await self.practice.give_up(learner_id, card.turn_id)
         else:
             await self.practice.submit_answer(learner_id, card.turn_id, action.answer)
-        return extra
+        return action.persona_rule
 
-    async def _outputs(self, learner_id: UUID, seeded: int, extras: list[dict]) -> dict:
-        turns = sorted(await self.records.last_turns(learner_id, seeded + len(extras)), key=lambda t: t.seq)
-        rows = [t.model_dump(mode="json") | {"seeded": i < seeded} for i, t in enumerate(turns)]
-        for row, extra in zip(rows[seeded:], extras, strict=True):
-            row.update(extra)
+    async def _card(self, learner_id: UUID):
+        """The learner taps "Try again" when the tutor gives no question (SPEC §7.1)."""
+        for _ in range(TRIES - 1):
+            try:
+                return await self.practice.next_question(learner_id)
+            except TutorUnavailable:
+                pass
+        return await self.practice.next_question(learner_id)
+
+    async def _outputs(self, learner_id: UUID, rules: list[int | None]) -> dict:
+        turns = sorted(await self.records.last_turns(learner_id, len(rules)), key=lambda t: t.seq)
+        rows = [t.model_dump(mode="json") | {"persona_rule": r} for t, r in zip(turns, rules, strict=True)]
         return {
             "learner_id": str(learner_id),
-            "seeded_turns": seeded,
             "turns": rows,
             "ai_calls": _plain(await self.records.ai_calls(learner_id)),
         }
@@ -109,46 +78,27 @@ class ScenarioPlayer:
 class Run:
     """One `evals run`: copy the scenarios to LangSmith, play them, and collect the rows."""
 
-    def __init__(
-        self,
-        suite: str,
-        app: App,
-        client: Client,
-        info: RunInfo,
-        judges: RunJudges,
-        learners: LearnerFactory | None = None,
-        mark_baseline: bool = False,
-    ):
-        self.suite = suite
+    def __init__(self, app: App, client: Client, info: RunInfo, mark_baseline: bool = False):
         self.app = app
         self.client = client
         self.info = info
-        self.judges = judges
-        self.learners = learners
         self.mark_baseline = mark_baseline  # `evals run --baseline` (§8, item 1)
 
     async def play(self) -> list[RowResult]:
         personas, scenarios = load_all()
         sync_dataset(self.client, scenarios)
-        suite = SUITES[self.suite]
-        examples = self.client.list_examples(dataset_name=DATASET, splits=suite.splits)
-        # The aevaluate type of an async evaluator allows only (run, example), but it also takes (inputs, outputs).
-        evaluators = cast(list[Any], [*ROW_EVALUATORS, self.judges.duplicate_topics])
+        examples = self.client.list_examples(dataset_name=DATASET, splits=[SPLIT])
         results = await aevaluate(
-            ScenarioPlayer(self.app, personas, self.learners).play_scenario,
+            ScenarioPlayer(self.app, personas).play_scenario,
             data=examples,
-            evaluators=evaluators,
+            evaluators=cast(list[Any], ROW_EVALUATORS),
             summary_evaluators=[run_summary],
             metadata=self.info.metadata(),
-            experiment_prefix=f"{self.suite}-{self.info.commit[:7]}",
+            experiment_prefix=f"{self.info.suite}-{self.info.commit[:7]}",
             max_concurrency=MAX_CONCURRENCY,
-            num_repetitions=suite.repetitions,
             client=self.client,
         )
         rows = [RowResult.from_langsmith(row) async for row in results]
-        for r in rows:
-            if r.learner_id in self.judges.calls:
-                r.judge_calls = [self.judges.calls[r.learner_id]]
         self.info.experiment_name = results.experiment_name
         self.info.experiment_url = results.url or ""
         self.info.experiment_id = str(results.experiment_id)
@@ -157,11 +107,9 @@ class Run:
 
     def _finish_metadata(self, rows: list[RowResult]) -> None:
         """The model IDs are known only after the calls (§6, item 4), so add them at the end. A baseline
-        run becomes a baseline only at the end, and only when no scenario and no judge call failed
-        (DESIGN-M2b §2.4)."""
-        calls = [c for r in rows for c in [*r.ai_calls, *learner_calls(r.turns)]]
-        self.info.provider_models = sorted({c["provider_model"] for c in calls} - {""})
-        if self.mark_baseline and not any(r.error for r in rows) and not self.judges.failed():
+        run becomes a baseline only at the end, and only when no scenario failed."""
+        self.info.provider_models = sorted({c["provider_model"] for r in rows for c in r.ai_calls} - {""})
+        if self.mark_baseline and not any(r.error for r in rows):
             self.info.baseline_commit = self.info.commit
         project = self.client.read_project(project_id=self.info.experiment_id)
         self.info.dataset_id = str(project.reference_dataset_id or "")
@@ -171,7 +119,7 @@ class Run:
 
 
 def run_summary(runs: Sequence[LangSmithRun], examples: Sequence[Example]) -> EvaluationResults:
-    """The summary evaluator. The metrics read only the outputs of the runs."""
+    """The summary evaluator. The values read only the outputs of the runs."""
     return {"results": [EvaluationResult(**r) for r in summary_metrics([r.outputs for r in runs])]}
 
 

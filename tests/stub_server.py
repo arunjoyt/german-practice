@@ -18,10 +18,9 @@ from fastapi import FastAPI
 from german_practice.config import Settings
 from german_practice.db import Database
 from german_practice.limits import Limits
-from german_practice.llm import QuestionOutput
+from german_practice.llm import AICallFailed, QuestionOutput
 from german_practice.prices import Prices
-from german_practice.schemas import CheckResult, WhyResult
-from german_practice.starter import StarterBank
+from german_practice.schemas import CheckResult
 from german_practice.web.server import HOST, build_app
 from tests.conftest import RETENTION_DAYS, SESSION_KEY, TEST_DB, question
 from tests.fake_google import FakeGoogle
@@ -37,21 +36,24 @@ QUESTIONS = [
 
 
 class LoopTutor:
-    """A tutor that never runs out: the questions repeat, and each answer that is not exact is wrong."""
+    """A tutor that never runs out: the questions repeat, and each answer that is not exact is wrong.
 
-    def __init__(self):
+    With fail_every, each n-th question call fails, so the page shows "Try again" (DESIGN-M4c §2.4).
+    """
+
+    def __init__(self, fail_every: int | None = None):
         self._questions = itertools.cycle(QUESTIONS)
+        self._calls = itertools.count(1)
+        self.fail_every = fail_every
 
     async def check(self, turn, answer: str) -> CheckResult:
         await asyncio.sleep(DELAY)
         return CheckResult(correct=False, correct_answer=turn.accepted_answers[0], reason="Stub reason.")
 
-    async def why(self, turn) -> WhyResult:
-        await asyncio.sleep(DELAY)
-        return WhyResult(reason="Stub explanation.", example="Ich bin hier.")
-
     async def question(self, learner_id: UUID) -> QuestionOutput:
         await asyncio.sleep(DELAY)
+        if self.fail_every and next(self._calls) % self.fail_every == 0:
+            raise AICallFailed("timeout", "stub failure")
         return QuestionOutput(question=question(**next(self._questions)), call_id=uuid4())
 
 
@@ -77,7 +79,7 @@ def stub_lifespan(tutor, google: FakeGoogle, limits: tuple[int, float] | None = 
         try:
             await db.migrate(Settings.migrations_dir)
             daily = Limits(db, *limits, Prices.load()) if limits else None
-            app.state.practice = stub_practice(db, StarterBank.load(Settings.starter_path), tutor, daily)
+            app.state.practice = stub_practice(db, tutor, daily)
             app.state.google = google.client()
             yield
         finally:
@@ -91,9 +93,11 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8001)
     parser.add_argument("--question-limit", type=int, help="the daily question limit of each learner")
     parser.add_argument("--cost-limit", type=float, default=1.0, help="the daily cost limit in US dollars")
+    parser.add_argument("--fail-every", type=int, help="each n-th question call fails, to show 'Try again'")
     args = parser.parse_args()
     limits = (args.question_limit, args.cost_limit) if args.question_limit else None
-    uvicorn.run(stub_app(LoopTutor(), f"http://{HOST}:{args.port}", limits=limits), host=HOST, port=args.port)
+    tutor = LoopTutor(args.fail_every)
+    uvicorn.run(stub_app(tutor, f"http://{HOST}:{args.port}", limits=limits), host=HOST, port=args.port)
 
 
 if __name__ == "__main__":

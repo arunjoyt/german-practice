@@ -1,8 +1,7 @@
-"""A fake chat model that supports bind_tools. The fakes in langchain_core do not (design §15, item 4)."""
+"""A fake chat model that supports bind_tools, a stub tutor, and helpers that build Practice (design §15, item 4)."""
 
 import asyncio
 from itertools import count
-from types import SimpleNamespace
 from typing import Any
 
 from langchain_core.language_models import BaseChatModel
@@ -15,8 +14,7 @@ from german_practice.limits import Limits, NoLimits
 from german_practice.llm import LLM, CallModel, QuestionOutput
 from german_practice.practice import Practice
 from german_practice.prompts import Prompt
-from german_practice.safe import SafePicker
-from german_practice.schemas import CheckResult, WhyResult
+from german_practice.schemas import CheckResult
 from german_practice.tutor import Tutor
 
 _ids = count(1)
@@ -74,7 +72,8 @@ class FakeModel(BaseChatModel):
         return ChatResult(generations=[ChatGeneration(message=item)])
 
 
-PROMPTS = {k: Prompt(version=f"{k}-test", text=f"{k} system prompt") for k in ("check", "question", "why")}
+KINDS = ("check", "question")
+PROMPTS = {k: Prompt(version=f"{k}-test", text=f"{k} system prompt") for k in KINDS}
 
 
 class Rows:
@@ -88,31 +87,19 @@ class Rows:
 
 
 def make_llm(record=None, time_limits=None, **replies: list) -> tuple[LLM, dict[str, FakeModel]]:
-    fakes = {k: FakeModel(replies=replies.get(k, []), seen=[], run_metadata=[]) for k in ("check", "question", "why")}
+    fakes = {k: FakeModel(replies=replies.get(k, []), seen=[], run_metadata=[]) for k in KINDS}
     models = {k: CallModel(m, f"fake:{k}") for k, m in fakes.items()}
     return LLM(models, PROMPTS, record or Rows(), time_limits), fakes
 
 
-def fake_db(**methods):
-    """A stand-in for Database in the tools: only the named async methods."""
-
-    def wrap(value):
-        async def method(*args, **kwargs):
-            return value
-
-        return method
-
-    return SimpleNamespace(**{name: wrap(value) for name, value in methods.items()})
-
-
-def make_practice(db, starters, llm: LLM) -> Practice:
+def make_practice(db, llm: LLM) -> Practice:
     """The real Practice and Tutor around the given LLM, built like open_practice builds them."""
-    return Practice(db, starters, Tutor(db, llm), SafePicker(db, starters))
+    return Practice(db, Tutor(llm, pick=lambda themes: themes[0]))
 
 
-def stub_practice(db, starters, tutor, limits: Limits | None = None) -> Practice:
+def stub_practice(db, tutor, limits: Limits | None = None) -> Practice:
     """The real Practice around a stub tutor."""
-    return Practice(db, starters, tutor, SafePicker(db, starters), limits or NoLimits())
+    return Practice(db, tutor, limits or NoLimits())
 
 
 def check(correct: bool, correct_answer: str, reason: str = "") -> CheckResult:
@@ -125,9 +112,9 @@ class StubTutor:
     Each method gives the next queued result. A queued exception is raised. A call with an empty queue fails the test.
     """
 
-    def __init__(self, check: list | None = None, why: list | None = None, question: list | None = None):
-        self.queued = {"check": check or [], "why": why or [], "question": question or []}
-        self.calls = {"check": 0, "why": 0, "question": 0}
+    def __init__(self, check: list | None = None, question: list | None = None):
+        self.queued = {"check": check or [], "question": question or []}
+        self.calls = {"check": 0, "question": 0}
 
     @property
     def total_calls(self) -> int:
@@ -135,9 +122,6 @@ class StubTutor:
 
     async def check(self, turn, answer: str) -> CheckResult:
         return self._next("check")
-
-    async def why(self, turn) -> WhyResult:
-        return self._next("why")
 
     async def question(self, learner_id) -> QuestionOutput:
         return self._next("question")

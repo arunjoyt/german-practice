@@ -14,7 +14,7 @@ from german_practice.practice import Practice, Rejected, TutorUnavailable
 from german_practice.records import Records
 from german_practice.schemas import Feedback, QuestionCard
 
-HELP = "Type your answer. Commands: ?  = I don't know,  why = longer reason,  q = quit"
+HELP = "Type your answer. Commands: ?  = I don't know,  q = quit"
 ERROR_WIDTH = 200
 
 
@@ -24,7 +24,7 @@ class Session:
         self.records = records
         self.learner_id = learner_id
         self.seen_calls = 0
-        self.latency: dict[str, list[int]] = {"check": [], "question": [], "why": []}
+        self.latency: dict[str, list[int]] = {"check": [], "question": []}
         self.to_next_card: list[float] = []
 
     async def run(self) -> None:
@@ -39,7 +39,6 @@ class Session:
                 continue
             answer_time = time.monotonic() - start
             _show_feedback(fb)
-            await self._why_prompt(fb)
             card = await self._timed_card(self.practice.next_question, answer_time)
         self._summary()
 
@@ -54,23 +53,17 @@ class Session:
         finally:
             await self._show_calls()
 
-    async def _why_prompt(self, fb: Feedback) -> None:
-        if not fb.can_ask_why:
-            return
-        line = (await asyncio.to_thread(input, "  [why? type 'why', or press Enter] ")).strip()
-        if line != "why":
-            return
-        try:
-            why = await self.practice.ask_why(self.learner_id, fb.turn_id)
-            print(f"  {why.reason}\n  Example: {why.example}")
-        except TutorUnavailable:
-            print("  (The tutor could not answer now. Try again later.)")
-        await self._show_calls()
-
     async def _timed_card(self, get_card, answer_time: float | None = None) -> QuestionCard:
-        """answer_time: the time of the answer step. The time at the "why?" prompt is not counted."""
+        """answer_time: the time of the answer step. The time at the "Try again" prompt is not counted."""
         start = time.monotonic()
-        card = await get_card(self.learner_id)
+        while True:
+            try:
+                card = await get_card(self.learner_id)
+                break
+            except TutorUnavailable:
+                await self._show_calls()
+                await asyncio.to_thread(input, "  The tutor could not write a question. Press Enter to try again. ")
+                start = time.monotonic()
         await self._show_calls()
         if answer_time is not None:
             self.to_next_card.append(answer_time + time.monotonic() - start)
@@ -81,10 +74,10 @@ class Session:
     async def _show_calls(self) -> None:
         rows = await self.records.ai_calls(self.learner_id)
         for row in rows[self.seen_calls :]:
-            self.latency[row["kind"]].append(row["latency_ms"])
+            self.latency.setdefault(row["kind"], []).append(row["latency_ms"])
             print(
                 f"  [{row['kind']}: {row['latency_ms']} ms, {row['outcome']}, "
-                f"tokens {row['input_tokens']}/{row['output_tokens']}, tools {row['tool_calls']}]"
+                f"tokens {row['input_tokens']}/{row['output_tokens']}]"
             )
         self.seen_calls = len(rows)
 
@@ -98,25 +91,23 @@ class Session:
 
 
 def _show_card(card: QuestionCard) -> None:
-    label = card.type.replace("_", " ")
-    print(f"\n#{card.seq} [{label} · {card.difficulty}]\n  {card.prompt}")
-    if card.meaning_en:
-        print(f"  ({card.meaning_en})")
+    print(f"\n#{card.seq}\n  {card.prompt}\n  ({card.meaning_en})")
 
 
 def _show_feedback(fb: Feedback) -> None:
+    """The same words as the chat page (SPEC §6.5, issue #81)."""
     if fb.result == "correct":
         print("  ✅ Correct!" + (f" Spelling: {fb.correct_answer}" if fb.correct_answer else ""))
+    elif fb.checked_by == "gave_up":
+        print(f"  Correct answer: {fb.correct_answer}")
     elif fb.result == "wrong":
         print(f"  ❌ Correct answer: {fb.correct_answer}" if fb.correct_answer else "  ❌")
     else:
-        print("  The tutor could not check your answer.")
+        print("  The tutor could not check your answer. It does not count as correct or wrong.")
         if fb.correct_answer:
-            print(f"  One correct answer: {fb.correct_answer}")
+            print(f"  Correct answer: {fb.correct_answer}")
     if fb.reason:
         print(f"  {fb.reason}")
-    if fb.milestone:
-        print(f"  {fb.milestone[0]} of {fb.milestone[1]} correct! 🎉")
 
 
 async def main(settings: Settings, learner: UUID | None) -> None:

@@ -10,7 +10,6 @@ on:
       - "config/**"
       - "src/german_practice/**"
       - "evals/**"
-      - "data/**"
       - "migrations/**"
       - "uv.lock"
 

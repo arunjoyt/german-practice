@@ -84,7 +84,7 @@ main {
 
 /* Turns and messages */
 .turn { display: flex; flex-direction: column; gap: 20px; }
-.turn + .turn, #history + .bubble, .turn + .pending { padding-top: 12px; }
+.turn + .turn, #history + .bubble, .turn + .pending, .turn + .retry { padding-top: 12px; }
 .bubble { display: flex; flex-direction: column; gap: 8px; }
 .tutor {
   align-self: stretch; font-family: var(--serif); font-size: 17px; line-height: 28px;
@@ -96,10 +96,6 @@ main {
 
 /* The question of a turn */
 .card { gap: 2px; }
-.card .meta {
-  font-family: var(--sans); color: var(--muted); font-size: 12px; line-height: 16px;
-  font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; padding-bottom: 4px;
-}
 .card .prompt { font-weight: 500; }
 .card .meaning { color: var(--muted); font-size: 16px; }
 /* The open question is the one thing to answer, so it is a card. */
@@ -117,9 +113,9 @@ main {
   transition: border-color 0.12s;
 }
 .composer:focus-within { border-color: color-mix(in srgb, var(--text) 30%, transparent); }
-.composer input, .composer textarea {
+.composer input {
   font: inherit; font-size: 17px; color: inherit; background: none;
-  border: 0; outline: none; padding: 2px 0; resize: none; min-width: 0;
+  border: 0; outline: none; padding: 2px 0; min-width: 0;
 }
 .composer-bar { display: flex; align-items: center; gap: 4px; margin-left: -8px; }
 .keys { display: flex; gap: 2px; margin-right: auto; }
@@ -146,20 +142,18 @@ button:disabled { opacity: 0.45; cursor: default; }
 .feedback.correct { border-left-color: var(--good); }
 .feedback.wrong { border-left-color: var(--bad); }
 .feedback strong { font-weight: 650; }
-.why { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
-.why .link {
-  position: relative; isolation: isolate; padding: 0 14px; margin-left: -2px;
+
+/* "Try again" after a late or not valid question (SPEC §7.1). */
+.retry { align-items: flex-start; }
+.pill {
+  position: relative; isolation: isolate; min-height: 44px; padding: 0 14px; margin-left: -2px; border: 0;
   font-family: var(--sans); font-size: 14px; color: var(--text); background: none;
 }
-.why .link::before {
+.pill::before {
   content: ""; position: absolute; inset: 7px 0; z-index: -1; border-radius: 999px;
   border: 1px solid var(--line); background: var(--surface);
 }
-.why .link:hover::before { border-color: color-mix(in srgb, var(--text) 30%, transparent); }
-
-.milestone {
-  align-self: center; font-family: var(--sans); font-size: 14px; font-weight: 600; color: var(--muted);
-}
+.pill:hover::before { border-color: color-mix(in srgb, var(--text) 30%, transparent); }
 
 .error { color: var(--error); font-size: 15px; }
 .error:empty { display: none; }

@@ -33,9 +33,13 @@ PRICES = Prices("2026-12-04", {})
 class FakeExperiments:
     """The LangSmith projects of a dataset, with their metadata."""
 
-    def __init__(self, *projects: SimpleNamespace):
+    def __init__(self, *projects: SimpleNamespace, dataset: bool = True):
         self.projects = {str(p.id): p for p in projects}
         self.listed: list[dict] = []
+        self.dataset = dataset
+
+    def has_dataset(self, *, dataset_name: str) -> bool:
+        return self.dataset
 
     def list_projects(self, *, reference_dataset_name: str, metadata: dict):
         self.listed.append({"dataset": reference_dataset_name, "metadata": metadata})
@@ -174,6 +178,12 @@ def test_list_baselines_keeps_the_baselines_of_the_suite():
     found = list_baselines(experiments, "quality")
     assert [(b.run_id, b.baseline_commit, b.experiment_id) for b in found] == [("r1", "c1", "1")]
     assert experiments.listed == [{"dataset": DATASET, "metadata": {"baseline": True}}]
+
+
+def test_no_baselines_before_the_first_run_makes_the_dataset():
+    experiments = FakeExperiments(dataset=False)
+    assert list_baselines(experiments, "quality") == []
+    assert experiments.listed == []
 
 
 # `evals run --baseline` and `evals post --baseline` (§8)

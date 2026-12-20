@@ -1,6 +1,6 @@
 # German Practice: Product Spec
 
-Status: Draft v1.30 (2026-12-20)
+Status: Draft v1.31 (2026-12-20)
 
 This is a high-level product document. It describes what the app does and why. A separate technical design will describe how.
 
@@ -230,49 +230,45 @@ The newest turn is at the bottom of the chat. Older turns load when the learner 
 
 ## 10. Quality and evaluation
 
-1. **Answer checks:** a German teacher labels a set of answers that do not match an accepted answer, as correct or wrong. Measure how often the tutor's result agrees with the teacher.
-2. **Question quality:** three AI judges score the questions that the tutor writes. Each judge checks one item and gives pass or fail:
+1. **Question quality:** the tutor writes questions, and three AI judges score them. Each judge checks one item and gives pass or fail:
    - **Correct German:** the full sentence, with each accepted answer in the gap, is correct German.
    - **A1:** the sentence and its answers are at A1 level.
    - **Meaning matches:** the English sentence has the same meaning as the full German sentence.
 
-   A judge can write a reason for a fail. The reason helps to improve the tutor, but it is not scored.
-3. **Feedback quality:** check the reasons that the tutor writes for wrong answers. A reason is correct and is in simple English. A code check, not a judge, checks that a reason has a maximum of two sentences.
-4. **Variety:** check that the tutor does not repeat questions. Mistake questions that come back are not repeats. The run reports the share of repeated questions. It has no section 11 target.
-5. **Speed:** on a simulated slow phone network, measure the time from "send" to the first visible feedback, and the time from "send" to the next question card.
-6. Run the evaluations automatically on each change to the tutor. Evaluation 1 compares the tutor with answers that the teacher already labeled. Evaluation 2 scores new text that the tutor writes, so AI judges score it. Test each judge against a set that the teacher already labeled. The scores of a judge can block a change only when the judge meets its section 11 target. Thus the check runs with no teacher. A change cannot ship if a result is below its section 11 target, or if it is worse than the result of the current version by more than its margin in section 11. Each run also reports the share of questions that are not valid, its AI cost, and its latency. The check runs on each pull request that changes the tutor. The developer runs the evaluations, and CI checks that the results are for the current code. Until M2b, the check shows the results but does not block a change.
+   A question that fails the app's question check (section 7) is not scored.
+2. **Answer checks:** the tutor checks an answer only when it matches no accepted answer. The answer cases are wrong answers of this kind. The tutor's reason must name the real cause of the mistake. The developer writes a fixed set of answer cases. Each case has a question, its accepted answers, a wrong answer, and the mistake in a few words. An AI judge compares the tutor's reason with the mistake of the case. A case passes when the tutor marks the answer wrong and the reason names the same mistake. A case fails when the reason names a different mistake, or when the tutor marks the answer correct.
+3. **Runs:** a run calls the tutor directly, with no learner and no history, because the tutor gets no history (section 7). Each run asks for the same number of questions for each theme, and checks all answer cases. A judge can write a reason for a fail. The reason helps to improve the tutor, but it is not scored. Each run shows its AI cost. The cost is information, not a metric.
+4. **Judge check:** the developer labels a set for each judge. A judge check compares each judge with these labels. A judge result is not reliable until the judge meets its section 11 target.
+5. **Automatic check:** the developer runs the evaluations on each pull request that changes the tutor. CI checks that the results are for the current code. Each result is compared with the result of the current version. The check shows the results but does not block a change. Blocking starts in M2c.
 
 ## 11. Quality targets
 
 | Metric | Evaluation | Target | Margin |
 |---|---|---|---|
-| Tutor answer checks agree with the teacher | 1 | 90% or more | 3 points |
-| Questions that are not correct German | 2 | Less than 2% | 1 point |
-| Questions at A1 level | 2 | 90% or more | 5 points |
-| Questions whose English meaning matches | 2 | 95% or more | 3 points |
-| Feedback reasons that are correct | 3 | 95% or more | 3 points |
-| Feedback in English that is simple enough for A1 learners | 3 | 95% or more | 3 points |
-| Median time to first visible feedback in a turn | 5 | Less than 3 seconds | 20% slower |
-| Median time from "send" to the next question card | 5 | Less than 6 seconds | 20% slower |
-| AI judge agrees with the teacher's labels, for each judge | 6 | 90% or more | 3 points |
+| Questions that are not correct German | 1 | Less than 2% | 1 point |
+| Questions at A1 level | 1 | 90% or more | 5 points |
+| Questions whose English meaning matches | 1 | 95% or more | 3 points |
+| Feedback reasons that are correct | 2 | 95% or more | 3 points |
+| AI judge agrees with the developer's labels, for each judge | 4 | 90% or more | 3 points |
 
-A margin in points is a difference in percentage points. These are starting values. Change them before the automatic check starts to block changes in M2b.
+A margin in points is a difference in percentage points. These are starting values. Change them before the automatic check starts to block changes in M2c.
 
 ## 12. Open questions
 
-1. Question bank: if the result of evaluation 2 is below its target, do we add a reviewed question bank?
+1. Question bank: if the result of evaluation 1 is below its target, do we add a reviewed question bank?
 2. Google only: do we need a sign-in method for learners without a Google account?
-3. Repeats: does the tutor need its recent questions in its input, so that it does not repeat questions? (See evaluation 4.)
-4. Questions that are not valid: if the share is high, does the app ask the tutor again before it shows "Try again"? (The M4c eval runs measure the share.)
+3. Repeats: does the tutor need its recent questions in its input, so that it does not repeat questions? No evaluation measures repeats.
+4. Questions that are not valid: if the share is high, does the app ask the tutor again before it shows "Try again"? No evaluation measures the share.
 
 ## 13. Milestones
 
 1. **M1, Tutor prototype:** the tutor, the turn log, and the starter questions with their fixed reasons, with no UI.
-2. **M2a, Eval harness:** eval runs with simulated learners. Each run reports its results, its AI cost, and its latency. The developer runs the automatic check (section 10, item 6), and CI checks that its results are for the current code. The check does not block a change.
-3. **M2b, Teacher labels and blocking:** answer checks (evaluation 1), and the three question judges (evaluation 2), tested against sets that a teacher labeled. The automatic check starts to block changes. Improve the tutor until the section 11 targets of evaluations 1 and 2 are close. M2b starts when a teacher is available.
-4. **M3, Chat page:** chat with a text-input question card and "why?". One test user.
-5. **M4, Sign-in:** Google sign-in and the Sign in page.
-6. **M4b, Test launch:** the app on a server, for a small group of test learners. The team gives the address only to these learners. Any Google account can sign in. A daily question limit, a daily cost limit that stops practice, the privacy note, and trace retention.
-7. **M4c, Simpler practice:** only A1 gap questions, and mistake questions that come back by the rules in section 6.2. M4c removes translate and free write questions, the "why?" button, changes of difficulty, topic labels, the tutor tools, safe questions, and starter questions. The eval runs keep only scripted learners, and report the share of questions that are not valid, the AI cost, and the latency. At the release, the team deletes the old practice history of all learners once. The accounts stay.
-8. **M5, Accounts:** settings.
-9. **M6, Beta launch:** feedback quality (evaluation 3), variety (evaluation 4), speed (evaluation 5), launch to 50 test learners.
+2. **M2a, Eval harness:** eval runs with simulated learners. Each run reports its results, its AI cost, and its latency. The developer runs the automatic check (section 10), and CI checks that its results are for the current code. The check does not block a change.
+3. **M2b, Quality evals:** the question judges (evaluation 1) and the answer checks (evaluation 2), with the runs of section 10. Each judge is tested against the developer's labels (evaluation 4). The check shows the results but does not block a change. The `scripted` eval suite and its simulated learners are removed.
+4. **M2c, Teacher labels and blocking:** a German teacher labels the answer cases and the judge sets. The automatic check starts to block changes. M2c starts when a teacher is available.
+5. **M3, Chat page:** chat with a text-input question card and "why?". One test user.
+6. **M4, Sign-in:** Google sign-in and the Sign in page.
+7. **M4b, Test launch:** the app on a server, for a small group of test learners. The team gives the address only to these learners. Any Google account can sign in. A daily question limit, a daily cost limit that stops practice, the privacy note, and trace retention.
+8. **M4c, Simpler practice:** only A1 gap questions, and mistake questions that come back by the rules in section 6.2. M4c removes translate and free write questions, the "why?" button, changes of difficulty, topic labels, the tutor tools, safe questions, and starter questions. The eval runs keep only scripted learners, and report the share of questions that are not valid, the AI cost, and the latency. At the release, the team deletes the old practice history of all learners once. The accounts stay.
+9. **M5, Accounts:** settings.
+10. **M6, Beta launch:** launch to 50 test learners.

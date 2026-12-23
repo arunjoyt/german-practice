@@ -130,7 +130,7 @@ The full reports are on the `eval-results` branch: [`scripted`](https://github.c
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | The system as it is now: modules, AI calls, data model, and the rules that the code keeps. |
 | [docs/DESIGN-M1.md](docs/DESIGN-M1.md) | The technical design of M1, the tutor prototype. |
 | [docs/DESIGN-M2a.md](docs/DESIGN-M2a.md) | The technical design of M2a, the eval harness. |
-| [docs/DESIGN-M2b.md](docs/DESIGN-M2b.md) | The technical design of M2b, question evals (draft). |
+| [docs/DESIGN-M2b.md](docs/DESIGN-M2b.md) | The technical design of M2b, question evals. |
 | [docs/DESIGN-M3.md](docs/DESIGN-M3.md) | The technical design of M3, the chat page. |
 | [docs/DESIGN-M4.md](docs/DESIGN-M4.md) | The technical design of M4, Google sign-in. |
 | [docs/DESIGN-M4b.md](docs/DESIGN-M4b.md) | The technical design of M4b, the test launch. |

@@ -1,6 +1,6 @@
 # German Practice: M2b Technical Design (Question evals)
 
-Status: Draft v0.8 (2026-12-23)
+Status: Accepted v0.8 (2026-12-23)
 
 This document describes the changes that M2b makes. `ARCHITECTURE.md` describes the system as it is now. `SPEC.md` (v1.35) describes what the product does. If this document and `SPEC.md` do not agree, `SPEC.md` is correct.
 

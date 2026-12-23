@@ -13,7 +13,13 @@
 
 ## Question quality
 
-Not labeled. The teacher labels the questions in `labels.csv`.
+| Metric | Target | This run | Baseline | Difference |
+|---|---|---|---|---|
+| Questions that are not correct German | Less than 2% | 0 of 10 (0%) | no data | no data |
+| Questions at A1 level | 90% or more | 10 of 10 (100%) | no data | no data |
+| Questions whose English meaning matches | 95% or more | 10 of 10 (100%) | no data | no data |
+
+Empty labels: 0. An empty label is not scored.
 
 ## Question check
 

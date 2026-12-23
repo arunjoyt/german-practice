@@ -17,11 +17,11 @@ from evals.cost import total_cost, tutor_cost
 from evals.dataset import DATASET, SPLIT, sync_dataset
 from evals.metrics import question_check, summary_metrics
 from evals.results import RowResult, RunInfo
-from german_practice.checks import question_errors
+from german_practice.checks import draft_errors, to_question
 from german_practice.domain import AICallRecord
 from german_practice.llm import LLM, AICallFailed
 from german_practice.prices import Prices
-from german_practice.schemas import Question
+from german_practice.schemas import QuestionDraft
 from german_practice.tutor import Tutor
 
 MAX_CONCURRENCY = 1  # more than 1 can go over the rate limit of the provider
@@ -74,7 +74,7 @@ class Run:
 
 
 class QuestionAsker:
-    """The target: one question call for one theme, with the prompt, the model, and the question check of the app."""
+    """The target: one question call, with the prompt, the model, and the question check of the app."""
 
     def __init__(self, llm: LLM, calls: "CallLog", progress: "Progress"):
         self.llm = llm
@@ -84,17 +84,17 @@ class QuestionAsker:
     async def ask(self, inputs: dict) -> dict:
         """aevaluate needs a coroutine function, not a callable object."""
         try:
-            outputs = await self._ask(inputs["theme"])
+            outputs = await self._ask()
         except Exception as e:
             self.progress.failed(inputs["id"], e)
             raise
         self.progress.row(inputs["id"], outputs)
         return outputs
 
-    async def _ask(self, theme: str) -> dict:
+    async def _ask(self) -> dict:
         trace_id = uuid4()  # the call needs a learner ID for its trace; the run has no learner
         try:
-            output = await Tutor(self.llm, pick=lambda themes: theme).question(trace_id)
+            output = await Tutor(self.llm).question(trace_id, [])  # no history (SPEC §10.3)
             outputs = {"outcome": "ok", "question": output.question.model_dump(), "check_errors": [], "detail": ""}
         except AICallFailed as e:
             outputs = _failed_call(e)
@@ -154,10 +154,10 @@ def run_summary(runs: Sequence[LangSmithRun], examples: Sequence[Example]) -> Ev
 def _failed_call(e: AICallFailed) -> dict:
     """A late or failed call, or a question that fails the question check. A question that fails the check is kept
     for the report, but it is not scored (DESIGN-M2b §2.1)."""
-    question = e.raw if isinstance(e.raw, Question) else None
+    draft = e.raw if isinstance(e.raw, QuestionDraft) else None
     return {
         "outcome": e.outcome,
-        "question": question.model_dump() if question else None,
-        "check_errors": question_errors(question) if question else [],
+        "question": to_question(draft).model_dump() if draft else None,
+        "check_errors": draft_errors(draft) if draft else [],
         "detail": e.detail,
     }

@@ -10,7 +10,7 @@ from langchain_core.messages import AIMessage
 from german_practice.llm import AICallFailed, _Call
 from tests.fakes import Rows, Slow, call, make_llm, reply
 
-Q = dict(theme="daily life", prompt="Ich ___ da.", meaning_en="I am here.", accepted_answers=["bin"])
+Q = dict(sentence="Ich bin da.", meaning_en="I am here.", gap="bin")
 CHECK = dict(correct=False, correct_answer="bin", reason="With 'ich', use 'bin'.")
 
 
@@ -20,7 +20,7 @@ async def ask(llm, validate=lambda q: []):
 
 async def test_question_ok():
     rows = Rows()
-    llm, fake = make_llm(rows, question=[reply(call("Question", **Q))])
+    llm, fake = make_llm(rows, question=[reply(call("QuestionDraft", **Q))])
     out = await ask(llm)
     (row,) = rows.rows
     assert out.question.prompt == "Ich ___ da." and out.call_id == row.call_id
@@ -33,7 +33,8 @@ async def test_question_ok():
 async def test_question_is_one_model_call():
     """No tools and no second request (SPEC §7.1)."""
     rows = Rows()
-    llm, fake = make_llm(rows, question=[reply(call("Question", meaning_en="x")), reply(call("Question", **Q))])
+    broken = reply(call("QuestionDraft", meaning_en="x"))
+    llm, fake = make_llm(rows, question=[broken, reply(call("QuestionDraft", **Q))])
     with pytest.raises(AICallFailed) as e:
         await ask(llm)
     assert fake["question"].calls == 1
@@ -42,16 +43,16 @@ async def test_question_is_one_model_call():
 
 async def test_invalid_question_outcome():
     rows = Rows()
-    llm, _ = make_llm(rows, question=[reply(call("Question", **Q))])
+    llm, _ = make_llm(rows, question=[reply(call("QuestionDraft", **Q))])
     with pytest.raises(AICallFailed) as e:
         await ask(llm, validate=lambda q: ["bad", "worse"])
     assert e.value.outcome == "invalid_question" and rows.rows[0].outcome == "invalid_question"
-    assert e.value.detail == "bad; worse" and e.value.raw.prompt == "Ich ___ da."
+    assert e.value.detail == "bad; worse" and e.value.raw.sentence == "Ich bin da."
 
 
 async def test_question_time_limit_records_the_call():
     rows = Rows()
-    llm, _ = make_llm(rows, time_limits={"question": 0.1}, question=[Slow(1, reply(call("Question", **Q)))])
+    llm, _ = make_llm(rows, time_limits={"question": 0.1}, question=[Slow(1, reply(call("QuestionDraft", **Q)))])
     with pytest.raises(AICallFailed) as e:
         await ask(llm)
     (row,) = rows.rows
@@ -61,7 +62,7 @@ async def test_question_time_limit_records_the_call():
 
 async def test_trace_metadata():
     learner = uuid4()
-    llm, fake = make_llm(check=[reply(call("CheckResult", **CHECK))], question=[reply(call("Question", **Q))])
+    llm, fake = make_llm(check=[reply(call("CheckResult", **CHECK))], question=[reply(call("QuestionDraft", **Q))])
     await llm.check(learner, 7, "data")
     meta = fake["check"].run_metadata[0]
     assert (meta["thread_id"], meta["turn_id"], meta["kind"]) == (str(learner), 7, "check")
@@ -69,6 +70,14 @@ async def test_trace_metadata():
     out = await ask(llm)
     meta = fake["question"].run_metadata[0]
     assert (meta["kind"], meta["turn_id"], meta["call_id"]) == ("question", None, str(out.call_id))
+
+
+async def test_each_call_sets_its_output_method():
+    """The question model does not support a forced tool call (ADR 0016)."""
+    llm, fake = make_llm(check=[reply(call("CheckResult", **CHECK))], question=[reply(call("QuestionDraft", **Q))])
+    await llm.check(uuid4(), 7, "data")
+    await ask(llm)
+    assert (fake["check"].methods, fake["question"].methods) == (["function_calling"], ["json_schema"])
 
 
 async def test_check_ok():
@@ -130,7 +139,7 @@ async def test_run_name_is_the_call_kind():
             if parent_run_id is None:
                 seen.append(kwargs.get("name"))
 
-    llm, _ = make_llm(check=[reply(call("CheckResult", **CHECK))], question=[reply(call("Question", **Q))])
+    llm, _ = make_llm(check=[reply(call("CheckResult", **CHECK))], question=[reply(call("QuestionDraft", **Q))])
     with patch.object(_Call, "config", lambda self, f=_Call.config: f(self) | {"callbacks": [self.usage, RootNames()]}):
         await llm.check(uuid4(), 7, "data")
         await ask(llm)
@@ -139,7 +148,8 @@ async def test_run_name_is_the_call_kind():
 
 async def test_provider_model_comes_from_the_response():
     rows = Rows()
-    named = AIMessage(content="", tool_calls=[call("Question", **Q)], response_metadata={"model_name": "claude-x-1"})
+    meta = {"model_name": "claude-x-1"}
+    named = AIMessage(content="", tool_calls=[call("QuestionDraft", **Q)], response_metadata=meta)
     llm, _ = make_llm(rows, question=[named], check=[reply(call("CheckResult", **CHECK))])
     await ask(llm)
     await llm.check(uuid4(), 7, "data")

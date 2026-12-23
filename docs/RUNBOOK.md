@@ -139,7 +139,7 @@ Each AI call has its own model setting in `.env`:
 - `CHECK_MODEL` checks the answer.
 - `QUESTION_MODEL` makes the next question.
 
-Write each value as `provider:model`, for example `openai:gpt-5`. The default is `anthropic:claude-haiku-5-5`.
+Write each value as `provider:model`, for example `openai:gpt-5`. The default is `anthropic:claude-haiku-5-5` for `CHECK_MODEL` and `anthropic:claude-sonnet-5-5` for `QUESTION_MODEL`. The model of the question call must support `json_schema` output (ADR 0016).
 
 To use a different provider:
 
@@ -213,7 +213,7 @@ The run writes its files to `evals/results/<run-id>/`: `report.md`, `run.json`, 
 
 ### The suite
 
-The `quality` suite asks the tutor for 10 questions for each of the 9 themes, so 90 questions (DESIGN-M2b §2.1). Each question goes through the question check of the app. A question that fails the check is not scored.
+The `quality` suite asks the tutor for 90 questions (DESIGN-M2b §2.1). Each question goes through the question check of the app. A question that fails the check is not scored.
 
 If LangSmith is not available, the run stops before it makes an AI call. If `CHECK_MODEL` or `QUESTION_MODEL` has no provider, or a provider that the app does not know, the run stops before it makes an AI call.
 
@@ -375,7 +375,7 @@ The container reads all settings from environment variables. It reads no `.env` 
 |---|---|---|
 | `DATABASE_URL` | Yes | The PostgreSQL URL. |
 | `ANTHROPIC_API_KEY` | Yes, for the default models | The API key of each model provider in use: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_API_KEY`. |
-| `CHECK_MODEL`, `QUESTION_MODEL` | No | The model of each AI call, as `provider:model`. The default is `anthropic:claude-haiku-5-5`. |
+| `CHECK_MODEL`, `QUESTION_MODEL` | No | The model of each AI call, as `provider:model`. The defaults are `anthropic:claude-haiku-5-5` for the check and `anthropic:claude-sonnet-5-5` for the question. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Yes | The Google OAuth client. |
 | `SESSION_KEY` | Yes | The key that signs the sign-in cookie. |
 | `SECURE_COOKIE` | Yes, behind HTTPS | `true`: the browser sends the sign-in cookie over HTTPS only. The default is `false`. If the server listens on an address other than `127.0.0.1` and the value is not `true`, the server shows a warning when it starts. |

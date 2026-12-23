@@ -1,16 +1,16 @@
 # German Practice: M2b Technical Design (Quality evals)
 
-Status: Accepted v0.5 (2026-12-20)
+Status: Accepted v0.7 (2026-12-23)
 
-This document describes the changes that M2b makes. `ARCHITECTURE.md` describes the system as it is now. `SPEC.md` (v1.31) describes what the product does. If this document and `SPEC.md` do not agree, `SPEC.md` is correct.
+This document describes the changes that M2b makes. `ARCHITECTURE.md` describes the system as it is now. `SPEC.md` (v1.34) describes what the product does. If this document and `SPEC.md` do not agree, `SPEC.md` is correct.
 
-Version 0.4 replaces versions 0.1 to 0.3. SPEC v1.31 changed the scope of M2b: M2b measures the quality of questions and answer checks, with labels from the developer. Teacher labels and blocking move to M2c. Version 0.5 answers the open design questions: the number of questions, the size of the labeled sets, and the answer cases.
+Version 0.4 replaces versions 0.1 to 0.3. SPEC v1.31 changed the scope of M2b: M2b measures the quality of questions and answer checks, with labels from the developer. Teacher labels and blocking move to M2c. Version 0.5 answers the open design questions: the number of questions, the size of the labeled sets, and the answer cases. Version 0.6 follows SPEC v1.32: the tutor selects the setting of a question, so the run asks for a fixed number of questions and not a number for each theme. A case can also have more than one mistake, and the reason must name each one. Version 0.7 follows SPEC v1.33: the question call gets the recent questions, and the run gives it an empty list.
 
 ## 1. Scope
 
 In scope:
 
-- The quality run: the eval run calls the tutor directly, with no learner and no history (SPEC §10.3).
+- The quality run: the eval run calls the tutor directly, with no learner and an empty list of recent questions (SPEC §10.3).
 - The three question judges: Correct German, A1, and Meaning matches (SPEC §10.1).
 - The answer cases and the answer judge (SPEC §10.2).
 - A labeled set and a judge check for each judge, with labels from the developer (SPEC §10.4).
@@ -29,7 +29,7 @@ Out of scope:
 
 ```
 python -m evals run
-   ├─ for each theme, N questions ──> question call ──> question check ──> 3 question judges
+   ├─ N questions ──────────────────> question call ──> question check ──> 3 question judges
    ├─ for each answer case ─────────> check call ─────────────────────────> answer judge
    └─> metrics, cost ──> report and raw results ──> evals post ──> PR comment, eval-results branch
 ```
@@ -38,12 +38,12 @@ python -m evals run
 
 A run has two parts, and both call the tutor directly:
 
-1. **Questions.** The run asks the question call for the same number of questions for each theme. Each question goes through the app's question check (SPEC §7). A question that fails the check is not scored.
+1. **Questions.** The run asks the question call for a fixed number of questions. Each question goes through the app's question check (SPEC §7). A question that fails the check is not scored.
 2. **Answer cases.** The run sends each answer case to the check call: the question, its accepted answers, and the wrong answer.
 
-The run uses the same prompts, models, and question check as the app. It does not use `Practice`, a learner, or a database, because the tutor gets no history (`DESIGN-M4c.md` §2.3).
+The run uses the same prompts, models, and question check as the app. It does not use `Practice`, a learner, or a database, because the judges score each question alone (SPEC §10.3).
 
-There is one suite. It asks for 10 questions for each theme, so a run has 90 questions with the 9 themes of the tutor. If the baselines are too noisy, a later change asks for more questions. The developer runs it on the developer machine ([ADR 0010](adr/0010-evals-run-on-the-developer-machine.md)).
+There is one suite. It asks for 90 questions. If the baselines are too noisy, a later change asks for more questions. The developer runs it on the developer machine ([ADR 0010](adr/0010-evals-run-on-the-developer-machine.md)).
 
 ### 2.2 The question judges
 
@@ -59,14 +59,14 @@ Each judge scores one question in a separate call. The items are thus independen
 
 ### 2.3 The answer cases and the answer judge
 
-The developer writes a fixed set of answer cases in git. Each case has a question, its accepted answers, a wrong answer, and the mistake in a few words. The wrong answer matches no accepted answer, so the app sends it to the check call.
+The developer writes a fixed set of answer cases in git. Each case has a question, its accepted answers, a wrong answer, and each mistake of the answer in a few words. The wrong answer matches no accepted answer, so the app sends it to the check call.
 
 A case result is one of these:
 
 | Tutor result | Case |
 |---|---|
 | Marks the answer correct | Fails. No judge call. |
-| Marks the answer wrong | The answer judge compares the tutor's reason with the mistake of the case. The case passes when the reason names the same mistake. |
+| Marks the answer wrong | The answer judge compares the tutor's reason with the mistakes of the case. The case passes when the reason names each mistake of the case, and no mistake that is not in the answer. |
 
 The set has 50 cases, 10 for each kind of A1 mistake:
 
@@ -116,7 +116,7 @@ These parts go: the `scripted` suite, the scripted learners and personas, the sc
 
 | Decision | Options not used | Reason |
 |---|---|---|
-| The run calls the tutor directly | Keep the runs through `Practice` with scripted learners | The tutor gets no history, so a learner adds nothing to the result. The runs through `Practice` need a database and measured no quality. |
+| The run calls the tutor directly | Keep the runs through `Practice` with scripted learners | A learner adds only the recent questions, and the judges score each question alone. The runs through `Practice` need a database and measured no quality. |
 | One judge call for each question and judge | One call that gives all three verdicts for a question | Separate calls keep each judge simple and each labeled set independent. A single call is cheaper, but one wrong reading of the sentence can fail all three items. |
 | Fixed answer cases from the developer | Wrong answers from AI learners | A fixed case has a known mistake, so the result is the same input on each run. An AI learner gives a different input on each run and no known mistake. |
 | An AI judge compares the reason with the mistake | Match the words of the reason with the words of the mistake | The tutor can name the same mistake in many words. A word match fails correct reasons. |
@@ -151,8 +151,8 @@ The app code does not change. The eval code imports the tutor calls and the ques
 | The developer's German is not good enough to label Correct German or A1. | Items where the developer is not sure. | Leave out an item that the developer cannot label with confidence. Mark such items for the teacher in M2c. |
 | The labeled sets are small, so the confidence interval is wide. | The judge state is `tested, small set`. | Add items to `test`. The report shows the state next to each metric. |
 | The answer cases are too easy, so the metric is high but says little. | Almost all cases pass on each run. | Add cases with harder mistakes, for example a wrong case ending in a correct word. |
-| Each run gives different questions, so the metrics are noisy. | The difference to the baseline changes between two runs of the same code. | Use enough questions for each theme. The check does not block in M2b. M2c decides the margins with this data. |
-| The judges cost too much. | The AI cost in the report. | Keep the judge effort low. Use fewer questions for each theme. |
+| Each run gives different questions, so the metrics are noisy. | The difference to the baseline changes between two runs of the same code. | Use enough questions. The check does not block in M2b. M2c decides the margins with this data. |
+| The judges cost too much. | The AI cost in the report. | Keep the judge effort low. Use fewer questions. |
 
 ## 7. Tests
 
@@ -163,7 +163,7 @@ The app code does not change. The eval code imports the tutor calls and the ques
 
 ## 8. Done criteria for M2b
 
-1. A run calls the tutor directly, with the same number of questions for each theme, and checks all answer cases.
+1. A run calls the tutor directly, with a fixed number of questions, and checks all answer cases.
 2. The three question judges and the answer judge score each run.
 3. Each judge has a labeled set from the developer, and `evals judge-check` shows its agreement and state.
 4. The report shows the four metrics of SPEC §11 with the baseline, the judge states, and the AI cost.

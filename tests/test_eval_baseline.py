@@ -285,9 +285,7 @@ def rows(invalid: int, model: str = "claude-haiku-5-5") -> list[RowResult]:
         outcome = "invalid_question" if i < invalid else "ok"
         calls = [{"kind": "question", "outcome": outcome, "model": "fake", "provider_model": model}]
         outputs = {"outcome": outcome, "question": None, "check_errors": [], "detail": "", "ai_calls": calls}
-        found.append(
-            RowResult(f"work-{i:02}", {"id": f"work-{i:02}", "kind": "question", "theme": "work"}, outputs, [])
-        )
+        found.append(RowResult(f"question-{i:02}", {"id": f"question-{i:02}", "kind": "question"}, outputs, []))
     return found
 
 

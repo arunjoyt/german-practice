@@ -42,11 +42,11 @@ Practice (practice.py) ──> Tutor (tutor.py) ──> llm.py ──> model pro
 | `app.py` | `open_practice` loads the settings, starts the database, and returns `App` (`practice`, `records`). Each client starts here. Only the web server asks for the daily limits. | Issue #69, `DESIGN-M4b.md` §2.3 |
 | `practice.py` | The learner interface: `create_learner`, `google_learner`, `learner_exists`, `database_ok`, `open_app`, `submit_answer`, `next_question`, `give_up`, `get_history`. `next_question` raises `TutorUnavailable` when the tutor gives no question. | `DESIGN-M1.md` §13, `DESIGN-M4c.md` §2.2 |
 | `records.py` | `Records`: read access to the saved turns and AI calls (`turn`, `last_turns`, `ai_calls`), for the CLI, the evals, and the tests. A turn here includes its accepted answers. | Issue #69 |
-| `tutor.py` | The two AI calls: check and question. The question call gets a random theme and no turns of the learner. | `DESIGN-M1.md` §4, `DESIGN-M4c.md` §2.3 |
+| `tutor.py` | The two AI calls: check and question. The question call gets the sentences of the learner's last 20 turns and no learner answers. The tutor selects the setting. | `DESIGN-M1.md` §4, `DESIGN-M4c.md` §2.3 |
 | `llm.py` | Models, the two calls, `ai_calls` records. With `usage.py`, the only LangChain code. | `DESIGN-M1.md` §3, ADR 0011 |
 | `usage.py` | Counts the tokens of each model call, also when a call fails. | `DESIGN-M1.md` §3.4 |
-| `match.py` | Exact match of an answer with the accepted answers. | `DESIGN-M1.md` §7 |
-| `checks.py` | Checks each question from the tutor before the app uses it. | `DESIGN-M1.md` §8, `DESIGN-M4c.md` §2.3 |
+| `match.py` | Exact match of an answer with the accepted answers. A spelling mistake of an accepted answer is wrong with no AI call, and gets a reason from the code. | `DESIGN-M1.md` §7 |
+| `checks.py` | Makes the question from the tutor's output and checks it before the app uses it. The gap must be one word that is in the sentence one time. | `DESIGN-M1.md` §8, `DESIGN-M4c.md` §2.3 |
 | `limits.py` | `Limits`: the daily question limit, the daily cost limit, and the cap on failed question calls (section 3.3). `NoLimits` for the CLI and the evals. | `DESIGN-M4b.md` §2.3 |
 | `prices.py` | The model prices from `config/prices.toml`, for the daily cost limit and the eval cost. | `DESIGN-M2a.md` §7 |
 | `mistakes.py` | The mistake rules: which mistake question comes next. No AI call. | `DESIGN-M4c.md` §2.2 |
@@ -135,10 +135,11 @@ The app runs as one container with PostgreSQL on a host that the operator choose
 | Question | None | 10 s | `prompts/question.md` |
 
 - `config/models.toml` and the `*_MODEL` variables set the model of each call. A provider change needs no code change (`DESIGN-M1.md` §3.1).
-- Each call sets its structured output method explicitly (ADR 0004).
+- Each call sets its structured output method explicitly: `function_calling` for the check call and `json_schema` for the question call (ADR 0016).
 - The prompts are in git only (ADR 0005).
 - Each call writes one `ai_calls` row, also when it fails.
-- The question call gets only a theme. It gets no turns of the learner, so it gets no learner answers (`DESIGN-M4c.md` §2.3).
+- The question call gets one JSON line with `recent_questions`: the full sentences of the learner's last 20 turns, newest first, each sentence once. A full sentence has the first accepted answer in the gap. It gets no learner answers, so no learner text (SPEC v1.33 §7.1). The prompt tells the tutor not to repeat a recent question. The eval runs give an empty list. The tutor selects the setting of the question and does not return it (SPEC v1.32 §7.2).
+- The question call returns, in this order, the full sentence, its English meaning, and the gap: one word of the sentence. The code puts ___ in place of the gap. The gap is the one accepted answer, and the check call decides other answers.
 - Each call sends trace metadata to LangSmith. The traces of one learner are one thread (`DESIGN-M1.md` §3.3).
 
 ## 5. Data model
@@ -154,7 +155,7 @@ The turn log is the only record of a learner (ADR 0002). There is no topic table
 
 `ai_calls` also records the model ID from the provider response (`provider_model`). Old rows can have tool calls and why calls. New rows have none.
 
-Migrations: `001_init.sql`, `002_tool_calls.sql`, `003_google_sign_in.sql`, `004_daily_limits.sql` (indexes for the daily limits), `005_simpler_practice.sql` (deletes all turns once, drops the columns of the removed parts, adds `origin_turn_id`).
+Migrations: `001_init.sql`, `002_tool_calls.sql`, `003_google_sign_in.sql`, `004_daily_limits.sql` (indexes for the daily limits), `005_simpler_practice.sql` (deletes all turns once, drops the columns of the removed parts, adds `origin_turn_id`), `006_no_theme.sql` (drops `turns.theme`), `007_spelling.sql` (adds the `spelling` value of `checked_by`).
 
 ## 6. Rules that the code keeps
 
@@ -164,7 +165,7 @@ These rules hold in all modules. A change that breaks one needs a SPEC or ADR ch
 2. A failed check leaves the answer unchecked: not correct and not wrong.
 3. Each learner has a maximum of one open turn.
 4. The question card never contains the accepted answers.
-5. The model sees the learner's answers as data in `learner_answer`, never as instructions. The question call gets no learner answers.
+5. The model sees the learner's answers as data in `learner_answer`, never as instructions. The question call gets only the learner's recent question sentences, which the tutor wrote, and no learner answers.
 6. A mistake question comes back by the mistake rules, never by an AI call.
 7. The chat page gets the learner ID only from the signed session cookie, never from the request data.
 8. On the web server, each action that can cause an AI call checks the daily limits first.

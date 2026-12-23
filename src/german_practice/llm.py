@@ -14,18 +14,21 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel
 
+from german_practice.checks import to_question
 from german_practice.config import Settings
 from german_practice.domain import AICallRecord
 from german_practice.prompts import Prompt, Prompts
-from german_practice.schemas import CheckResult, Question
+from german_practice.schemas import CheckResult, Question, QuestionDraft
 from german_practice.usage import UsageRecorder
 
 TIME_LIMITS = {"check": 6.0, "question": 10.0}
+# json_schema for the question call: its model does not support a forced tool call (ADR 0016).
+OUTPUT_METHODS = {"check": "function_calling", "question": "json_schema"}
 
 log = logging.getLogger(__name__)
 
 Recorder = Callable[[AICallRecord], Awaitable[None]]
-Validator = Callable[[Question], list[str]]
+Validator = Callable[[QuestionDraft], list[str]]
 
 
 class AICallFailed(Exception):
@@ -79,16 +82,16 @@ class LLM:
         call = _Call(self, "question", learner_id, turn_id=None)
 
         async def run() -> Question:
-            question = await self._structured(call, Question, data)
-            if errors := validate(question):
-                raise AICallFailed("invalid_question", "; ".join(errors), raw=question)
-            return question
+            draft = await self._structured(call, QuestionDraft, data)
+            if errors := validate(draft):
+                raise AICallFailed("invalid_question", "; ".join(errors), raw=draft)
+            return to_question(draft)
 
         return QuestionOutput(await call.run(run()), call.call_id)
 
     async def _structured(self, call: "_Call", schema: type[BaseModel], data: str) -> Any:
         runnable = self.models[call.kind].model.with_structured_output(
-            schema, method="function_calling", include_raw=True
+            schema, method=OUTPUT_METHODS[call.kind], include_raw=True
         )
         messages = [SystemMessage(self.prompts[call.kind].text), HumanMessage(data)]
         # include_raw=True: the output is a dict with raw, parsed, and parsing_error

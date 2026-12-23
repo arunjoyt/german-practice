@@ -50,7 +50,7 @@ class LoopTutor:
         await asyncio.sleep(DELAY)
         return CheckResult(correct=False, correct_answer=turn.accepted_answers[0], reason="Stub reason.")
 
-    async def question(self, learner_id: UUID) -> QuestionOutput:
+    async def question(self, learner_id: UUID, recent: list[str]) -> QuestionOutput:
         await asyncio.sleep(DELAY)
         if self.fail_every and next(self._calls) % self.fail_every == 0:
             raise AICallFailed("timeout", "stub failure")

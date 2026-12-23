@@ -112,12 +112,6 @@ async def test_exact_answer_is_correct_with_no_ai_call(chat, db, learner):
     assert c.tutor.total_calls == 0
 
 
-async def test_spelling_shows_the_correct_spelling(chat, db, learner):
-    turn = await open_turn(db, learner, accepted_answers=["fährt"])
-    r = await chat().http.post(f"/turns/{turn.id}/answer", data={"answer": "faehrt"})
-    assert "✅ Correct! Spelling: <strong>fährt</strong>" in r.text
-
-
 async def test_wrong_answer_shows_the_correct_answer_and_the_reason(chat, db, learner):
     turn = await open_turn(db, learner, accepted_answers=["bin"])
     c = chat(check=[check(False, "bin", "Use 'bin' with 'ich'.")])

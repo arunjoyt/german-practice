@@ -10,6 +10,12 @@ def env(monkeypatch):
     return monkeypatch
 
 
+def test_default_models(env):
+    settings = Settings.from_env()
+    assert settings.check.model == "anthropic:claude-haiku-5-5"
+    assert settings.question.model == "anthropic:claude-sonnet-5-5"
+
+
 def test_missing_anthropic_key(env):
     assert Settings.from_env().missing_keys() == ["ANTHROPIC_API_KEY"]
 

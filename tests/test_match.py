@@ -2,7 +2,7 @@ import unicodedata
 
 import pytest
 
-from german_practice.match import match, normalize
+from german_practice.match import match, normalize, spelling_reason
 
 
 @pytest.mark.parametrize(
@@ -10,16 +10,16 @@ from german_practice.match import match, normalize
     [
         ("bin", ["bin"], "exact"),
         ("  bin  ", ["bin"], "exact"),
-        ("bin.", ["bin"], "exact"),
-        ("bin", ["bin!"], "exact"),
-        ("bin..", ["bin"], "no_match"),  # only one final mark is removed
-        ("fahrt", ["fährt"], "no_match"),
-        ("faehrt", ["fährt"], "exact_spelling"),
-        ("Strasse", ["Straße"], "exact_spelling"),
-        ("Uebung", ["Übung"], "exact_spelling"),
+        ("bin.", ["bin"], "spelling"),  # punctuation counts (SPEC §6.4)
+        ("bin", ["bin!"], "spelling"),
+        ("bin..", ["bin"], "no_match"),
+        ("fahrt", ["fährt"], "no_match"),  # a missing letter is not only spelling: the tutor checks it
+        ("faehrt", ["fährt"], "spelling"),  # umlauts count
+        ("Strasse", ["Straße"], "spelling"),
+        ("Uebung", ["Übung"], "spelling"),
         ("habe", ["bin"], "no_match"),
-        ("Bin", ["bin"], "no_match"),  # case counts (SPEC §6.4)
-        ("krankenhaus", ["Krankenhaus"], "no_match"),  # a noun needs its capital letter
+        ("Bin", ["bin"], "spelling"),  # case counts (SPEC §6.4)
+        ("krankenhaus", ["Krankenhaus"], "spelling"),  # a noun needs its capital letter
     ],
 )
 def test_match(answer, accepted, expected):
@@ -38,3 +38,19 @@ def test_many_spaces_are_one():
 
 def test_normalize_all_steps():
     assert normalize("  Grüße  aus  Köln! ") == "Gruesse aus Koeln"
+
+
+@pytest.mark.parametrize(
+    "answer, correct, reason",
+    [
+        ("faehrt", "fährt", "Check the spelling: 'ä' not 'ae'."),
+        ("ich", "Ich", "Check the spelling: the capital letters."),
+        ("bin.", "bin", "Check the spelling: no '.' at the end."),
+        ("bin", "bin!", "Check the spelling: '!' at the end."),
+        ("strasse", "Straße", "Check the spelling: 'ß' not 'ss' and the capital letters."),
+        ("Faehrt?", "fährt", "Check the spelling: 'ä' not 'ae', the capital letters and no '?' at the end."),
+    ],
+)
+def test_spelling_reason_names_each_difference(answer, correct, reason):
+    assert match(answer, [correct]) == "spelling"
+    assert spelling_reason(answer, correct) == reason

@@ -8,6 +8,7 @@
 - Provider model IDs: claude-sonnet-5-5
 - Prompt versions: check `check-v3`, question `question-v12`
 - Experiment: [quality-9a2acb4-b2797fc1](https://aws.smith.langchain.com/o/3b6552f7-e6be-428d-a038-69643758b071/projects/p/a39972f3-4748-4afb-92b0-e02a1b0bf083)
+- This run is a baseline on `cb7688a`
 - Baseline: no baseline
 - Prices of 2026-12-04
 

@@ -1,6 +1,7 @@
-"""The question check results of a run (DESIGN-M2b §2.1). No AI call."""
+"""The question check results and the question metrics of a run (DESIGN-M2b §2.1, §2.3). No AI call."""
 
-from evals.metrics import QuestionCounts, question_check, summary_metrics
+from evals.metrics import QUESTION_METRICS, QuestionCounts, fully_labeled, question_check, summary_metrics
+from evals.sheet import RowLabels
 
 
 def test_each_row_is_one_request():
@@ -25,3 +26,15 @@ def test_a_late_call_scores_zero():
 def test_summary():
     outputs = [{"outcome": "ok"}, {"outcome": "invalid_question"}, None, {"outcome": "ok"}]
     assert summary_metrics(outputs) == [{"key": "run_valid_questions", "score": 0.5}]
+
+
+def test_the_question_metrics_leave_out_empty_labels():
+    rows = [
+        RowLabels({"correct_german": False, "a1": True, "meaning_matches": True}),
+        RowLabels({"correct_german": True, "a1": False}),
+        RowLabels(),
+    ]
+    found = {m.item: (m.count(rows).n, m.count(rows).of) for m in QUESTION_METRICS}
+    assert found == {"correct_german": (1, 2), "a1": (1, 2), "meaning_matches": (1, 1)}
+    assert fully_labeled(rows)
+    assert not fully_labeled(rows[1:]) and not fully_labeled([])

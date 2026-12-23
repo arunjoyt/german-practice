@@ -1,8 +1,8 @@
-"""The quality run (DESIGN-M2b §2.1): the run calls the tutor directly, with no learner and no database."""
+"""The question run (DESIGN-M2b §2.1): learners that ask the tutor for questions, one after the other. No database."""
 
 import json
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable, Sequence
 from dataclasses import asdict
 from typing import Any, cast
@@ -14,34 +14,33 @@ from langsmith.schemas import Example
 from langsmith.schemas import Run as LangSmithRun
 
 from evals.cost import total_cost, tutor_cost
-from evals.dataset import DATASET, SPLIT, sync_dataset
+from evals.dataset import RunSize, run_examples
 from evals.metrics import question_check, summary_metrics
 from evals.results import RowResult, RunInfo
-from german_practice.checks import draft_errors, to_question
+from german_practice.checks import GAP, draft_errors, to_question
 from german_practice.domain import AICallRecord
 from german_practice.llm import LLM, AICallFailed
+from german_practice.practice import RECENT_TURNS
 from german_practice.prices import Prices
-from german_practice.schemas import QuestionDraft
+from german_practice.schemas import Question, QuestionDraft
 from german_practice.tutor import Tutor
 
-MAX_CONCURRENCY = 1  # more than 1 can go over the rate limit of the provider
-SUITES = ("quality",)  # DESIGN-M2b §2.1: one suite
+MAX_CONCURRENCY = 0  # one row after the other: a question call needs the earlier questions of its learner
+SUITE = "quality"
 ROW_EVALUATORS = [question_check, tutor_cost]
 
 
 class Run:
     """One `evals run`: copy the examples to LangSmith, ask the tutor, and collect the rows."""
 
-    def __init__(self, llm: LLM, calls: "CallLog", client: Client, info: RunInfo, mark_baseline: bool = False):
+    def __init__(self, llm: LLM, calls: "CallLog", client: Client, info: RunInfo):
         self.llm = llm
         self.calls = calls
         self.client = client
         self.info = info
-        self.mark_baseline = mark_baseline  # `evals run --baseline` (DESIGN-M2a §8, item 1)
 
     async def play(self) -> list[RowResult]:
-        sync_dataset(self.client)
-        examples = list(self.client.list_examples(dataset_name=DATASET, splits=[SPLIT]))
+        examples = run_examples(self.client, RunSize(self.info.learners, self.info.questions))
         asker = QuestionAsker(self.llm, self.calls, Progress(len(examples), Prices.load()))
         results = await aevaluate(
             asker.ask,
@@ -61,16 +60,32 @@ class Run:
         return rows
 
     def _finish_metadata(self, rows: list[RowResult]) -> None:
-        """The model IDs are known only after the calls, so add them at the end. A baseline run becomes a baseline
-        only at the end, and only when no row failed."""
+        """The model IDs are known only after the calls, so add them at the end."""
         self.info.provider_models = sorted({c["provider_model"] for r in rows for c in r.ai_calls} - {""})
-        if self.mark_baseline and not any(r.error for r in rows):
-            self.info.baseline_commit = self.info.commit
         project = self.client.read_project(project_id=self.info.experiment_id)
         self.info.dataset_id = str(project.reference_dataset_id or "")
         # update_project replaces the metadata, so keep what aevaluate added (git info, dataset_version).
         metadata = {**(project.metadata or {}), **self.info.metadata()}
         self.client.update_project(self.info.experiment_id, metadata=metadata)
+
+
+class Learners:
+    """The learners of a run. A learner is only the list of its sentences (DESIGN-M2b §2.1)."""
+
+    def __init__(self):
+        self.asked: Counter[int] = Counter()
+        self.sentences: dict[int, list[str]] = defaultdict(list)
+
+    def recent(self, learner: int, question: int) -> list[str]:
+        """The input of the next question call: the newest sentences first, as in the app. Each question number must
+        come in its order, or the call gets the wrong sentences."""
+        self.asked[learner] += 1
+        if self.asked[learner] != question:
+            raise RuntimeError(f"question {question} of learner {learner} came as number {self.asked[learner]}")
+        return self.sentences[learner][-RECENT_TURNS:][::-1]
+
+    def add(self, learner: int, question: Question) -> None:
+        self.sentences[learner].append(question.prompt.replace(GAP, question.accepted_answers[0], 1))
 
 
 class QuestionAsker:
@@ -80,25 +95,28 @@ class QuestionAsker:
         self.llm = llm
         self.calls = calls
         self.progress = progress
+        self.learners = Learners()
 
     async def ask(self, inputs: dict) -> dict:
         """aevaluate needs a coroutine function, not a callable object."""
         try:
-            outputs = await self._ask()
+            outputs = await self._ask(inputs["learner"], inputs["question"])
         except Exception as e:
             self.progress.failed(inputs["id"], e)
             raise
         self.progress.row(inputs["id"], outputs)
         return outputs
 
-    async def _ask(self) -> dict:
-        trace_id = uuid4()  # the call needs a learner ID for its trace; the run has no learner
+    async def _ask(self, learner: int, question: int) -> dict:
+        recent = self.learners.recent(learner, question)
+        trace_id = uuid4()  # the call needs a learner ID for its trace; the learners of a run have none
         try:
-            output = await Tutor(self.llm).question(trace_id, [])  # no history (SPEC §10.3)
+            output = await Tutor(self.llm).question(trace_id, recent)
+            self.learners.add(learner, output.question)
             outputs = {"outcome": "ok", "question": output.question.model_dump(), "check_errors": [], "detail": ""}
         except AICallFailed as e:
             outputs = _failed_call(e)
-        return outputs | {"ai_calls": self.calls.pop(trace_id)}
+        return outputs | {"recent": recent, "ai_calls": self.calls.pop(trace_id)}
 
 
 class CallLog:
@@ -153,7 +171,7 @@ def run_summary(runs: Sequence[LangSmithRun], examples: Sequence[Example]) -> Ev
 
 def _failed_call(e: AICallFailed) -> dict:
     """A late or failed call, or a question that fails the question check. A question that fails the check is kept
-    for the report, but it is not scored (DESIGN-M2b §2.1)."""
+    for the report, but it is not labeled (DESIGN-M2b §2.1)."""
     draft = e.raw if isinstance(e.raw, QuestionDraft) else None
     return {
         "outcome": e.outcome,

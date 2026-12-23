@@ -19,7 +19,7 @@ WATCHED_PATHS = ("prompts", "config", "src/german_practice", "evals", "migration
 RESULTS_BRANCH = "eval-results"
 WORKFLOW = "evals.yml"
 TRUSTED_AUTHORS = {"OWNER", "COLLABORATOR"}  # GitHub author_association values (§9.2)
-PR_SUITE = "quality"  # the suite whose report a pull request needs (DESIGN-M2b §2.6)
+PR_SUITE = "quality"  # the suite whose report a pull request needs (DESIGN-M2b §2.4)
 MARKER = re.compile(r"<!-- evals-report code-key=(?P<key>\S+) suite=(?P<suite>\S+) profile=(?P<profile>\S+) -->")
 
 

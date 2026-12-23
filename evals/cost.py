@@ -1,4 +1,4 @@
-"""The cost of the tutor calls (DESIGN-M2b §2.5), from the `ai_calls` records of a run. The cost is information,
+"""The cost of the tutor calls (DESIGN-M2b §2.3), from the `ai_calls` records of a run. The cost is information,
 not a metric."""
 
 from dataclasses import dataclass

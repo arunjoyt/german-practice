@@ -7,6 +7,9 @@ import pytest
 import evals.__main__ as cli
 from evals.__main__ import _check_model_keys
 from evals.judges import SPECS
+from evals.results import write_results
+from tests.test_eval_runner import INFO, ROWS
+from tests.test_eval_sheet import label
 
 KEYS = ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GOOGLE_API_KEY", "LANGSMITH_API_KEY")
 
@@ -83,8 +86,48 @@ async def test_a_judge_baseline_needs_the_test_split():
         await cli.check_judges(["lesson"], "dev", baseline=True)
 
 
-async def test_a_baseline_run_stops_off_main_before_any_ai_call(monkeypatch):
-    monkeypatch.setattr(cli, "check_main", lambda: "A baseline needs the branch main.")
-    monkeypatch.setattr(cli, "_check_keys", lambda settings: pytest.fail("checked the keys"))
-    with pytest.raises(SystemExit, match="needs the branch main"):
-        await cli.run_suite("quality", baseline=True)
+@pytest.mark.parametrize("text", ["0", "100", "-1", "x", "1.5"])
+def test_a_wrong_run_size_stops(monkeypatch, text):
+    monkeypatch.setattr(sys, "argv", ["evals", "run", "--questions", text])
+    monkeypatch.setattr(cli, "run_questions", lambda size: pytest.fail("started a run"))
+    with pytest.raises(SystemExit) as e:
+        cli.main()
+    assert e.value.code == 2
+
+
+def test_a_run_with_no_labels_cannot_be_a_baseline(monkeypatch, tmp_path):
+    monkeypatch.setattr(cli, "_langsmith", lambda: pytest.fail("called LangSmith"))
+    write_results(tmp_path, INFO, ROWS[:2])
+    with pytest.raises(SystemExit, match="label the questions in .*labels.csv first"):
+        cli.mark_baseline(tmp_path)
+
+
+def test_a_run_with_a_failed_row_cannot_be_a_baseline(monkeypatch, tmp_path):
+    monkeypatch.setattr(cli, "_langsmith", lambda: pytest.fail("called LangSmith"))
+    write_results(tmp_path, INFO, ROWS)
+    with pytest.raises(SystemExit, match="a row failed"):
+        cli.mark_baseline(tmp_path)
+
+
+def test_post_makes_the_report_again_with_the_labels(monkeypatch, tmp_path):
+    posted: list[str] = []
+
+    class FakePost:
+        def __init__(self, folder):
+            self.folder = folder
+
+        def post(self):
+            posted.append((self.folder / "report.md").read_text())
+
+    monkeypatch.setattr(cli, "Post", FakePost)
+    monkeypatch.setattr(sys, "argv", ["evals", "post", str(tmp_path)])
+    write_results(tmp_path, INFO, ROWS[:2])
+    (tmp_path / "report.md").write_text("old")
+    label(tmp_path, "question-01", "pass;pass;fail;no")
+    cli.main()
+    assert "| Questions whose English meaning matches | 95% or more | 0 of 1 (0%) |" in posted[0]
+
+    label(tmp_path, "question-02", "maybe;;;")
+    with pytest.raises(SystemExit) as e:
+        cli.main()
+    assert e.value.code == 1 and len(posted) == 1

@@ -190,7 +190,7 @@ The traces go to the project in `LANGSMITH_PROJECT`.
 
 ## Run the evals
 
-The eval harness asks the tutor for questions and records an experiment in LangSmith (DESIGN-M2b §2.1). An eval run makes real AI calls. The first `quality` run measures its cost and its time.
+The eval harness asks the tutor for questions and records an experiment in LangSmith (DESIGN-M2b §2.1). An eval run makes real AI calls. With Claude Sonnet 5.5, a question costs about $0.0034.
 
 1. Set `ANTHROPIC_API_KEY` and `LANGSMITH_API_KEY` in `.env`.
 2. Install the dependencies with the `evals` group:
@@ -199,25 +199,49 @@ The eval harness asks the tutor for questions and records an experiment in LangS
    uv sync --extra anthropic --group evals
    ```
 
-3. Run the `quality` suite:
+3. Start a run:
 
    ```sh
    uv run --env-file .env python -m evals run
    ```
 
-The run uses no database. It calls the tutor directly, with no learner and no history.
+The run has 1 learner with 10 questions. To change the size, add `--learners <n>` or `--questions <n>`, from 1 to 99. `--questions` is the number for each learner.
+
+The run uses no database. A learner is only a list of sentences: each question call gets the learner's earlier sentences, as in the app.
 
 During the run, the command writes one line after each row: the rows done, the seconds since the start, and the AI cost so far. A row with no valid question also writes a line with its outcome.
 
-The run writes its files to `evals/results/<run-id>/`: `report.md`, `run.json`, and `rows.jsonl`. The command shows the path of the report and the link to the experiment. If a row fails, the command exits with code 1.
+The run writes its files to `evals/results/<run-id>/`: `report.md`, `run.json`, `rows.jsonl`, and the labeling sheet `labels.csv`. The command shows the paths of the report and the sheet, and the link to the experiment. If a row fails, the command exits with code 1.
 
-### The suite
+### Label the questions
 
-The `quality` suite asks the tutor for 90 questions (DESIGN-M2b §2.1). Each question goes through the question check of the app. A question that fails the check is not scored.
+The sheet has one row for each question that passed the question check of the app (DESIGN-M2b §2.2). The answer is in square brackets in the sentence.
+
+1. Send `labels.csv` to the teacher. It opens in a spreadsheet program. The columns are separated by semicolons.
+2. The teacher writes `pass` or `fail` in these columns, and can write a comment:
+
+   | Column | `pass` means |
+   |---|---|
+   | `correct_german` | The full sentence is correct German. |
+   | `a1` | The sentence and its answer are at A1 level. |
+   | `meaning_matches` | The English sentence has the same meaning as the German sentence. |
+
+   An empty label is not scored. Do not change the `row` column. The comments go on the public `eval-results` branch and in the report, so do not write names in them.
+
+3. Save the sheet as CSV with the same name in the run folder. A CSV file with commas or tabs is also correct.
+4. Make the report again:
+
+   ```sh
+   uv run python -m evals report evals/results/<run-id>
+   ```
+
+If a label or a row is wrong, the command shows the row and stops.
+
+### The report
 
 If LangSmith is not available, the run stops before it makes an AI call. If `CHECK_MODEL` or `QUESTION_MODEL` has no provider, or a provider that the app does not know, the run stops before it makes an AI call.
 
-The report shows the questions that pass and fail the question check, the late and failed calls, and the cost of the tutor calls. The judges and the four metrics of SPEC §11 come later in M2b. The cost is information, not a metric. It comes from the prices in `config/prices.toml`. If a model has no price there, the report shows "no price". When the provider changes its prices, update the file and its date.
+The report shows the three question metrics of SPEC §11 and each question with a fail. Before the teacher labels the run, it shows "Not labeled". It also shows the questions that pass and fail the question check, the late and failed calls, and the cost of the tutor calls. With 10 questions, one fail changes a metric by 10 points, so read each fail. The cost is information, not a metric. It comes from the prices in `config/prices.toml`. If a model has no price there, the report shows "no price". When the provider changes its prices, update the file and its date.
 
 To make the report again after a change to the metrics or the prices, run the `report` command on the run folder. This command makes no AI call and does not use LangSmith:
 
@@ -262,7 +286,7 @@ Before it makes an AI call, the command checks the labeled items. It stops and s
 
 ## Post the eval report
 
-CI does not run the evals. It makes no AI call and has no API keys. On a pull request that changes a watched path, the `evals` check passes only when the pull request has a `quality` report for its head commit (DESIGN-M2a §9, DESIGN-M2b §2.6). A report of an older suite (`scripted`, `ai`, or `ci`) does not count. Run the `quality` suite and post again.
+CI does not run the evals. It makes no AI call and has no API keys. On a pull request that changes a watched path, the `evals` check passes only when the pull request has a `quality` report for its head commit (DESIGN-M2a §9, DESIGN-M2b §2.4). A report of an older suite (`scripted`, `ai`, or `ci`) does not count. Run the evals and post again. The report can be "Not labeled".
 
 The watched paths are `prompts/`, `config/`, `src/german_practice/`, `evals/`, `migrations/`, and `uv.lock`. The code key is a hash of their contents in a commit. `evals run` writes the code key to `run.json` and to the top of `report.md`.
 
@@ -282,11 +306,13 @@ The watched paths are `prompts/`, `config/`, `src/german_practice/`, `evals/`, `
 
 `evals post` does these steps:
 
-1. It posts `report.md` as a comment on the pull request.
+1. It makes `report.md` again, with the newest labels, and posts it as a comment on the pull request.
 2. It pushes the run folder to `results/<run-id>/` on the `eval-results` branch. Nothing merges this branch into `main`.
 3. It starts the newest `evals` check of the branch again.
 
-On `main`, `evals post` does only step 2.
+On `main`, `evals post` makes the report again and does step 2, with no comment.
+
+After the teacher labels the run, post the same run folder again. The code must be the same as in the run.
 
 If you push a new commit that changes a watched path, the code key changes. Run the evals and post again. A merge of `main` into the branch can also change the code key.
 
@@ -300,23 +326,20 @@ The check reads only the newest `quality` report comment from the owner or a col
 
 ## Make the baselines
 
-A baseline is a run on `main` that the reports of later runs compare with (DESIGN-M2a §8). Make the baselines on `main`, with no uncommitted changes.
+A baseline is a labeled run that the reports of later runs compare with (DESIGN-M2a §8, DESIGN-M2b §2.4). Make the baselines on `main`, with no uncommitted changes.
 
-After each merge that changes a watched path, make a `quality` baseline:
+After a merge that changes a watched path, make a baseline:
 
 1. Update `main`: `git switch main && git pull`.
-2. If the newest `quality` report on the pull request has the code key of `HEAD`, mark the run of the pull request. This makes no AI call:
+2. If the newest report on the pull request has the code key of `HEAD`, use the run of the pull request. If not, start a new run on `main`.
+3. If the run has no labels, the teacher labels it. See "Label the questions".
+4. Mark the run as the baseline. This makes no AI call:
 
    ```sh
    uv run --env-file .env python -m evals post evals/results/<run-id> --baseline
    ```
 
-3. If not, run the `quality` suite as a baseline, and post the run:
-
-   ```sh
-   uv run --env-file .env python -m evals run --baseline
-   uv run python -m evals post evals/results/<run-id>
-   ```
+The code key must stay the same until the run is marked. If a watched path changes on `main` before the teacher is done, the run cannot become a baseline.
 
 Check each judge whose prompt, model, settings, or labels changed since its last baseline:
 
@@ -324,14 +347,15 @@ Check each judge whose prompt, model, settings, or labels changed since its last
 uv run --env-file .env python -m evals judge-check --split test --baseline
 ```
 
-A run with a failed row, or a judge check with a failed call, does not become a baseline. The command tells you.
+A judge check with a failed call does not become a baseline. The command tells you.
 
-`evals post --baseline` marks the run only when all these conditions are true. If one is false, use `evals run --baseline`.
+`evals post --baseline` marks the run only when all these conditions are true. If one is false, start a new run on `main` and label it.
 
 1. The current branch is `main`, with no uncommitted changes.
 2. The code key of the run is the code key of `HEAD`.
 3. The run commit is an ancestor of `HEAD`.
 4. The experiment of the run is not a baseline already.
+5. Each of the three metrics has a label, and no row of the run failed.
 
 ### Which baseline a report uses
 
@@ -341,7 +365,9 @@ The report shows the baseline value next to each value of the run. If a model ID
 
 The report reads the raw results of the baseline from `evals/results/` or from the `eval-results` branch. Thus post each baseline run. `evals report` also finds the baseline in these places.
 
-To show the comparison in the LangSmith UI, set the newest `quality` baseline as the baseline of the dataset `german-practice-quality`.
+To show the comparison in the LangSmith UI, set the newest baseline as the baseline of the dataset `german-practice-questions`.
+
+Runs from before the run had learners are in the old dataset `german-practice-quality`. They have no labels and are never a baseline.
 
 Runs of the `scripted` suite, from before M2b, have other files. `evals report` cannot read them, and they are never a baseline of a `quality` run.
 

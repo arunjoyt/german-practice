@@ -52,7 +52,7 @@ The chat page also needs a Google OAuth client. To see the chat page with no Goo
 
 ### Eval harness (M2a, M2b)
 
-- `python -m evals run` asks the tutor for 90 questions, with no learner and no database. It writes a report with the questions that pass the question check, and the cost.
+- `python -m evals run` asks the tutor for questions: 1 learner with 10 questions by default. Each question call gets the learner's earlier sentences. The run writes a labeling sheet for a German teacher, and a report with the three question metrics and the cost.
 - Each run is a LangSmith experiment. A run can be a baseline, and the report compares a run with its baseline.
 - On a pull request, CI checks that the eval report is for the current code. The check does not block a merge.
 - `python -m evals judge-check` compares AI judges with labeled sets. M4c removed the old judges. M2c adds new judges.

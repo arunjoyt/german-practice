@@ -15,13 +15,13 @@ Stack: Python 3.12, FastAPI, LangChain, Anthropic (default model provider), Post
 
 ## Status
 
-This project is a work in progress. The tutor works as a chat page on a server for a small group of test learners, and as a CLI on the developer's computer. M2b, the question evals, is in progress.
+This project is a work in progress. The tutor works as a chat page on a server for a small group of test learners, and as a CLI on the developer's computer.
 
 | Milestone | Status | What it adds |
 |---|---|---|
 | M1, Tutor prototype | Done: tag `m1` (2026-12-02) ([DESIGN-M1](docs/DESIGN-M1.md)) | The tutor, the turn log, and the starter questions, in a CLI. |
 | M2a, Eval harness | Done: tag `m2a` (2026-12-09) ([DESIGN-M2a](docs/DESIGN-M2a.md)) | Simulated learners, the code metrics, AI judges checked against labeled sets, and the cost and latency of each run. |
-| M2b, Question evals | In progress ([DESIGN-M2b](docs/DESIGN-M2b.md)) | A German teacher labels the questions of an eval run. The report shows three question metrics. |
+| M2b, Question evals | Done: tag `m2b` (2026-12-23) ([DESIGN-M2b](docs/DESIGN-M2b.md)) | A German teacher labels the questions of an eval run. The report shows three question metrics. |
 | M2c, Answer checks, judges, and blocking | Not started | Answer checks, and AI judges that are tested against the teacher's labels. The eval check in CI starts to block a change. |
 | M3, Chat page | Done: tag `m3` (2026-12-11) ([DESIGN-M3](docs/DESIGN-M3.md)) | A chat page for one test user. |
 | M4, Sign-in | Done: tag `m4` (2026-12-11) ([DESIGN-M4](docs/DESIGN-M4.md)) | Google sign-in on the chat page. |
@@ -44,7 +44,7 @@ The chat page also needs a Google OAuth client. To see the chat page with no Goo
 ### Tutor (M1, M4c)
 
 - The tutor asks one A1 gap question at a time, with the English meaning of the sentence, and checks the answer. An exact match needs no AI call.
-- An AI call writes each new question. The call gets no history.
+- An AI call writes each new question. The call gets the learner's recent sentences, so that it does not repeat a question. It gets no learner answers.
 - The code checks each question from the AI. If a question is not valid or is late, the page shows "Try again".
 - A wrong question comes back 3 turns later, and an open mistake comes back every 5th question. These rules need no AI call.
 - If the check call fails, the answer is "unchecked", not wrong.
@@ -53,7 +53,7 @@ The chat page also needs a Google OAuth client. To see the chat page with no Goo
 ### Eval harness (M2a, M2b)
 
 - `python -m evals run` asks the tutor for questions: 1 learner with 10 questions by default. Each question call gets the learner's earlier sentences. The run writes a labeling sheet for a German teacher, and a report with the three question metrics and the cost.
-- Each run is a LangSmith experiment. A run can be a baseline, and the report compares a run with its baseline.
+- Each run is a LangSmith experiment. A labeled run can be a baseline, and the report compares a run with its baseline.
 - On a pull request, CI checks that the eval report is for the current code. The check does not block a merge.
 - `python -m evals judge-check` compares AI judges with labeled sets. M4c removed the old judges. M2c adds new judges.
 
@@ -78,14 +78,31 @@ The chat page also needs a Google OAuth client. To see the chat page with no Goo
 
 ### Known problems
 
-- Some questions from the AI are not valid. The learner then taps "Try again". The `scripted` report measures the share.
-- Open bugs, for example [#9](https://github.com/arunjoyt/german-practice/issues/9) and [#11](https://github.com/arunjoyt/german-practice/issues/11).
+- Some questions from the AI are not valid. The learner then taps "Try again". The eval report shows how many questions fail the question check.
+- New learners get similar first questions.
+- Open bugs, for example [#8](https://github.com/arunjoyt/german-practice/issues/8).
 
 Each fix gets a measured before and after against the baselines ([ADR 0008](docs/adr/0008-tutor-changes-after-the-harness.md)).
 
 ## Eval results
 
-These results are for the M4b code, before M4c. M4c removed most of these metrics. The results of the M4c code come with its `scripted` baseline.
+### Question quality (M2b)
+
+The baseline on `main` at commit `cb7688a` (2026-12-23): 1 learner with 10 questions. The tutor uses `claude-sonnet-5-5` for the questions. A German teacher labeled each question.
+
+| Metric (SPEC §11) | Target | Result |
+|---|---|---|
+| Questions that are not correct German | less than 2% | 0 of 10 |
+| Questions at A1 level | 90% or more | 10 of 10 |
+| Questions whose English meaning matches | 95% or more | 10 of 10 |
+
+The run is small. It shows that there is no clear problem, but it does not show that a target is met. The 10 questions cost $0.027.
+
+The full report is on the `eval-results` branch: [report](https://github.com/arunjoyt/german-practice/blob/eval-results/results/20261223-101151-9a2acb4-7a1d/report.md).
+
+### Older results (M4b)
+
+These results are for the M4b code. M4c and M2b removed these metrics.
 
 The baselines on `main` at commit `4e9eb42` (2026-12-15). The tutor uses `claude-haiku-5-5` for all its AI calls.
 
@@ -119,7 +136,7 @@ The full reports are on the `eval-results` branch: [`scripted`](https://github.c
 3. [`src/german_practice/practice.py`](src/german_practice/practice.py): the entry point for each turn.
 4. [`src/german_practice/llm.py`](src/german_practice/llm.py): the models and the AI calls. LangChain code is only in this module and `usage.py` ([ADR 0011](docs/adr/0011-langchain-only-in-three-modules.md)).
 5. [docs/DESIGN-M2a.md](docs/DESIGN-M2a.md): the design of the eval harness.
-6. [docs/DESIGN-M4c.md](docs/DESIGN-M4c.md): the design of the newest milestone, simpler practice.
+6. [docs/DESIGN-M2b.md](docs/DESIGN-M2b.md): the design of the newest milestone, question evals.
 
 ## Documents
 

@@ -6,7 +6,7 @@ German Practice is an AI tutor for German learners at level A1. The tutor asks o
 
 - **Tutor:** an AI call writes each new question: an A1 sentence with one gap and its English meaning. The code checks each question. Fixed rules in the code bring back a wrong question, with no AI call.
 - **Chat page:** a web page with Google sign-in, and a CLI.
-- **Eval harness:** the harness asks the tutor for 10 questions for each theme. The report shows the questions that pass the question check and the cost, and compares the run with a baseline.
+- **Eval harness:** the harness asks the tutor for 90 questions. The report shows the questions that pass the question check and the cost, and compares the run with a baseline.
 - **Observability:** each AI call writes a row with the model, the prompt version, the tokens, the latency, and the outcome. It also writes a LangSmith trace.
 
 Stack: Python 3.12, FastAPI, LangChain, Anthropic (default model provider), PostgreSQL, LangSmith, and GitHub Actions.
@@ -51,7 +51,7 @@ The chat page also needs a Google OAuth client. To see the chat page with no Goo
 
 ### Eval harness (M2a, M2b)
 
-- `python -m evals run` asks the tutor for 10 questions for each theme, with no learner and no database. It writes a report with the questions that pass the question check, and the cost.
+- `python -m evals run` asks the tutor for 90 questions, with no learner and no database. It writes a report with the questions that pass the question check, and the cost.
 - Each run is a LangSmith experiment. A run can be a baseline, and the report compares a run with its baseline.
 - On a pull request, CI checks that the eval report is for the current code. The check does not block a merge.
 - `python -m evals judge-check` compares AI judges with labeled sets. M4c removed the old judges. M2b adds new judges.

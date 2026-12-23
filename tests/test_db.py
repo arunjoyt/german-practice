@@ -25,8 +25,8 @@ async def test_one_open_turn_per_learner(db, learner):
     with pytest.raises(UniqueViolation):
         async with db.pool.connection() as conn:
             await conn.execute(
-                "insert into turns (learner_id, seq, source, theme, prompt, meaning_en, accepted_answers)"
-                " values (%s, 99, 'tutor', 't', 'p', 'm', '{}')",
+                "insert into turns (learner_id, seq, source, prompt, meaning_en, accepted_answers)"
+                " values (%s, 99, 'tutor', 'p', 'm', '{}')",
                 (learner,),
             )
     assert await add_turn(db, learner, open_turn=True, prompt="other") == first
@@ -36,8 +36,8 @@ async def test_a_mistake_question_needs_its_first_turn(db, learner):
     with pytest.raises(CheckViolation):
         async with db.pool.connection() as conn:
             await conn.execute(
-                "insert into turns (learner_id, seq, source, theme, prompt, meaning_en, accepted_answers)"
-                " values (%s, 1, 'mistake', 't', 'p', 'm', '{}')",
+                "insert into turns (learner_id, seq, source, prompt, meaning_en, accepted_answers)"
+                " values (%s, 1, 'mistake', 'p', 'm', '{}')",
                 (learner,),
             )
 

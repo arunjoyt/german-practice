@@ -71,7 +71,6 @@ async def learner(db):
 
 def question(**overrides) -> Question:
     fields = dict(
-        theme="daily life",
         prompt="Ich ___ müde.",
         meaning_en="I am tired.",
         accepted_answers=["bin"],

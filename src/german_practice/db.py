@@ -142,7 +142,6 @@ class Database:
                     learner_id,
                     draft.source,
                     draft.origin_turn_id,
-                    q.theme,
                     q.prompt,
                     q.meaning_en,
                     q.accepted_answers,
@@ -228,8 +227,8 @@ _OPEN_TURN = "where learner_id = %s and answered_at is null"  # at most one (tur
 _NEXT_SEQ = "select coalesce(max(seq), 0) + 1 from turns where learner_id = %s"
 
 _INSERT_TURN = f"""
-insert into turns (learner_id, seq, source, origin_turn_id, theme, prompt, meaning_en, accepted_answers)
-values (%s, ({_NEXT_SEQ}), %s, %s, %s, %s, %s, %s)
+insert into turns (learner_id, seq, source, origin_turn_id, prompt, meaning_en, accepted_answers)
+values (%s, ({_NEXT_SEQ}), %s, %s, %s, %s, %s)
 returning *
 """  # noqa: S608 - _NEXT_SEQ is a LiteralString constant
 

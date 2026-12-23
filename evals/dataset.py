@@ -2,22 +2,20 @@
 
 from langsmith import Client
 
-from german_practice.tutor import THEMES
-
 DATASET = "german-practice-quality"
 SPLIT = "quality"
-QUESTIONS_PER_THEME = 10
+QUESTIONS = 90
 
 
 def question_examples() -> dict[str, dict]:
     """One example for each question that the run asks for. The ID stays the same from run to run, so the LangSmith
     UI can compare the questions of two runs one by one."""
-    ids = {f"{theme.replace(' ', '-')}-{n:02}": theme for theme in THEMES for n in range(1, QUESTIONS_PER_THEME + 1)}
-    return {i: {"inputs": {"id": i, "kind": "question", "theme": theme}, "split": SPLIT} for i, theme in ids.items()}
+    ids = [f"question-{n:02}" for n in range(1, QUESTIONS + 1)]
+    return {i: {"inputs": {"id": i, "kind": "question"}, "split": SPLIT} for i in ids}
 
 
 def sync_dataset(client: Client) -> None:
-    description = "The quality run. The code makes the examples from the themes of the tutor: do not edit them here."
+    description = "The quality run. The code makes the examples: do not edit them here."
     sync_examples(client, DATASET, description, "example", question_examples())
 
 

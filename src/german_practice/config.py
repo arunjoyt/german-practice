@@ -8,7 +8,8 @@ from pathlib import Path
 from german_practice.prices import PRICES_FILE, Prices
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_MODEL = "anthropic:claude-haiku-5-5"
+DEFAULT_CHECK_MODEL = "anthropic:claude-haiku-5-5"
+DEFAULT_QUESTION_MODEL = "anthropic:claude-sonnet-5-5"
 DEFAULT_DB = "postgresql://german:german@127.0.0.1:5433/german_practice"
 # The provider packages read these keys from the environment only when they call the API.
 PROVIDER_KEYS = {
@@ -45,8 +46,8 @@ class Settings:
         params = tomllib.loads((ROOT / "config" / "models.toml").read_text())
         return cls(
             database_url=os.environ.get("DATABASE_URL", DEFAULT_DB),
-            check=_call("CHECK_MODEL", params.get("check", {})),
-            question=_call("QUESTION_MODEL", params.get("question", {})),
+            check=_call("CHECK_MODEL", DEFAULT_CHECK_MODEL, params.get("check", {})),
+            question=_call("QUESTION_MODEL", DEFAULT_QUESTION_MODEL, params.get("question", {})),
             google_client_id=os.environ.get("GOOGLE_CLIENT_ID", ""),
             google_client_secret=os.environ.get("GOOGLE_CLIENT_SECRET", ""),
             session_key=os.environ.get("SESSION_KEY", ""),
@@ -147,5 +148,5 @@ def _flag(env_name: str) -> bool:
     return value == "true"
 
 
-def _call(env_name: str, params: dict) -> CallConfig:
-    return CallConfig(model=os.environ.get(env_name, DEFAULT_MODEL), params=params)
+def _call(env_name: str, default: str, params: dict) -> CallConfig:
+    return CallConfig(model=os.environ.get(env_name, default), params=params)

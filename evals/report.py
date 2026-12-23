@@ -7,7 +7,7 @@ from pathlib import Path
 
 from evals.baseline import comparison_url
 from evals.cost import kind_stats, total_cost
-from evals.dataset import QUESTIONS_PER_THEME
+from evals.dataset import QUESTIONS
 from evals.metrics import QuestionCounts
 from evals.results import RowResult, RunInfo
 from german_practice.prices import Prices
@@ -84,7 +84,7 @@ def _questions(rows: list[RowResult], baseline: BaselineResults) -> list[str]:
     lines = [
         "## Questions",
         "",
-        f"The run asks the tutor for {QUESTIONS_PER_THEME} questions for each theme. Each question goes through the",
+        f"The run asks the tutor for {QUESTIONS} questions. Each question goes through the",
         "question check of the app. Only a question that passes the check is scored.",
         "",
         "| Questions | This run | Baseline |",

@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
+from german_practice.checks import GAP
 from german_practice.schemas import CheckedBy, Question, Result
 
 Source = Literal["tutor", "mistake"]
@@ -17,7 +18,6 @@ class Turn(BaseModel):
     seq: int
     source: Source
     origin_turn_id: int | None  # a mistake question: the first turn of its question (DESIGN-M4c §4)
-    theme: str
     prompt: str
     meaning_en: str
     accepted_answers: list[str]
@@ -37,6 +37,11 @@ class Turn(BaseModel):
     def question_id(self) -> int:
         """The first turn of the question. A mistake question that comes back is the same question."""
         return self.origin_turn_id or self.id
+
+    @property
+    def sentence(self) -> str:
+        """The full sentence: the first accepted answer in the gap."""
+        return self.prompt.replace(GAP, self.accepted_answers[0], 1) if self.accepted_answers else self.prompt
 
     def as_question(self) -> Question:
         return Question.model_validate(self.model_dump(include=set(Question.model_fields)))

@@ -42,6 +42,7 @@ class FakeModel(BaseChatModel):
     _next: int = PrivateAttr(default=0)
     seen: list[list] = []  # the messages of each model call
     run_metadata: list[dict] = []  # the run metadata of each model call
+    methods: list[str] = []  # the structured output method of each call
 
     @property
     def _llm_type(self) -> str:
@@ -50,6 +51,10 @@ class FakeModel(BaseChatModel):
     @property
     def calls(self) -> int:
         return self._next
+
+    def with_structured_output(self, schema, *, method, **kwargs):
+        self.methods.append(method)
+        return super().with_structured_output(schema, method=method, **kwargs)
 
     def bind_tools(self, tools, **kwargs):
         return self
@@ -87,14 +92,14 @@ class Rows:
 
 
 def make_llm(record=None, time_limits=None, **replies: list) -> tuple[LLM, dict[str, FakeModel]]:
-    fakes = {k: FakeModel(replies=replies.get(k, []), seen=[], run_metadata=[]) for k in KINDS}
+    fakes = {k: FakeModel(replies=replies.get(k, []), seen=[], run_metadata=[], methods=[]) for k in KINDS}
     models = {k: CallModel(m, f"fake:{k}") for k, m in fakes.items()}
     return LLM(models, PROMPTS, record or Rows(), time_limits), fakes
 
 
 def make_practice(db, llm: LLM) -> Practice:
     """The real Practice and Tutor around the given LLM, built like open_practice builds them."""
-    return Practice(db, Tutor(llm, pick=lambda themes: themes[0]))
+    return Practice(db, Tutor(llm))
 
 
 def stub_practice(db, tutor, limits: Limits | None = None) -> Practice:
@@ -115,6 +120,7 @@ class StubTutor:
     def __init__(self, check: list | None = None, question: list | None = None):
         self.queued = {"check": check or [], "question": question or []}
         self.calls = {"check": 0, "question": 0}
+        self.recent: list[list[str]] = []  # the recent sentences of each question call
 
     @property
     def total_calls(self) -> int:
@@ -123,7 +129,8 @@ class StubTutor:
     async def check(self, turn, answer: str) -> CheckResult:
         return self._next("check")
 
-    async def question(self, learner_id) -> QuestionOutput:
+    async def question(self, learner_id, recent: list[str]) -> QuestionOutput:
+        self.recent.append(recent)
         return self._next("question")
 
     def _next(self, kind: str) -> Any:

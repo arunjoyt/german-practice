@@ -1,15 +1,12 @@
-"""report.md (DESIGN-M2b §2.5). The report reads only the raw results, so it can be made again for an old run.
-
-Until the judges come, it shows the question check results and the AI cost, with no target and no block.
-"""
+"""report.md (DESIGN-M2b §2.3). The report reads only the raw results and the sheet, so it can be made again."""
 
 from pathlib import Path
 
 from evals.baseline import comparison_url
 from evals.cost import kind_stats, total_cost
-from evals.dataset import QUESTIONS
-from evals.metrics import QuestionCounts
+from evals.metrics import QUESTION_METRICS, QuestionCounts, QuestionMetric, Share
 from evals.results import RowResult, RunInfo
+from evals.sheet import SHEET, RowLabels
 from german_practice.prices import Prices
 
 # The raw results of the baseline, from evals.baseline.load_baseline. None when they are not found.
@@ -32,8 +29,10 @@ def report(info: RunInfo, rows: list[RowResult], prices: Prices, baseline: Basel
     rows = sorted(rows, key=lambda r: r.id)
     sections = [
         _header(info, prices, baseline),
+        _quality(rows, baseline),
+        _label_fails(rows),
         _questions(rows, baseline),
-        _not_scored(rows),
+        _not_labeled(rows),
         _failed_rows(rows),
         _cost(rows, prices),
     ]
@@ -48,6 +47,11 @@ def _header(info: RunInfo, prices: Prices, baseline: BaselineResults) -> list[st
         f"- Commit: `{info.commit}` ({info.branch})",
         f"- Code key: `{info.code_key}`" if info.code_key else "- Code key: none (uncommitted changes)",
         f"- Suite: `{info.suite}`",
+        *(
+            [f"- Size: {info.learners} × {info.questions} (learners × questions for each learner)"]
+            if info.learners
+            else []
+        ),
         f"- Models: {_pairs(info.models)}",
         f"- Provider model IDs: {', '.join(info.provider_models) or 'none'}",
         f"- Prompt versions: {_pairs(info.prompt_versions)}",
@@ -78,14 +82,50 @@ def _baseline_line(info: RunInfo, baseline: BaselineResults) -> str:
     return line if baseline else line + ". The raw results of the baseline are not found."
 
 
+def _quality(rows: list[RowResult], baseline: BaselineResults) -> list[str]:
+    """The question metrics of SPEC §11, from the labels of the teacher."""
+    now, was = _labels(rows), _labels(baseline[1]) if baseline else []
+    lines = ["## Question quality", ""]
+    if not any(r.items for r in now):
+        return [*lines, f"Not labeled. The teacher labels the questions in `{SHEET}`."]
+    lines += ["| Metric | Target | This run | Baseline | Difference |", "|---|---|---|---|---|"]
+    lines += [_metric_row(m, m.count(now), m.count(was)) for m in QUESTION_METRICS]
+    empty = sum(len(QUESTION_METRICS) - len(r.items) for r in now)
+    return [*lines, "", f"Empty labels: {empty}. An empty label is not scored."]
+
+
+def _metric_row(metric: QuestionMetric, now: Share, was: Share) -> str:
+    difference = "no data"
+    if now.points is not None and was.points is not None:
+        points = now.points - was.points
+        difference = f"{points:+.0f} points" if round(points) else "0 points"
+        if abs(points) > metric.margin:
+            difference += f", more than the margin of {metric.margin}"
+    values = [_part(s.n, s.of) if s.of else "no data" for s in (now, was)]
+    return _table_row([metric.name, metric.target, *values, difference])
+
+
+def _label_fails(rows: list[RowResult]) -> list[str]:
+    failed = [r for r in rows if not all(r.labels.items.values())]
+    if not failed:
+        return []
+    lines = ["## Questions with a fail", "", "| Row | Sentence | Answer | English meaning | Fails | Comment |"]
+    lines.append("|---|---|---|---|---|---|")
+    for r in failed:
+        q = r.outputs["question"]
+        fails = ", ".join(item for item, passed in r.labels.items.items() if not passed)
+        cells = [q["prompt"], ", ".join(q["accepted_answers"]), q["meaning_en"], fails, r.labels.comment]
+        lines.append(_table_row([r.id, *map(_cell, cells)]))
+    return lines
+
+
 def _questions(rows: list[RowResult], baseline: BaselineResults) -> list[str]:
     now = _counts(rows)
     was = _counts(baseline[1]) if baseline else None
     lines = [
-        "## Questions",
+        "## Question check",
         "",
-        f"The run asks the tutor for {QUESTIONS} questions. Each question goes through the",
-        "question check of the app. Only a question that passes the check is scored.",
+        "Each question goes through the question check of the app. Only a question that passes the check is labeled.",
         "",
         "| Questions | This run | Baseline |",
         "|---|---|---|",
@@ -97,7 +137,7 @@ def _questions(rows: list[RowResult], baseline: BaselineResults) -> list[str]:
     return lines
 
 
-def _not_scored(rows: list[RowResult]) -> list[str]:
+def _not_labeled(rows: list[RowResult]) -> list[str]:
     """The questions that failed the question check, with the rules that they failed."""
     failed = [r for r in rows if r.outcome == "invalid_question"]
     if not failed:
@@ -146,6 +186,11 @@ def _cost(rows: list[RowResult], prices: Prices) -> list[str]:
     if unpriced := sorted({m for s in stats for m in s.unpriced}):
         lines += ["", f"No price in `config/prices.toml`: {', '.join(unpriced)}"]
     return lines
+
+
+def _labels(rows: list[RowResult]) -> list[RowLabels]:
+    """The labels of the questions that passed the question check."""
+    return [r.labels for r in rows if r.outcome == "ok"]
 
 
 def _counts(rows: list[RowResult]) -> QuestionCounts:

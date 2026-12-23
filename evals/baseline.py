@@ -16,10 +16,11 @@ from typing import Any, Protocol
 from evals.ci import RESULTS_BRANCH, ROOT, run_key
 from evals.dataset import DATASET
 from evals.results import RESULTS_DIR, RUN_FILES, RowResult, RunInfo, load_results
+from evals.sheet import SHEET
 
 MAIN = "main"
 REMOTE = "origin"
-USE_RUN = "Use `evals run --baseline` on main to make a baseline."
+USE_RUN = "Run the evals on main, and label the run."
 
 
 class Experiments(Protocol):
@@ -169,12 +170,19 @@ def _load_from_branch(run_id: str, root: Path) -> tuple[RunInfo, list[RowResult]
     _run(root, "fetch", "--quiet", REMOTE, f"+refs/heads/{RESULTS_BRANCH}:refs/remotes/{ref}")
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
-        for name in RUN_FILES:
-            result = _run(root, "show", f"{ref}:results/{run_id}/{name}")
-            if result.returncode != 0:
+        for name in (*RUN_FILES, SHEET):
+            data = _file_on(root, ref, f"results/{run_id}/{name}")
+            if data is not None:
+                (folder / name).write_bytes(data)
+            elif name != SHEET:  # a run from before the sheet has none
                 return None
-            (folder / name).write_text(result.stdout)
         return load_results(folder)
+
+
+def _file_on(root: Path, ref: str, path: str) -> bytes | None:
+    """Bytes, not text: a spreadsheet program can save the sheet in a different encoding."""
+    result = subprocess.run(["git", "show", f"{ref}:{path}"], cwd=root, capture_output=True)
+    return result.stdout if result.returncode == 0 else None
 
 
 def _git(root: Path, *args: str, check: bool = True) -> str:

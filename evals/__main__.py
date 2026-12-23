@@ -12,13 +12,16 @@ from langsmith import Client
 
 from evals.baseline import Baseline, BaselineMark, check_main, choose_baseline, list_baselines, load_baseline
 from evals.ci import Post, run_key
+from evals.dataset import RunSize
 from evals.judge_check import DatasetNotReady, JudgeCheck, LabeledSet, write_check
 from evals.judge_report import JudgeReport
 from evals.judges import SPECS, JudgeConfig, load_judges
 from evals.labels import SPLITS
+from evals.metrics import fully_labeled
 from evals.report import write_report
 from evals.results import RESULTS_DIR, OldRun, RunInfo, load_results, write_results
-from evals.runner import SUITES, CallLog, Run
+from evals.runner import SUITE, CallLog, Run
+from evals.sheet import SHEET, SheetError
 from german_practice.config import PROVIDER_KEYS, ROOT, Settings, check_model
 from german_practice.llm import LLM
 from german_practice.prices import Prices
@@ -31,13 +34,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="evals", description="The eval harness of German Practice.")
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("run", help="ask the tutor and record an experiment")
-    run.add_argument("--suite", choices=SUITES, default=SUITES[0])
-    run.add_argument("--baseline", action="store_true", help="make the run a baseline; only on main")
+    run.add_argument("--learners", type=_size, default=RunSize.learners, help="default: %(default)s")
+    run.add_argument(
+        "--questions", type=_size, default=RunSize.questions, help="for each learner; default: %(default)s"
+    )
     remake = commands.add_parser("report", help="make report.md again from the raw results of a run, with no AI call")
     remake.add_argument("folder", type=Path, help="a run folder in evals/results/")
     post = commands.add_parser("post", help="post the report on the pull request and push the raw results")
     post.add_argument("folder", type=Path, help="a run folder in evals/results/")
-    post.add_argument("--baseline", action="store_true", help="mark the run of a merged pull request as a baseline")
+    post.add_argument("--baseline", action="store_true", help="mark a labeled run as a baseline; only on main")
     check = commands.add_parser("judge-check", help="compare the judges with the labels of one split")
     check.add_argument("judges", choices=sorted(SPECS), nargs="*", help="default: all judges")
     check.add_argument("--split", choices=SPLITS, default="dev", help="use test only for a finished prompt")
@@ -51,34 +56,33 @@ def main() -> None:
     if args.command == "post":
         if args.baseline:
             mark_baseline(args.folder)
+        elif code := remake_report(args.folder):  # the labels can be newer than the report
+            raise SystemExit(code)
         Post(args.folder).post()
         return
-    raise SystemExit(asyncio.run(run_suite(args.suite, args.baseline)))
+    raise SystemExit(asyncio.run(run_questions(RunSize(args.learners, args.questions))))
 
 
-async def run_suite(suite: str, baseline: bool = False) -> int:
+async def run_questions(size: RunSize) -> int:
     """Return the exit code: 1 when a row failed. The files are written in both cases."""
-    if baseline and (problem := check_main()):
-        raise SystemExit(problem)
     settings = Settings.from_env()
     _check_keys(settings)
     client = _langsmith()
-    info = _run_info(suite, settings)
+    info = _run_info(size, settings)
     # Find the baseline before any AI call: a failed fetch of origin/main stops the run (DESIGN-M2a §8.1).
-    chosen = choose_baseline(list_baselines(client, suite), info.commit)
+    chosen = choose_baseline(list_baselines(client, info.suite), info.commit)
     info.baseline = chosen.to_json() if chosen else None
+    baseline = load_baseline(chosen) if chosen else None
     calls = CallLog()
     llm = LLM.from_settings(settings, Prompts.load(settings.prompts_dir), calls)
-    rows = await Run(llm, calls, client, info, baseline).play()
+    rows = await Run(llm, calls, client, info).play()
     folder = RESULTS_DIR / info.run_id
     write_results(folder, info, rows)
-    path = write_report(folder, info, rows, baseline=load_baseline(chosen) if chosen else None)
+    path = write_report(folder, info, rows, baseline=baseline)
     failed = [r.id for r in rows if r.error]
-    print(f"Report: {path}\nExperiment: {info.experiment_url}")
+    print(f"Report: {path}\nLabeling sheet: {folder / SHEET}\nExperiment: {info.experiment_url}")
     if failed:
         print(f"Failed rows: {', '.join(failed)}")
-    if baseline:
-        print(f"Baseline: {'not made, because a row failed' if failed else info.commit}")
     return 1 if failed else 0
 
 
@@ -89,7 +93,7 @@ def remake_report(folder: Path) -> int:
         return 1
     try:
         info, rows = load_results(folder)
-    except OldRun as e:
+    except (OldRun, SheetError) as e:
         print(e)
         return 1
     print(f"Report: {write_report(folder, info, rows, baseline=_baseline_results(info))}")
@@ -98,8 +102,16 @@ def remake_report(folder: Path) -> int:
 
 def mark_baseline(folder: Path) -> None:
     """`evals post <run folder> --baseline` (§8, item 2). Then post pushes the run folder."""
+    try:
+        _, rows = load_results(folder)
+    except (OSError, OldRun, SheetError) as e:
+        raise SystemExit(f"The run cannot be a baseline: {e}") from e
+    if any(r.error for r in rows):
+        raise SystemExit("The run cannot be a baseline: a row failed.")
+    if not fully_labeled([r.labels for r in rows]):
+        raise SystemExit(f"The run cannot be a baseline: label the questions in {folder / SHEET} first.")
     commit = BaselineMark(folder, _langsmith()).mark()
-    info, rows = load_results(folder)
+    info, rows = load_results(folder)  # again, because mark() changes run.json
     write_report(folder, info, rows, baseline=_baseline_results(info))
     print(f"Baseline: {commit}")
 
@@ -170,7 +182,7 @@ def _langsmith() -> Client:
     return client
 
 
-def _run_info(suite: str, settings: Settings) -> RunInfo:
+def _run_info(size: RunSize, settings: Settings) -> RunInfo:
     commit = _git("rev-parse", "HEAD")
     key = run_key()
     if key is None:
@@ -180,7 +192,9 @@ def _run_info(suite: str, settings: Settings) -> RunInfo:
     return RunInfo(
         # The random part keeps two runs that start in the same second from writing to the same folder.
         run_id=f"{started:%Y%m%d-%H%M%S}-{commit[:7]}-{secrets.token_hex(2)}",
-        suite=suite,
+        suite=SUITE,
+        learners=size.learners,
+        questions=size.questions,
         commit=commit,
         branch=_git("rev-parse", "--abbrev-ref", "HEAD"),
         started_at=started.isoformat(),
@@ -188,6 +202,13 @@ def _run_info(suite: str, settings: Settings) -> RunInfo:
         prompt_versions={k: prompts[k].version for k in KINDS},
         code_key=key or "",
     )
+
+
+def _size(text: str) -> int:
+    """The row IDs have two digits."""
+    if not text.isdecimal() or not 1 <= int(text) <= 99:
+        raise argparse.ArgumentTypeError(f"must be a whole number from 1 to 99, not {text!r}")
+    return int(text)
 
 
 def _git(*args: str) -> str:

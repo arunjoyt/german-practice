@@ -231,7 +231,7 @@ def test_post_marks_the_run_of_a_merged_pull_request(repo, merged_run):
 def test_post_baseline_needs_main(repo, merged_run):
     folder, experiments = merged_run
     git(repo, "switch", "--quiet", "pr")
-    with pytest.raises(SystemExit, match="needs the branch main.*evals run --baseline"):
+    with pytest.raises(SystemExit, match="needs the branch main.*Run the evals on main"):
         BaselineMark(folder, experiments, repo).mark()
 
 
@@ -278,14 +278,18 @@ def test_the_experiment_id_of_an_old_run_comes_from_its_link():
 # The comparison in the report (§7, §8.2, §8.3)
 
 
+QUESTION = {"prompt": "Ich ___ müde.", "meaning_en": "I am tired.", "accepted_answers": ["bin"]}
+
+
 def rows(invalid: int, model: str = "claude-haiku-5-5") -> list[RowResult]:
     """10 question rows, of which `invalid` gave a question that fails the question check."""
     found = []
     for i in range(10):
         outcome = "invalid_question" if i < invalid else "ok"
         calls = [{"kind": "question", "outcome": outcome, "model": "fake", "provider_model": model}]
-        outputs = {"outcome": outcome, "question": None, "check_errors": [], "detail": "", "ai_calls": calls}
-        found.append(RowResult(f"question-{i:02}", {"id": f"question-{i:02}", "kind": "question"}, outputs, []))
+        outputs = {"outcome": outcome, "question": QUESTION, "check_errors": [], "detail": "", "ai_calls": calls}
+        inputs = {"id": f"question-{i:02}", "kind": "question", "learner": 1}
+        found.append(RowResult(inputs["id"], inputs, outputs, []))
     return found
 
 
@@ -312,12 +316,11 @@ def test_the_report_shows_the_baseline_and_the_difference():
     assert "Model changed" not in text
 
 
-def test_the_report_has_no_target_and_no_warning():
-    """DESIGN-M2b §2.6: the check does not block."""
+def test_a_run_with_no_labels_has_no_quality_numbers():
     info = run_info("run", [], baseline=BASE.to_json())
     text = report(info, rows(9), PRICES, (run_info("base", []), rows(0)))
     assert "| Fail the question check | 9 of 10 (90%) | 0 of 10 (0%) |" in text
-    assert "⚠" not in text and "Target" not in text
+    assert "Not labeled." in text and "Target" not in text
 
 
 def test_the_report_shows_a_changed_model():
@@ -347,6 +350,19 @@ def test_the_baseline_results_come_from_the_results_branch(tmp_path, repo):
     info, found = loaded
     assert info.run_id == "base" and sum(r.outcome == "invalid_question" for r in found) == 2
     assert load_baseline(Baseline("missing", "quality", "c", "e", "n", "t"), repo, empty) is None
+
+
+def test_the_labels_of_the_baseline_come_from_the_results_branch(tmp_path, repo):
+    folder = tmp_path / "posted" / "base"
+    row = RowResult("q-1", {"id": "q-1", "kind": "question", "learner": 1}, {"outcome": "ok", "question": QUESTION}, [])
+    write_results(folder, run_info("base", []), [row])
+    # A spreadsheet program can save the sheet with a different encoding.
+    text = "row;correct_german;a1;meaning_matches;comment\nq-1;pass;fail;pass;für B1\n"
+    (folder / "labels.csv").write_bytes(text.encode("cp1252"))
+    ResultsBranch(repo).push(folder)
+    loaded = load_baseline(BASE, repo, tmp_path / "local")
+    assert loaded is not None and loaded[1][0].labels.comment == "für B1"
+    assert loaded[1][0].labels.items == {"correct_german": True, "a1": False, "meaning_matches": True}
 
 
 def test_the_local_run_folder_comes_first(tmp_path, repo):

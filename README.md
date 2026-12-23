@@ -15,13 +15,14 @@ Stack: Python 3.12, FastAPI, LangChain, Anthropic (default model provider), Post
 
 ## Status
 
-This project is a work in progress. The tutor works as a chat page on a server for a small group of test learners, and as a CLI on the developer's computer. M2b waits for a German teacher.
+This project is a work in progress. The tutor works as a chat page on a server for a small group of test learners, and as a CLI on the developer's computer. M2b, the question evals, is in progress.
 
 | Milestone | Status | What it adds |
 |---|---|---|
 | M1, Tutor prototype | Done: tag `m1` (2026-12-02) ([DESIGN-M1](docs/DESIGN-M1.md)) | The tutor, the turn log, and the starter questions, in a CLI. |
 | M2a, Eval harness | Done: tag `m2a` (2026-12-09) ([DESIGN-M2a](docs/DESIGN-M2a.md)) | Simulated learners, the code metrics, AI judges checked against labeled sets, and the cost and latency of each run. |
-| M2b, Teacher labels and blocking | Waits for a German teacher ([#1](https://github.com/arunjoyt/german-practice/issues/1)) | Answer checks against teacher labels. The eval check in CI starts to block a change. |
+| M2b, Question evals | In progress ([DESIGN-M2b](docs/DESIGN-M2b.md)) | A German teacher labels the questions of an eval run. The report shows three question metrics. |
+| M2c, Answer checks, judges, and blocking | Not started | Answer checks, and AI judges that are tested against the teacher's labels. The eval check in CI starts to block a change. |
 | M3, Chat page | Done: tag `m3` (2026-12-11) ([DESIGN-M3](docs/DESIGN-M3.md)) | A chat page for one test user. |
 | M4, Sign-in | Done: tag `m4` (2026-12-11) ([DESIGN-M4](docs/DESIGN-M4.md)) | Google sign-in on the chat page. |
 | M4b, Test launch | Done: tag `m4b` (2026-12-15) ([DESIGN-M4b](docs/DESIGN-M4b.md)) | The app on a server for a small group of test learners, with a daily question limit, a daily cost limit, and the privacy note. |
@@ -54,7 +55,7 @@ The chat page also needs a Google OAuth client. To see the chat page with no Goo
 - `python -m evals run` asks the tutor for 90 questions, with no learner and no database. It writes a report with the questions that pass the question check, and the cost.
 - Each run is a LangSmith experiment. A run can be a baseline, and the report compares a run with its baseline.
 - On a pull request, CI checks that the eval report is for the current code. The check does not block a merge.
-- `python -m evals judge-check` compares AI judges with labeled sets. M4c removed the old judges. M2b adds new judges.
+- `python -m evals judge-check` compares AI judges with labeled sets. M4c removed the old judges. M2c adds new judges.
 
 ### Chat page (M3)
 
@@ -129,7 +130,7 @@ The full reports are on the `eval-results` branch: [`scripted`](https://github.c
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | The system as it is now: modules, AI calls, data model, and the rules that the code keeps. |
 | [docs/DESIGN-M1.md](docs/DESIGN-M1.md) | The technical design of M1, the tutor prototype. |
 | [docs/DESIGN-M2a.md](docs/DESIGN-M2a.md) | The technical design of M2a, the eval harness. |
-| [docs/DESIGN-M2b.md](docs/DESIGN-M2b.md) | The technical design of M2b, teacher labels and blocking (draft). |
+| [docs/DESIGN-M2b.md](docs/DESIGN-M2b.md) | The technical design of M2b, question evals (draft). |
 | [docs/DESIGN-M3.md](docs/DESIGN-M3.md) | The technical design of M3, the chat page. |
 | [docs/DESIGN-M4.md](docs/DESIGN-M4.md) | The technical design of M4, Google sign-in. |
 | [docs/DESIGN-M4b.md](docs/DESIGN-M4b.md) | The technical design of M4b, the test launch. |

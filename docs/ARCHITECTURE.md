@@ -1,6 +1,6 @@
 # German Practice: Architecture
 
-Current as of: M4c (tag `m4c`, 2026-12-20)
+Current as of: M2b (tag `m2b`, 2026-12-23)
 
 This document describes the system as it is now. `SPEC.md` describes what the product does. The design documents describe the changes of each milestone, and the ADRs in `adr/` record the reasons for the main decisions. If this document and the code do not agree, the code is correct and this document has an error.
 
@@ -19,11 +19,11 @@ German Practice is an AI tutor for German learners at level A1. Each question is
 
 The system now is a Python package with a chat page, a CLI, a Postgres database, and AI calls through LangChain. The chat page is a web server, on the developer's computer or in a container on a host (section 3.4). A learner signs in with Google (section 3.2). Daily limits cap the AI cost (section 3.3).
 
-A separate package, `evals`, is the eval harness. It plays simulated learners through `Practice` and writes a report for each run (section 8).
+A separate package, `evals`, is the eval harness. It asks the tutor for questions with no app and no database, and a German teacher labels them (section 8).
 
 ```
 browser (htmx) ──> web (FastAPI, Jinja2) ──┐
-cli.py, evals ────────────────────────────┴──> open_practice (app.py) ──> App: Practice, Records
+cli.py ───────────────────────────────────┴──> open_practice (app.py) ──> App: Practice, Records
 
 Practice (practice.py) ──> Tutor (tutor.py) ──> llm.py ──> model provider
        │
@@ -41,13 +41,13 @@ Practice (practice.py) ──> Tutor (tutor.py) ──> llm.py ──> model pro
 |---|---|---|
 | `app.py` | `open_practice` loads the settings, starts the database, and returns `App` (`practice`, `records`). Each client starts here. Only the web server asks for the daily limits. | Issue #69, `DESIGN-M4b.md` §2.3 |
 | `practice.py` | The learner interface: `create_learner`, `google_learner`, `learner_exists`, `database_ok`, `open_app`, `submit_answer`, `next_question`, `give_up`, `get_history`. `next_question` raises `TutorUnavailable` when the tutor gives no question. | `DESIGN-M1.md` §13, `DESIGN-M4c.md` §2.2 |
-| `records.py` | `Records`: read access to the saved turns and AI calls (`turn`, `last_turns`, `ai_calls`), for the CLI, the evals, and the tests. A turn here includes its accepted answers. | Issue #69 |
+| `records.py` | `Records`: read access to the saved turns and AI calls (`turn`, `last_turns`, `ai_calls`), for the CLI and the tests. A turn here includes its accepted answers. | Issue #69 |
 | `tutor.py` | The two AI calls: check and question. The question call gets the sentences of the learner's last 20 turns and no learner answers. The tutor selects the setting. | `DESIGN-M1.md` §4, `DESIGN-M4c.md` §2.3 |
 | `llm.py` | Models, the two calls, `ai_calls` records. With `usage.py`, the only LangChain code. | `DESIGN-M1.md` §3, ADR 0011 |
 | `usage.py` | Counts the tokens of each model call, also when a call fails. | `DESIGN-M1.md` §3.4 |
 | `match.py` | Exact match of an answer with the accepted answers. A spelling mistake of an accepted answer is wrong with no AI call, and gets a reason from the code. | `DESIGN-M1.md` §7 |
 | `checks.py` | Makes the question from the tutor's output and checks it before the app uses it. The gap must be one word that is in the sentence one time. | `DESIGN-M1.md` §8, `DESIGN-M4c.md` §2.3 |
-| `limits.py` | `Limits`: the daily question limit, the daily cost limit, and the cap on failed question calls (section 3.3). `NoLimits` for the CLI and the evals. | `DESIGN-M4b.md` §2.3 |
+| `limits.py` | `Limits`: the daily question limit, the daily cost limit, and the cap on failed question calls (section 3.3). `NoLimits` for the CLI. | `DESIGN-M4b.md` §2.3 |
 | `prices.py` | The model prices from `config/prices.toml`, for the daily cost limit and the eval cost. | `DESIGN-M2a.md` §7 |
 | `mistakes.py` | The mistake rules: which mistake question comes next. No AI call. | `DESIGN-M4c.md` §2.2 |
 | `turns.py` | Turn records, and the draft of a new turn: a tutor question or a mistake question. | `DESIGN-M1.md` §5.2, `DESIGN-M4c.md` §4 |
@@ -112,7 +112,7 @@ A request with a valid sign-in session is from a learner. All other requests are
 
 ### 3.3 Daily limits
 
-Only the web server uses the limits (`DESIGN-M4b.md` §2.3). The CLI and the evals use `NoLimits`.
+Only the web server uses the limits (`DESIGN-M4b.md` §2.3). The CLI uses `NoLimits`.
 
 - Before an answer, "I don't know", and the next question, `Practice` checks the questions that the learner answered today, the failed question calls of the learner today, and the AI cost of today for all learners. A day starts at 00:00 UTC.
 - The cap on failed question calls is 20. A failed question call saves no turn, so the daily question limit does not count it (`DESIGN-M4c.md` §2.5).
@@ -148,7 +148,7 @@ The turn log is the only record of a learner (ADR 0002). There is no topic table
 
 | Table | One row is | Details |
 |---|---|---|
-| `learners` | One learner: an ID, and `google_sub`, the Google account ID of a learner who signs in on the chat page. CLI and eval learners have no `google_sub`. | `DESIGN-M1.md` §5.1, `DESIGN-M4.md` §4 |
+| `learners` | One learner: an ID, and `google_sub`, the Google account ID of a learner who signs in on the chat page. CLI learners have no `google_sub`. | `DESIGN-M1.md` §5.1, `DESIGN-M4.md` §4 |
 | `turns` | One question, its answer, and the response. The source is `tutor` or `mistake`. A mistake turn refers to the first turn of its question (`origin_turn_id`). | `DESIGN-M1.md` §5.2, `DESIGN-M4c.md` §4 |
 | `ai_calls` | One AI call: model, prompt version, tokens, latency, outcome. | `DESIGN-M1.md` §5.3 |
 | `schema_migrations` | One applied migration file. | ADR 0003 |
@@ -161,7 +161,7 @@ Migrations: `001_init.sql`, `002_tool_calls.sql`, `003_google_sign_in.sql`, `004
 
 These rules hold in all modules. A change that breaks one needs a SPEC or ADR change first.
 
-1. The code never records a wrong answer from a comparison. Only the check call or "I don't know" records a wrong answer.
+1. The code records a wrong answer from a comparison only when the answer is a spelling mistake of an accepted answer. All other wrong answers come from the check call or "I don't know".
 2. A failed check leaves the answer unchecked: not correct and not wrong.
 3. Each learner has a maximum of one open turn.
 4. The question card never contains the accepted answers.
@@ -185,33 +185,35 @@ The LangSmith traces contain learner answers. The operator sets their retention 
 
 ## 8. Eval harness
 
-The `evals` package plays scripted learners through `Practice` and reports the share of questions that are not valid, the AI cost, and the latency (`DESIGN-M4c.md` §2.7). The app never imports it.
+The `evals` package measures the quality of the questions (`DESIGN-M2b.md`). A run asks the tutor for questions, and a German teacher labels them. The app never imports the package.
 
 ```
-python -m evals run ──> aevaluate (LangSmith) ──> runner.py ──> Practice ──> eval database
-        │                                              │
-        └──> metrics, cost ──> report.md and raw results ──> evals post ──> PR comment, eval-results branch
+python -m evals run ──> aevaluate (LangSmith) ──> runner.py ──> Tutor ──> question check
+        └──> raw results, labels.csv, report.md with the cost
+
+teacher fills in labels.csv ──> evals report ──> evals post ──> PR comment, eval-results branch
 ```
 
 | Module | Does | Details |
 |---|---|---|
-| `runner.py`, `scenarios.py` | Plays each scenario of a suite: a new learner and its turns. | `DESIGN-M2a.md` §2, §3.4 |
-| `learners.py` | The personas and the scripted learners. A scripted learner makes no AI call. | `DESIGN-M2a.md` §3.1 |
-| `metrics.py`, `cost.py` | The share of questions that are not valid, and the cost and latency. No target and no block. | `DESIGN-M4c.md` §2.7 |
-| `report.py`, `results.py` | `report.md` and the raw results. `evals report` makes a report again with no AI call. | `DESIGN-M2a.md` §7 |
-| `baseline.py` | Marks a run as a baseline, finds the baseline of a run, and compares. | `DESIGN-M2a.md` §8, ADR 0007 |
+| `runner.py` | Asks the questions of each learner, one after the other. | `DESIGN-M2b.md` §2.1 |
+| `dataset.py` | The size of a run, and its examples in the LangSmith dataset `german-practice-questions`. | `DESIGN-M2b.md` §2.1 |
+| `sheet.py` | Writes and reads the labeling sheet. | `DESIGN-M2b.md` §2.2 |
+| `metrics.py`, `cost.py` | The three question metrics of SPEC §11, the question check results, and the cost. | `DESIGN-M2b.md` §2.3 |
+| `report.py`, `results.py` | `report.md` and the raw results. `evals report` makes a report again with no AI call. | `DESIGN-M2b.md` §2.3, §4 |
+| `baseline.py` | Marks a labeled run as a baseline, and finds the baseline of a run. | `DESIGN-M2a.md` §8, `DESIGN-M2b.md` §2.4, ADR 0007 |
 | `ci.py` | The code key and `evals post`. `evals.yml` runs it with no install and no secrets. | `DESIGN-M2a.md` §9, ADR 0010 |
-| `judges.py`, `judge_check.py`, `judge_report.py`, `agreement.py`, `labels.py` | The judge framework: the judge runner and the agreement check with a labeled set. It has no judges now. M2b adds the four question judges. | `DESIGN-M2a.md` §5, `DESIGN-M4c.md` §2.7 |
+| `judges.py`, `judge_check.py`, `judge_report.py`, `agreement.py`, `labels.py` | The judge framework: the judge runner and the agreement check with a labeled set. It has no judges now. | `DESIGN-M2a.md` §5 |
 
-- Suite: `scripted` plays the scripted scenarios one time. It is the only suite.
-- The runs use a separate database, `german_practice_eval`. Each scenario makes a new learner.
-- The inputs are in git. The results are LangSmith experiments, and the raw results are on the `eval-results` branch (ADR 0006, ADR 0009).
-- The developer runs the evals (ADR 0010). On a pull request that changes a watched path, `evals.yml` checks that a report comment has the code key of the head commit. The check does not block a merge.
+- A learner of a run is only a list of its earlier sentences. Each question call gets the newest 20, as in the app. A run uses no database. The default is 1 learner with 10 questions.
+- The teacher gives pass or fail for three items: Correct German, A1, and Meaning matches. Without labels, the report shows "Not labeled". An empty label is not scored.
+- The results are LangSmith experiments. The raw results and the labels are on the public `eval-results` branch (ADR 0006, ADR 0009).
+- The developer runs the evals (ADR 0010). On a pull request that changes a watched path, `evals.yml` checks that a report comment has the code key of the head commit. The check does not need labels, and it does not block a merge.
 
 ## 9. Not built yet
 
 | Part | Milestone | Where |
 |---|---|---|
-| Teacher labels, the four question judges, blocking eval check | M2b | SPEC §13, issues #55 to #57 |
+| Answer checks, AI judges, blocking eval check | M2c | SPEC §13, issues #56, #112, #114 |
 | Settings page, display name, account deletion by the learner | M5 | SPEC §13, issues #21, #22 |
 | Feedback quality, variety, and speed checks | M6 | SPEC §13 |

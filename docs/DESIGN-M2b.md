@@ -1,126 +1,98 @@
-# German Practice: M2b Technical Design (Quality evals)
+# German Practice: M2b Technical Design (Question evals)
 
-Status: Accepted v0.7 (2026-12-23)
+Status: Accepted v0.8 (2026-12-23)
 
-This document describes the changes that M2b makes. `ARCHITECTURE.md` describes the system as it is now. `SPEC.md` (v1.34) describes what the product does. If this document and `SPEC.md` do not agree, `SPEC.md` is correct.
+This document describes the changes that M2b makes. `ARCHITECTURE.md` describes the system as it is now. `SPEC.md` (v1.35) describes what the product does. If this document and `SPEC.md` do not agree, `SPEC.md` is correct.
 
-Version 0.4 replaces versions 0.1 to 0.3. SPEC v1.31 changed the scope of M2b: M2b measures the quality of questions and answer checks, with labels from the developer. Teacher labels and blocking move to M2c. Version 0.5 answers the open design questions: the number of questions, the size of the labeled sets, and the answer cases. Version 0.6 follows SPEC v1.32: the tutor selects the setting of a question, so the run asks for a fixed number of questions and not a number for each theme. A case can also have more than one mistake, and the reason must name each one. Version 0.7 follows SPEC v1.33: the question call gets the recent questions, and the run gives it an empty list.
+Version 0.8 follows SPEC v1.35 and replaces the earlier versions. M2b now measures only the quality of questions, with labels from a German teacher. The answer checks and the AI judges move to M2c. A run now has learners, so that each question call gets recent sentences as in the app.
 
 ## 1. Scope
 
 In scope:
 
-- The quality run: the eval run calls the tutor directly, with no learner and an empty list of recent questions (SPEC §10.3).
-- The three question judges: Correct German, A1, and Meaning matches (SPEC §10.1).
-- The answer cases and the answer judge (SPEC §10.2).
-- A labeled set and a judge check for each judge, with labels from the developer (SPEC §10.4).
-- The report: the four metrics of SPEC §11, the judge state, and the AI cost as information.
+- The question run: learners that ask the tutor for questions one after the other (SPEC §10.3).
+- The labeling sheet for the teacher (SPEC §10.1).
+- The report: the three question metrics of SPEC §11, and the AI cost as information.
 - The automatic check shows the results and compares them with the baseline. It does not block (SPEC §10.5).
 - The `scripted` suite, the scripted learners, and the eval database go.
-- A new baseline on `main`.
+- A labeled baseline on `main`.
 
 Out of scope:
 
-- Teacher labels and a blocking check (M2c).
-- Changes to the tutor and its prompts. A tutor change comes after M2b, in its own pull request, with a measured result ([ADR 0008](adr/0008-tutor-changes-after-the-harness.md)).
+- The answer cases, the answer checks, the AI judges, and a blocking check (M2c).
+- A metric for repeated questions. SPEC §11 has none.
 - Changes to the app, the chat page, and the database of the app.
 
 ## 2. How it works
 
 ```
 python -m evals run
-   ├─ N questions ──────────────────> question call ──> question check ──> 3 question judges
-   ├─ for each answer case ─────────> check call ─────────────────────────> answer judge
-   └─> metrics, cost ──> report and raw results ──> evals post ──> PR comment, eval-results branch
+   └─ for each learner: question call ──> question check ──> sentence goes to the learner's list ──> next call
+        └─> raw results, labeling sheet, report with cost
+
+teacher labels the sheet ──> report with the three metrics ──> evals post ──> PR comment, eval-results branch
 ```
 
-### 2.1 The quality run
+### 2.1 The question run
 
-A run has two parts, and both call the tutor directly:
+A run has a number of learners and a number of questions for each learner. A learner in a run is only a list of recent sentences. It has no persona, gives no answers, and is not in a database.
 
-1. **Questions.** The run asks the question call for a fixed number of questions. Each question goes through the app's question check (SPEC §7). A question that fails the check is not scored.
-2. **Answer cases.** The run sends each answer case to the check call: the question, its accepted answers, and the wrong answer.
+The list is empty at the start. Each question call gets the sentences of the learner's earlier questions, with the same maximum and the same order as in the app (SPEC §7.1). The calls of one learner thus run one after the other. A question that fails the question check does not go into the list, and it is not labeled.
 
-The run uses the same prompts, models, and question check as the app. It does not use `Practice`, a learner, or a database, because the judges score each question alone (SPEC §10.3).
+The run uses the same prompt, model, and question check as the app.
 
-There is one suite. It asks for 90 questions. If the baselines are too noisy, a later change asks for more questions. The developer runs it on the developer machine ([ADR 0010](adr/0010-evals-run-on-the-developer-machine.md)).
+The default is 1 learner with 10 questions. A baseline uses the same size. The developer can set both numbers for a run.
 
-### 2.2 The question judges
+The developer runs it on the developer machine ([ADR 0010](adr/0010-evals-run-on-the-developer-machine.md)).
 
-Each question judge checks one item and gives pass or fail, with a reason for a fail:
+### 2.2 The labeling sheet
 
-| Judge | Passes when |
+The run writes one sheet that opens in a spreadsheet program. It has one row for each question that passed the question check: the full sentence with the gap marked, the answer, the English meaning, one pass or fail column for each item, and a comment column.
+
+| Item | Passes when |
 |---|---|
-| Correct German | The full sentence, with each accepted answer in the gap, is correct German. |
-| A1 | The sentence and its answers are at A1 level. |
+| Correct German | The full sentence, with the accepted answer in the gap, is correct German. |
+| A1 | The sentence and its answer are at A1 level. |
 | Meaning matches | The English sentence has the same meaning as the full German sentence. |
 
-Each judge scores one question in a separate call. The items are thus independent, and the labeled set has the same items as a run. The judges use the judge framework and judge model of `DESIGN-M2a.md` §5.
+The rows keep the order of each learner, so that a reader can see repeated questions. The sheet does not show the model, the prompt version, or the baseline, so that they do not influence the teacher.
 
-### 2.3 The answer cases and the answer judge
+An empty label is not scored. The report shows the number of empty labels. A label that is not pass, fail, or empty stops the report with an error that names the row.
 
-The developer writes a fixed set of answer cases in git. Each case has a question, its accepted answers, a wrong answer, and each mistake of the answer in a few words. The wrong answer matches no accepted answer, so the app sends it to the check call.
-
-A case result is one of these:
-
-| Tutor result | Case |
-|---|---|
-| Marks the answer correct | Fails. No judge call. |
-| Marks the answer wrong | The answer judge compares the tutor's reason with the mistakes of the case. The case passes when the reason names each mistake of the case, and no mistake that is not in the answer. |
-
-The set has 50 cases, 10 for each kind of A1 mistake:
-
-| Kind | Example |
-|---|---|
-| Verb forms | *ich gehst* |
-| Articles and case endings | *mit der Freund* |
-| Prepositions | *in Montag* |
-| Spelling and umlauts | *Muller*, *grosse* |
-| Wrong word | The correct form of a different verb |
-
-Word order is not a kind, because a question with one gap seldom tests it.
-
-### 2.4 Labeled sets and the judge check
-
-Each of the four judges has a labeled set with labels from the developer. Each set has 30 items in `dev` and 60 items in `test`, as in M2a. With 60 items, a judge can be `tested` with one disagreement at most. The split rules of `DESIGN-M2a.md` §5.1 apply: the developer changes a judge prompt with `dev` only, and measures a finished prompt on `test`.
-
-The items of the question sets come from question runs. Real questions seldom fail, so about one third of the items in each set are fails that the developer makes from real questions, for example with a wrong ending, a B1 word, or an English meaning that does not match. The items of the answer judge set are tutor reasons for answer cases, with some reasons that name a different mistake added.
-
-`evals judge-check` shows the agreement of each judge with its labels, and its confidence interval. The report marks each judge with the states of `DESIGN-M2a.md` §5.1. A metric from a judge that is not `tested` shows its state next to it.
-
-### 2.5 The report
+### 2.3 The report
 
 The report shows:
 
-- The four metrics of SPEC §11, each with its target, its baseline, and the difference.
-- The state of each judge.
-- The number of questions that failed the question check. They are not scored.
-- Each fail, with the reason of the judge, so that the developer can improve the tutor. The reasons are not scored.
-- The AI cost of the run, split into tutor calls and judge calls. The cost is information, not a metric.
+- The three question metrics of SPEC §11, each with its target, its baseline, the difference, and the number of labeled questions.
+- "Not labeled" in place of the metrics, until the teacher labels the run.
+- Each fail, with the teacher's comment.
+- The number of questions that failed the question check, and the late and failed calls.
+- The size of the run and its AI cost. The cost is information, not a metric.
 
-`evals report` makes the report again from the raw results, with no AI call. The raw results thus contain the judge verdicts and reasons.
+`evals report` makes the report again from the raw results and the sheet, with no AI call.
 
-### 2.6 Baselines and the automatic check
+### 2.4 Baselines and the automatic check
 
-The baseline rules of `DESIGN-M2a.md` §8 and [ADR 0007](adr/0007-baseline-from-the-merge-base.md) stay. A difference that is larger than the SPEC §11 margin is marked in the report. It does not block a merge.
+The baseline rules of `DESIGN-M2a.md` §8 and [ADR 0007](adr/0007-baseline-from-the-merge-base.md) stay, with one more rule: only a labeled run can be a baseline. A difference that is larger than the SPEC §11 margin is marked in the report. It does not block a merge.
 
-The `evals` check stays. It checks that a report comment has the code key of the head commit. The code key now also contains the answer cases and the judge prompts.
+The `evals` check stays. It checks that a report comment has the code key of the head commit. A run with no labels is enough for the check. After the teacher labels the run, the developer posts the report again.
 
-After the merge, the developer runs the suite on `main` and marks the run as the baseline.
+`evals post` puts the labeled sheet on the `eval-results` branch with the raw results ([ADR 0009](adr/0009-eval-raw-results-on-a-results-branch.md)). The labels are thus kept for the judge checks of M2c. The sheet does not contain the name of the teacher.
 
-### 2.7 What goes
+### 2.5 What goes
 
-These parts go: the `scripted` suite, the scripted learners and personas, the scenarios, the runs through `Practice`, the eval database, and the metrics for questions that are not valid and for latency.
+These parts go: the `scripted` suite, the scripted learners and personas, the scenarios, the runs through `Practice`, the eval database, and the metric for latency. The fixed list of 90 questions with no recent sentences also goes. The judge framework stays for M2c.
 
 ## 3. Alternatives considered
 
 | Decision | Options not used | Reason |
 |---|---|---|
-| The run calls the tutor directly | Keep the runs through `Practice` with scripted learners | A learner adds only the recent questions, and the judges score each question alone. The runs through `Practice` need a database and measured no quality. |
-| One judge call for each question and judge | One call that gives all three verdicts for a question | Separate calls keep each judge simple and each labeled set independent. A single call is cheaper, but one wrong reading of the sentence can fail all three items. |
-| Fixed answer cases from the developer | Wrong answers from AI learners | A fixed case has a known mistake, so the result is the same input on each run. An AI learner gives a different input on each run and no known mistake. |
-| An AI judge compares the reason with the mistake | Match the words of the reason with the words of the mistake | The tutor can name the same mistake in many words. A word match fails correct reasons. |
-| Labels from the developer | Wait for a teacher | Without a teacher, M2b has no quality numbers. Teacher labels come in M2c, and they replace or check the developer labels. |
+| A learner is a list of recent sentences | Each question call gets an empty list | With an empty list, the tutor writes nearly the same first questions again and again. The teacher then labels many copies. |
+| | Runs through `Practice` with simulated learners | The question call gets no learner answers, so a simulated learner adds nothing. It needs a database. |
+| Labels from a teacher | Labels from the developer | The developer is not a German teacher, and wrong labels give wrong numbers. |
+| | AI judges now | A judge needs labels first, to show that it is reliable. The teacher's labels come first, and M2c uses them. |
+| A sheet in a file | A labeling page in the app or in LangSmith | A sheet needs no code for a page and no account for the teacher. |
+| A run of 10 questions | 90 or 100 questions for each run | The teacher's time is the limit. A small run is enough to see a clear problem. |
 
 This design has no new ADR. Each decision follows from SPEC §10 or is easy to change.
 
@@ -128,50 +100,42 @@ This design has no new ADR. Each decision follows from SPEC §10 or is easy to c
 
 The app's data model does not change.
 
-The eval inputs in git change:
-
-- The answer cases: a new file.
-- The labeled sets: one for each of the four judges, with a `dev` split and a `test` split.
-- The judge prompts: one for each judge.
-- The scenarios and personas go.
-
-The raw results contain, for each question and each answer case, the tutor output, the judge verdicts, the judge reasons, and the cost.
+The raw results contain, for each question, the learner number, the question number, the recent sentences that the call got, the tutor output, the result of the question check, and the cost. The labels are in the sheet. The scenarios and personas go.
 
 ## 5. Project layout
 
-The `evals` package gets the quality run, the four judges, the answer cases, and the labeled sets. The parts of section 2.7 go. The judge framework, the report, the baselines, and `evals post` stay.
+The `evals` package gets the learners of the run and the labeling sheet. The parts of section 2.5 go. The report, the baselines, and `evals post` stay.
 
-The app code does not change. The eval code imports the tutor calls and the question check, and the app never imports the eval code.
+The app code does not change. The eval code imports the tutor call and the question check, and the app never imports the eval code.
 
 ## 6. Risks
 
 | Risk | How we see it | What we do |
 |---|---|---|
-| The developer writes both the judge prompts and the labels, so a prompt fits the labels. | The agreement on `test` is much lower than on `dev`. | Follow the split rules of `DESIGN-M2a.md` §5.1. Teacher labels in M2c check the developer labels. |
-| The developer's German is not good enough to label Correct German or A1. | Items where the developer is not sure. | Leave out an item that the developer cannot label with confidence. Mark such items for the teacher in M2c. |
-| The labeled sets are small, so the confidence interval is wide. | The judge state is `tested, small set`. | Add items to `test`. The report shows the state next to each metric. |
-| The answer cases are too easy, so the metric is high but says little. | Almost all cases pass on each run. | Add cases with harder mistakes, for example a wrong case ending in a correct word. |
-| Each run gives different questions, so the metrics are noisy. | The difference to the baseline changes between two runs of the same code. | Use enough questions. The check does not block in M2b. M2c decides the margins with this data. |
-| The judges cost too much. | The AI cost in the report. | Keep the judge effort low. Use fewer questions. |
+| No teacher is available, so a run has no quality numbers. | The report shows "Not labeled". | The developer reads the sheet for clear problems, but the report has no metrics. Do not make a baseline. |
+| A small run gives noisy numbers. In a run of 10, one fail changes a metric by 10 points, which is more than each SPEC §11 margin. A run of 10 cannot show that a target is met. | The number of labeled questions next to each metric. | Read the result as a check for clear problems, and read each fail. Use a larger run when a decision needs better numbers. |
+| The questions of one learner depend on each other. | Similar sentences in the rows of one learner. | In a larger run, use more learners, not only more questions for each learner. |
+| The tutor repeats questions, or gives each new learner similar first questions. | Similar sentences in one sheet, or in the sheets of two runs. | Read the sheets for repeats before a release. No metric covers this. |
+| The labels of one teacher contain errors. | A fail with a comment that the developer does not understand. | Ask the teacher about the row. |
 
 ## 7. Tests
 
-- The quality run, the judges, and the report have tests with a stub tutor and stub judges. A test makes no real AI call.
-- A test checks each case result of section 2.3.
-- A test checks that `evals report` makes the same report from the raw results.
-- The suite runs once on the M2b code, and its report goes in the pull request.
+- The run, the sheet, and the report have tests with a stub tutor. A test makes no real AI call.
+- A test checks that each question call gets the learner's earlier sentences, and no sentence of a different learner.
+- A test checks the metrics from a sheet with pass, fail, and empty labels, and the error for a different label.
+- A test checks that `evals report` makes the same report from the raw results and the sheet.
+- The run is done once on the M2b code, and its report goes in the pull request.
 
 ## 8. Done criteria for M2b
 
-1. A run calls the tutor directly, with a fixed number of questions, and checks all answer cases.
-2. The three question judges and the answer judge score each run.
-3. Each judge has a labeled set from the developer, and `evals judge-check` shows its agreement and state.
-4. The report shows the four metrics of SPEC §11 with the baseline, the judge states, and the AI cost.
-5. The `evals` check shows the results on a pull request and does not block a merge.
-6. The `scripted` suite, the scripted learners, and the eval database are gone.
-7. A baseline on `main` exists.
-8. `ARCHITECTURE.md` describes the system after M2b.
+1. A run has a number of learners and of questions for each learner, with the default 1 × 10. Each question call gets the learner's earlier sentences.
+2. A run writes a labeling sheet.
+3. The report shows the three question metrics of SPEC §11 from a labeled sheet, with the baseline and the AI cost.
+4. The `evals` check shows the results on a pull request and does not block a merge.
+5. The `scripted` suite, the scripted learners, and the eval database are gone.
+6. A baseline on `main` exists, from a run that a teacher labeled.
+7. `ARCHITECTURE.md` describes the system after M2b.
 
 ## 9. Open design questions
 
-None. Version 0.5 answers the questions of version 0.4 in sections 2.1, 2.3, and 2.4.
+None.
